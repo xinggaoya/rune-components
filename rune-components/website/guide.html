@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>上手指南 · Rune Components</title>
+  <meta name="description" content="Rune Components 上手指南：安装、最小示例、主题与 token、表单校验、浮层挂载、Gallery 与无头测试。" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>try{var t=localStorage.getItem('rc-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-page="guide">
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg></span>
+        Rune Components
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="主导航">
+        <a href="index.html">首页</a>
+        <a href="components.html">组件</a>
+        <a href="guide.html" aria-current="page">指南</a>
+        <a href="maintenance.html">维护计划</a>
+      </nav>
+      <span class="topbar-spacer"></span>
+      <span class="version-pill">v0.2.0 · P0–P3</span>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题"></button>
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="打开导航" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="container docs-shell">
+    <aside class="sidebar" aria-label="本页目录">
+      <h4>上手指南</h4>
+      <a href="#install" class="active">安装与依赖</a>
+      <a href="#first-component">最小示例</a>
+      <a href="#theming">主题与 Token</a>
+      <a href="#forms">表单与校验</a>
+      <a href="#selects-overlays">选择器与浮层</a>
+      <a href="#gallery">Gallery 与快照</a>
+      <a href="#testing">测试与门禁</a>
+      <a href="#deferred">暂缓项与边界</a>
+      <h4>更多</h4>
+      <a href="components.html">组件目录</a>
+      <a href="maintenance.html">维护计划</a>
+    </aside>
+
+    <div class="doc-content">
+      <h1>上手指南</h1>
+      <p class="doc-lead">
+        本指南覆盖从引入依赖到跑通表单、浮层与无头测试的完整路径。所有代码示例与仓库中 <code class="inline">examples/gallery</code> 的真实用法一致。
+      </p>
+
+      <h2 id="install">安装与依赖</h2>
+      <p>组件库以 path 依赖方式接入（workspace 位于 <code class="inline">rune-components/</code>），与 Rune 本体固定在同一 rev：</p>
+      <div class="code-block">
+        <div class="code-head"><span>Cargo.toml</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
+rune-components = { path = "…/rune-components/crates/rune-components" }
+rune-tokens = { path = "…/rune-components/crates/rune-tokens" }  # 直接使用 Theme / Rule 等类型时可选</code></pre>
+      </div>
+      <p><code class="inline">rune-components</code> 已重导出 <code class="inline">Theme</code>、<code class="inline">icons</code>（图标集）与 <code class="inline">tokens</code>（完整 token 模块），一般只需依赖 <code class="inline">rune</code> 与 <code class="inline">rune-components</code>。如需把现有 <code class="inline">rune-kit</code> 主题导入为 <code class="inline">Theme</code>，在 <code class="inline">rune-tokens</code> 上开启 <code class="inline">kit</code> feature。</p>
+
+      <h2 id="first-component">最小示例</h2>
+      <p>与所有 Rune 应用一样：定义状态、写一个 <code class="inline">fn(&amp;State, &amp;mut Cx&lt;State&gt;) -&gt; El</code> 视图、用 <code class="inline">AppSpec</code> 启动。组件只是返回 <code class="inline">El</code> 的构建器，并只读取 <code class="inline">&amp;Theme</code>。</p>
+      <div class="code-block">
+        <div class="code-head"><span>src/main.rs</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>use rune::{AppSpec, Cx, El, col, text};
+use rune_components::{Button, ButtonVariant, Theme};
+
+#[derive(Default)]
+struct App {
+    clicks: u32,
+}
+
+fn view(s: &amp;App, _cx: &amp;mut Cx&lt;App&gt;) -&gt; El {
+    let t = Theme::dark(); // 或 Theme::light()
+    col()
+        .padding(24.0)
+        .gap(12.0)
+        .fill(t.colors.canvas)
+        .child(text(format!("Clicked {} times", s.clicks)).font(t.typography.body).color(t.colors.text))
+        .child(
+            Button::new("Click me")
+                .variant(ButtonVariant::Primary)
+                .on_press(|s: &amp;mut App| s.clicks += 1)
+                .build(&amp;t),
+        )
+}
+
+fn main() {
+    rune::run(AppSpec::new("My App", (720.0, 480.0), App::default, view));
+}</code></pre>
+      </div>
+      <div class="callout">
+        <strong>三种组件形态：</strong>展示 / 操作组件 <code class="inline">.build(&amp;theme) -&gt; El</code>；受控组件由应用持有 <code class="inline">XxxState</code> 并通过回调修改；浮层组件 <code class="inline">.build(&amp;theme, &amp;mut layer)</code> 把弹出层写入层列表，再由 <code class="inline">OverlayHost</code> 统一挂载。
+      </div>
+
+      <h2 id="theming">主题与 Token</h2>
+      <p><code class="inline">Theme</code> 包含 <code class="inline">colors</code>（<code class="inline">Palette</code>）、<code class="inline">typography</code>、<code class="inline">radius</code>、<code class="inline">spacing</code>、<code class="inline">elevation</code>、<code class="inline">motion</code>、<code class="inline">metrics</code> 与 <code class="inline">labels</code>。所有字段公开，可用结构体更新语法局部覆盖。</p>
+      <table class="table">
+        <thead><tr><th>入口</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>Theme::light()</code> / <code>Theme::dark()</code></td><td>内置 Aurora 主题：页面→表面→抬升层级的暗 / 亮配色与柔和阴影。</td></tr>
+          <tr><td><code>Theme::from_palette(PaletteSeed)</code></td><td>由 <code>bg</code> / <code>fg</code> / <code>accent</code> 三个种子色推导整套语义 token；按背景亮度选择明 / 暗派生，并自动抬升文本与状态色以满足对比度。</td></tr>
+          <tr><td><code>Theme::from_kit(&amp;Kit)</code></td><td>（feature <code>kit</code>）把 rune-kit 的 <code>Kit</code> 映射为 <code>Theme</code>，使两套组件可共享同一窗口与配色。</td></tr>
+          <tr><td><code>theme.colors.tone(Tone::Success)</code></td><td>解析 Badge / Alert / Toast 等使用的语义色调（fg / bg / border / solid / on_solid）。</td></tr>
+        </tbody>
+      </table>
+      <div class="code-block">
+        <div class="code-head"><span>自定义主题</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>use rune::Color;
+use rune_components::tokens::{PaletteSeed, Radius};
+use rune_components::Theme;
+
+let mut t = Theme::from_palette(PaletteSeed {
+    bg: rune::hex("#0e1017").unwrap(),
+    fg: rune::hex("#edeff8").unwrap(),
+    accent: rune::hex("#6d5ef0").unwrap(),
+});
+t.radius = Radius { xs: 4.0, sm: 6.0, md: 8.0, lg: 12.0, xl: 16.0 };
+t.labels.close = "关闭".into();          // 内建文案全部可覆盖
+t.metrics.button_height.regular = 36.0;  // 控件尺寸经 metrics 覆盖
+
+// 与 rune-kit 互操作（rune-tokens 开启 feature "kit"）
+// let t = Theme::from_kit(&kit);</code></pre>
+      </div>
+      <p>主要语义色角色：</p>
+      <table class="table">
+        <thead><tr><th>分组</th><th>字段</th></tr></thead>
+        <tbody>
+          <tr><td>表面</td><td><code>canvas</code> · <code>surface</code> · <code>surface_raised</code> · <code>surface_sunken</code> · <code>surface_hover</code> · <code>surface_active</code> · <code>surface_disabled</code> · <code>overlay</code> · <code>hover</code> · <code>active</code> · <code>scrim</code></td></tr>
+          <tr><td>文本</td><td><code>text</code> · <code>text_muted</code> · <code>text_subtle</code> · <code>text_disabled</code> · <code>text_on_accent</code> · <code>text_accent</code></td></tr>
+          <tr><td>边框</td><td><code>border_subtle</code> · <code>border</code> · <code>border_strong</code> · <code>border_focus</code> · <code>border_disabled</code></td></tr>
+          <tr><td>强调</td><td><code>accent</code> · <code>accent_hover</code> · <code>accent_active</code> · <code>accent_soft</code> · <code>accent_soft_hover</code> · <code>selection</code> · <code>track</code> · <code>knob</code></td></tr>
+          <tr><td>状态</td><td><code>success</code> · <code>warning</code> · <code>danger</code> · <code>info</code>（各含 fg / bg / border / solid / on_solid）</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="forms">表单与校验</h2>
+      <p>表单由应用持有的 <code class="inline">FormState</code> 驱动：<code class="inline">Form</code> 收集 <code class="inline">FormItem</code> 的规则与当前值，在提交时全量校验、写入错误、聚焦并滚动到首个无效字段，并显示 live region 错误汇总。<code class="inline">on_submit</code> 仅在全部规则通过后触发。</p>
+      <div class="code-block">
+        <div class="code-head"><span>表单：提交 + blur 时机校验</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>use rune_components::{FieldValue, Form, FormActions, FormItem, Rule, TextInput};
+
+let email_rules = || vec![Rule::required(), Rule::email(), Rule::max_len(80)];
+
+Form::new("signup", &amp;s.form, |s: &amp;mut App| &amp;mut s.form)
+    .on_submit(|s: &amp;mut App, tx: &amp;mut rune::Tx| s.submit(tx))
+    .child(
+        FormItem::new("email", "Email")
+            .required(true)
+            .help("We only use this for receipts.")
+            .rules(email_rules())
+            .value(FieldValue::text(s.email.text.clone()))
+            .control(
+                TextInput::new(&amp;s.email)
+                    .label("Email")
+                    .placeholder("name@example.com")
+                    .invalid(s.form.is_invalid("email"))
+                    .on_edit(|s: &amp;mut App| &amp;mut s.email)
+                    .on_blur(move |s: &amp;mut App, _: &amp;mut rune::Tx| {
+                        s.form.validate_field("email", FieldValue::text(s.email.text.clone()), &amp;email_rules(), &amp;labels);
+                    })
+                    .on_change(move |s: &amp;mut App, _: &amp;mut rune::Tx| {
+                        s.form.revalidate_field("email", FieldValue::text(s.email.text.clone()), &amp;email_rules(), &amp;labels);
+                    })
+                    .build(&amp;t),
+            ),
+    )
+    .footer(FormActions::new("Create account").cancel("Reset", |s: &amp;mut App| s.reset()))
+    .build(&amp;t);</code></pre>
+      </div>
+      <table class="table">
+        <thead><tr><th>规则</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><code>Rule::required()</code></td><td>非空（文本 trim 后、列表非空、布尔为真）。<code>FormItem::required(true)</code> 也会自动补上。</td></tr>
+          <tr><td><code>Rule::min_len(n)</code> / <code>max_len(n)</code></td><td>按字符数校验文本；列表按元素个数。</td></tr>
+          <tr><td><code>Rule::email()</code> / <code>url()</code></td><td>非空时校验格式；空值交给 <code>required()</code>。</td></tr>
+          <tr><td><code>Rule::min(n)</code> / <code>max(n)</code></td><td>数值范围（文本会尝试解析为数值）。</td></tr>
+          <tr><td><code>Rule::same_as("password")</code></td><td>与另一字段的值相等（如确认密码）。</td></tr>
+          <tr><td><code>Rule::pattern(code, |s| …)</code></td><td>自定义文本格式校验。</td></tr>
+          <tr><td><code>Rule::custom(code, |v, form| …)</code></td><td>跨字段或任意自定义校验。</td></tr>
+          <tr><td><code>.message("…")</code></td><td>覆盖任意规则的默认文案；默认文案来自 <code>theme.labels.error_*</code>。</td></tr>
+        </tbody>
+      </table>
+      <p>常用 <code class="inline">FormState</code> 方法：<code class="inline">validate_field</code>（校验并标记 touched）、<code class="inline">validate_field_in</code>（带跨字段值）、<code class="inline">revalidate_field</code>（仅当字段已失焦 / 已有错 / 表单提交过才复验，实现「首次出错后即时复验」）、<code class="inline">validate_all</code>、<code class="inline">is_invalid</code> / <code class="inline">visible_error</code>、<code class="inline">set_error</code>（异步 / 服务端错误）、<code class="inline">reset</code>。</p>
+
+      <h2 id="selects-overlays">选择器与浮层</h2>
+      <p>所有浮层组件把弹出层写入调用方提供的 <code class="inline">layer</code>，由 <code class="inline">OverlayHost</code> 统一挂载在窗口根部，从而逃逸滚动裁剪并正确排序。弹层自带锚定定位、自动翻转夹紧、点击外部与 Esc 关闭；模态组件（Dialog、Popover、Select、Dropdown）额外提供焦点圈闭与关闭后焦点归还。</p>
+      <div class="code-block">
+        <div class="code-head"><span>浮层挂载与 Select / Dialog</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>use rune::{El, Tx, col};
+use rune_components::{Dialog, OverlayHost, Select, SelectOption, ToastRegion};
+
+let mut layer: Vec&lt;El&gt; = Vec::new();
+
+let trigger = Select::new("role", [SelectOption::new("design", "Design"), SelectOption::new("eng", "Engineering")])
+    .label("Role")
+    .selected(Some(s.role.as_str()))
+    .open(s.role_open)
+    .searchable(&amp;s.query)
+    .on_search_edit(|s: &amp;mut App| &amp;mut s.query)
+    .on_toggle(|s: &amp;mut App| s.role_open = !s.role_open)
+    .on_close(|s: &amp;mut App| s.role_open = false)
+    .on_choose(|s: &amp;mut App, value, _: &amp;mut Tx| { s.role = value.to_owned(); s.role_open = false; })
+    .build(&amp;t, &amp;mut layer); // 返回触发器，放在你的布局中
+
+Dialog::new("invite", "Invite teammate")
+    .description("They will receive an email invitation.")
+    .open(s.invite_open)
+    .on_close(|s: &amp;mut App| s.invite_open = false)
+    .body_padded(true)
+    .child(form_fields)
+    .footer(footer_buttons)
+    .build(&amp;t, &amp;mut layer);
+
+if let Some(toast) = &amp;s.toast {
+    layer.push(ToastRegion::new().toast(toast.build(&amp;t)).build());
+}
+
+OverlayHost::new(frame_with_trigger).overlays(layer).build()</code></pre>
+      </div>
+      <div class="callout">
+        <strong>触发器 key：</strong><code class="inline">Select</code> / <code class="inline">MultiSelect</code> / <code class="inline">Combobox</code> / <code class="inline">Dropdown</code> 返回的触发器默认 key 为 <code class="inline">{key}-trigger</code>，请保留它（不要在 <code class="inline">.build()</code> 之后覆盖成与组件相同的 key），锚定定位依赖该 key。
+      </div>
+
+      <h2 id="gallery">Gallery 与快照</h2>
+      <p>Gallery 覆盖 14 个页面、40 个明暗场景，既是组件展示，也是视觉与交互测试台：</p>
+      <div class="code-block">
+        <div class="code-head"><span>Gallery 命令（在 rune-components/ 下）</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>cargo run -p rune-gallery                                        # 桌面窗口
+cargo run -p rune-gallery -- --list-scenes                       # 列出无头场景
+cargo run -p rune-gallery -- --scene forms --snap forms.png      # 2× 无头快照
+cargo run -p rune-gallery -- --scene navigation \
+  --script examples/gallery/scripts/navigation.json --tree out.json
+node website/sync-assets.mjs                                     # 同步官网截图</code></pre>
+      </div>
+      <p>场景命名：<code class="inline">overview-dark/light</code>、<code class="inline">actions*</code>、<code class="inline">inputs*</code>、<code class="inline">selects*</code>（含三个打开态）、<code class="inline">forms*</code>、<code class="inline">display*</code>、<code class="inline">navigation*</code>、<code class="inline">overlays*</code>（含 dialog / popover / dropdown / context / toast 打开态）、<code class="inline">primitives*</code>；<code class="inline">*</code> 均有 <code class="inline">-light</code> 变体。</p>
+
+      <h2 id="testing">测试与门禁</h2>
+      <p>统一门禁脚本 <code class="inline">bash scripts/check.sh</code> 依次运行单测、kit 互操作检查、全目标检查、Gallery 构建、14 条脚本交互回归与官网校验：</p>
+      <div class="code-block">
+        <div class="code-head"><span>单独运行各层测试</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>cargo test --workspace                     # tokens 对比度、icons 校验、FormState/Rule、TableState
+cargo check -p rune-tokens --features kit  # rune-kit Kit → Theme
+node examples/gallery/check.mjs            # 14 条脚本 + 结构化断言（需先 build gallery）
+node website/check.mjs                     # 官网链接 / 锚点 / 资产 / 组件清单一致性</code></pre>
+      </div>
+      <p>测试金字塔：状态机与规则的纯单测 → Gallery 无头交互脚本（<code class="inline">--script</code> + <code class="inline">--tree</code> 断言）→ 双主题快照 → 官网校验。新增组件时的完成定义与流程见 <a href="maintenance.html">维护计划</a>。</p>
+
+      <h2 id="deferred">暂缓项与边界</h2>
+      <p>v0.2.0 已按设计文档 §5 落地全部组件行（P0–P3）。以下条目带有明确边界，使用时请留意：</p>
+      <table class="table">
+        <thead><tr><th>组件</th><th>边界说明</th></tr></thead>
+        <tbody>
+          <tr><td>DataGrid</td><td>客户端管线（搜索 / 排序 / 聚合 / 分页 / 多选）；列宽拖拽、列设置菜单与内联编辑在路线图中。</td></tr>
+          <tr><td>RichTextEditor</td><td>工具栏 + Markdown 风格内联样式的文本编辑器，不是所见即所得。</td></tr>
+          <tr><td>CodeEditor</td><td>行号与语法高亮；无代码折叠、自动缩进与补全。</td></tr>
+          <tr><td>Upload</td><td>拖拽区、文件列表与进度由组件渲染；系统文件选择对话框由应用接入 <code class="inline">on_browse</code>。</td></tr>
+          <tr><td>QRCode</td><td>字节模式、ECC L、版本 1–6（最多 134 字节）。</td></tr>
+          <tr><td>Markdown</td><td>标题、列表、引用、表格、代码块与行内样式；不含原始 HTML 与脚注。</td></tr>
+          <tr><td>Cascader</td><td>多列级联与路径状态；暂无搜索过滤。</td></tr>
+          <tr><td>Toast / Notification</td><td>自动消失由应用配合 <code class="inline">Timeout</code> 与 <code class="inline">AppSpec::poll</code> 驱动（组件渲染计时进度条）。</td></tr>
+          <tr><td>BackTop / LoadingOverlay</td><td>可见性与延迟由应用状态控制（组件负责呈现与无障碍语义）。</td></tr>
+          <tr><td>Charts</td><td>矢量静态渲染（Shape），悬停十字线与缩放属于后续增强。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© <span data-year>2026</span> Rune Components · 基于 Rune 构建 · 零运行时依赖</span>
+      <div class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="components.html">组件</a>
+        <a href="guide.html">指南</a>
+        <a href="maintenance.html">维护计划</a>
+      </div>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>

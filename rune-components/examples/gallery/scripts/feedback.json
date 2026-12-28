@@ -1,0 +1,8 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "btn-confirm"},
+    {"t": 0.6, "type": "tap", "key": "remove-member-confirm"},
+    {"t": 1.0, "type": "tap", "key": "feedback-drawer-btn"},
+    {"t": 1.5, "type": "tap", "key": "drawer-apply"}
+  ]
+}

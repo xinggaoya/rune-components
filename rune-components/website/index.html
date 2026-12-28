@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rune Components · 基于 Rune 的通用组件库</title>
+  <meta name="description" content="Rune Components：完全基于 Rune 构建的通用组件库，自研 design tokens、101 个图标与 127 项组件能力，双主题、无障碍、无头可测。" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>try{var t=localStorage.getItem('rc-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg></span>
+        Rune Components
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="主导航">
+        <a href="index.html" aria-current="page">首页</a>
+        <a href="components.html">组件</a>
+        <a href="guide.html">指南</a>
+        <a href="maintenance.html">维护计划</a>
+      </nav>
+      <span class="topbar-spacer"></span>
+      <span class="version-pill">v0.2.0 · P0–P3</span>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题"></button>
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="打开导航" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow"><span class="dot"></span>v0.2 · 全部文档组件已落地</span>
+            <h1>用 Rune 构建<br /><span class="grad">原生 UI</span> 的完整组件库</h1>
+            <p class="lead">
+              Rune Components 完全基于 Rune 的 El 树与无头能力构建：自研 design tokens、101 个图标与 127 项组件能力。
+              一套主题、无障碍语义与脚本化回归测试，覆盖表单、选择器、数据展示、导航、浮层、图表与编辑器。
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="components.html">浏览组件 <span aria-hidden="true">→</span></a>
+              <a class="btn btn-ghost" href="guide.html">快速开始</a>
+              <a class="btn btn-ghost" href="maintenance.html">维护计划</a>
+            </div>
+            <p class="hero-note">本地体验：<code>cargo run -p rune-gallery</code> · 无头快照与脚本回放已内置</p>
+          </div>
+          <figure class="shot" aria-label="Gallery 概览页截图">
+            <div class="shot-bar"><i></i><i></i><i></i><span>gallery — overview (dark)</span></div>
+            <img src="assets/overview-dark.png" alt="Rune Components Gallery 概览页（暗色主题）" width="1280" height="860" />
+          </figure>
+        </div>
+
+        <div class="stats" style="margin-top: 46px">
+          <div class="stat"><b>127</b><span>组件与能力项</span></div>
+          <div class="stat"><b>10</b><span>组件域：基础、操作、输入、选择器、展示、导航、反馈、布局、图表、编辑器</span></div>
+          <div class="stat"><b>101</b><span>16px 描边矢量图标</span></div>
+          <div class="stat"><b>2 + 1</b><span>内置明暗主题 + 调色板自动生成</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">Why Rune Components</div>
+          <h2>为长期维护而设计的组件库</h2>
+          <p>不是一组零散控件，而是从 token 到交互测试的完整工程体系。</p>
+        </div>
+        <div class="features">
+          <div class="feature">
+            <div class="fi"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2.5a5.5 5.5 0 1 0 5.5 5.5"/><path d="M8 5.5V8l1.8 1.2"/></svg></div>
+            <h3>Token 先行</h3>
+            <p>颜色、字号、圆角、间距、阴影、尺寸与文案全部来自 <code class="inline">Theme</code>；组件内部不出现裸色值，换肤只改 token。</p>
+          </div>
+          <div class="feature">
+            <div class="fi"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h10M3 12h6"/></svg></div>
+            <h3>受控优先</h3>
+            <p>有状态组件由应用持有 <code class="inline">FormState</code>、<code class="inline">TableState</code> 等纯数据模型，可脱离运行单元测试，渲染保持纯函数。</p>
+          </div>
+          <div class="feature">
+            <div class="fi"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4 6.6 11.5 12.5 4.8"/></svg></div>
+            <h3>无障碍内建</h3>
+            <p>交付即带 role、可访问名称、键盘地图、焦点圈闭与归还、错误 live region；禁用项保留在无障碍树中。</p>
+          </div>
+          <div class="feature">
+            <div class="fi"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5 5 3l2.5 2.5M2.5 10.5 5 13l2.5-2.5M8 8h5.5"/></svg></div>
+            <h3>无头可测</h3>
+            <p>每个交互节点都有稳定 key；Gallery 内置 40 个双主题场景快照与 14 条 <code class="inline">--script</code> 交互回归，一条命令全量验证。</p>
+          </div>
+          <div class="feature">
+            <div class="fi"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.6v1.7M8 12.7v1.7M1.6 8h1.7M12.7 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4 3.4 12.6"/></svg></div>
+            <h3>明暗双主题与调色板</h3>
+            <p>内置 Aurora Light / Dark；<code class="inline">Theme::from_palette</code> 从三个种子色推导整套语义 token，并自动抬升文本对比度。</p>
+          </div>
+          <div class="feature">
+            <div class="fi"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 6.5h11M6.5 2.5v11"/></svg></div>
+            <h3>复用 rune-headless</h3>
+            <p>浮层锚定、点击外部 / Esc 关闭、焦点圈闭与文本域语义直接复用官方无头行为；<code class="inline">Theme::from_kit</code> 让 rune-kit 组件共享同一套配色。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top: 12px">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">Catalog</div>
+          <h2>十大组件域，覆盖界面基础能力</h2>
+          <p>127 项能力全部实现并在 Gallery 中可交互；少数带边界说明的条目在组件页标注为「细节暂缓」。</p>
+        </div>
+        <div class="categories">
+          <a class="category-card" href="components.html#foundation">
+            <div class="cat-top"><h3>基础与主题</h3><span class="count">10 项</span></div>
+            <p>Token 体系、图标、宽高比、焦点与浮层原语、布局助手。</p>
+            <ul><li>Theme · IconRegistry · AspectRatio</li><li>FocusScope · Presence · ScrollArea</li><li>Collapse · Stack / Cluster / Center</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#actions">
+            <div class="cat-top"><h3>操作</h3><span class="count">8 项</span></div>
+            <p>按钮、图标按钮、链接、切换控件与组合按钮。</p>
+            <ul><li>Button（7 变体 × 5 尺寸）· IconButton · Link</li><li>SegmentedControl · ToggleGroup</li><li>ButtonGroup · SplitButton · CopyButton</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#inputs">
+            <div class="cat-top"><h3>表单与输入</h3><span class="count">22 项</span></div>
+            <p>校验编排、文本 / 数值 / 掩码输入、评分、取色、穿梭框与上传。</p>
+            <ul><li>Form / FormItem / FormList · Rule</li><li>TextInput · TextArea · NumberInput · MaskedInput</li><li>PasswordInput · OTPInput · TagsInput · Upload · Mentions</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#selectors">
+            <div class="cat-top"><h3>选择器与日期时间</h3><span class="count">12 项</span></div>
+            <p>下拉、级联、树选择与日历 / 日期 / 时间选择面板。</p>
+            <ul><li>Select · MultiSelect · Combobox</li><li>Cascader · TreeSelect</li><li>Calendar · DatePicker · DateRangePicker · DateTimePicker</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#display">
+            <div class="cat-top"><h3>展示</h3><span class="count">26 项</span></div>
+            <p>卡片、状态反馈、数据列表、树、虚拟化、内容块与 DataGrid。</p>
+            <ul><li>Card · Alert · Badge · List · Table · DataGrid</li><li>Avatar · Statistic · Result · Descriptions · Timeline · Kbd</li><li>Tree · VirtualList · Carousel · QRCode · CodeBlock · Markdown</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#navigation">
+            <div class="cat-top"><h3>导航</h3><span class="count">11 项</span></div>
+            <p>标签页、菜单体系、分页、步骤、侧栏与命令面板。</p>
+            <ul><li>Tabs（拖拽重排 / 溢出滚动）· Menu · Dropdown</li><li>Breadcrumb · Pagination · Steps · Sidebar</li><li>CommandPalette · Menubar · Anchor</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#feedback">
+            <div class="cat-top"><h3>反馈与浮层</h3><span class="count">12 项</span></div>
+            <p>对话框、抽屉、底部面板、气泡确认、通知与引导。</p>
+            <ul><li>Dialog · ConfirmDialog · Drawer · Sheet</li><li>Popconfirm · HoverCard · Toast · Notification</li><li>Tour · LoadingOverlay · Tooltip · Popover</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#layout">
+            <div class="cat-top"><h3>应用布局</h3><span class="count">8 项</span></div>
+            <p>窗口外壳、标题栏、工具栏、页面骨架与可拖拽分栏。</p>
+            <ul><li>AppShell · Titlebar · Toolbar · Page</li><li>SplitView · Sticky · BackTop</li><li>NavigationStack / MasterDetail</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#charts">
+            <div class="cat-top"><h3>图表</h3><span class="count">8 项</span></div>
+            <p>基于 Shape 的矢量图表：折线 / 面积、柱状、饼 / 环、散点、雷达等。</p>
+            <ul><li>LineChart / AreaChart · BarChart · PieChart / DonutChart</li><li>ScatterChart · RadarChart · Heatmap</li><li>Gauge · Sparkline</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="components.html#editors">
+            <div class="cat-top"><h3>编辑器与重型组件</h3><span class="count">10 项</span></div>
+            <p>代码 / 富文本编辑、看板、事件日历、甘特、节点图与时间线。</p>
+            <ul><li>CodeEditor · RichTextEditor · Kanban</li><li>EventCalendar · Gantt · NodeGraph</li><li>TimelineEditor · MediaViewer · DiffView · AnsiLog</li></ul>
+            <span class="more">查看组件 →</span>
+          </a>
+          <a class="category-card" href="guide.html#testing">
+            <div class="cat-top"><h3>Gallery 与测试</h3><span class="count">40 场景</span></div>
+            <p>40 个明暗无头场景、14 条脚本回归与自动断言。</p>
+            <ul><li>--snap 双主题快照</li><li>--script / --tree 交互断言</li></ul>
+            <span class="more">查看指南 →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top: 12px">
+      <div class="container">
+        <div class="split" style="align-items: center">
+          <div>
+            <div class="section-head" style="margin-bottom: 18px">
+              <div class="kicker">Quick start</div>
+              <h2>从一个带校验的表单开始</h2>
+              <p>受控状态 + 声明式规则 + 自动错误汇总与首错聚焦：表单只需描述字段，其余交给组件库。</p>
+            </div>
+            <ul style="color: var(--muted); padding-left: 20px; line-height: 1.9; font-size: 14px">
+              <li><code class="inline">FormItem</code> 收集字段名、标签、规则、当前值与控件；</li>
+              <li>提交时自动全量校验、写入 <code class="inline">FormState</code>、聚焦并滚动到首个错误字段；</li>
+              <li>blur / change 时机用 <code class="inline">validate_field</code> 与 <code class="inline">revalidate_field</code> 接入。</li>
+            </ul>
+          </div>
+          <div class="code-block">
+            <div class="code-head"><span>src/pages/signup.rs</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-kw">use</span> rune_components::{<span class="tok-ty">Form</span>, <span class="tok-ty">FormActions</span>, <span class="tok-ty">FormItem</span>, <span class="tok-ty">FieldValue</span>, <span class="tok-ty">Rule</span>, <span class="tok-ty">TextInput</span>};
+
+<span class="tok-kw">let</span> t = <span class="tok-ty">Theme</span>::dark();
+
+<span class="tok-ty">Form</span>::new(<span class="tok-str">"signup"</span>, &amp;s.form, |s: &amp;<span class="tok-kw">mut</span> <span class="tok-ty">App</span>| &amp;<span class="tok-kw">mut</span> s.form)
+    .on_submit(|s: &amp;<span class="tok-kw">mut</span> <span class="tok-ty">App</span>, tx: &amp;<span class="tok-kw">mut</span> <span class="tok-ty">Tx</span>| s.submit(tx))
+    .child(
+        <span class="tok-ty">FormItem</span>::new(<span class="tok-str">"email"</span>, <span class="tok-str">"Email"</span>)
+            .required(<span class="tok-kw">true</span>)
+            .help(<span class="tok-str">"We only use this for receipts."</span>)
+            .rules([<span class="tok-ty">Rule</span>::email(), <span class="tok-ty">Rule</span>::max_len(<span class="tok-mac">80</span>)])
+            .value(<span class="tok-ty">FieldValue</span>::text(s.email.text.clone()))
+            .control(
+                <span class="tok-ty">TextInput</span>::new(&amp;s.email)
+                    .label(<span class="tok-str">"Email"</span>)
+                    .placeholder(<span class="tok-str">"name@example.com"</span>)
+                    .invalid(s.form.is_invalid(<span class="tok-str">"email"</span>))
+                    .on_edit(|s: &amp;<span class="tok-kw">mut</span> <span class="tok-ty">App</span>| &amp;<span class="tok-kw">mut</span> s.email)
+                    .build(&amp;t),
+            ),
+    )
+    .footer(<span class="tok-ty">FormActions</span>::new(<span class="tok-str">"Create account"</span>))
+    .build(&amp;t);</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top: 12px">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">Gallery</div>
+          <h2>所见即所得，双主题一致的 Gallery</h2>
+          <p>同一套组件在明暗主题下的真实渲染快照，由 Gallery 无头模式直接输出（2× 像素密度）。</p>
+        </div>
+        <div class="gallery-grid">
+          <figure class="gallery-item">
+            <img src="assets/actions.png" alt="Actions 页面：按钮、图标按钮、链接、分段控件与切换组" loading="lazy" />
+            <figcaption><b>Actions</b>按钮变体 × 尺寸 × 状态、IconButton、Link、SegmentedControl、ToggleGroup</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/forms.png" alt="Forms 页面：带校验的账户表单与数字输入" loading="lazy" />
+            <figcaption><b>Forms</b>受控表单、规则校验、FormList 数组字段与 NumberInput 步进器</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/overlays-dialog.png" alt="Overlays 页面：模态对话框" loading="lazy" />
+            <figcaption><b>Overlays</b>模态 Dialog、Popover、Dropdown、ContextMenu、Toast 与 Tooltip</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/selects-open.png" alt="Selects 页面：可搜索的 Select 弹层" loading="lazy" />
+            <figcaption><b>Select</b>搜索过滤、描述行与选中标记，自动翻转并夹紧窗口</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/navigation.png" alt="Navigation 页面：标签页、折叠面板与可排序表格" loading="lazy" />
+            <figcaption><b>Navigation</b>Tabs、Accordion 与可排序 / 可选行的 Table</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/forms-light.png" alt="Forms 页面（浅色主题）" loading="lazy" />
+            <figcaption><b>Aurora Light</b>同一组件在浅色主题下的对比度与层级</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/inputs-extra.png" alt="Inputs+ 页面：穿梭框、评分、密码强度、取色器与日期选择" loading="lazy" />
+            <figcaption><b>Inputs+</b>Transfer、Rating、ColorPicker、PasswordInput 与日期时间选择器</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/display-extra.png" alt="Display+ 页面：头像、统计、时间轴、结果页与轮播" loading="lazy" />
+            <figcaption><b>Display+</b>Avatar、Statistic、Descriptions、Timeline、Kbd、Result 与 Carousel</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/layout.png" alt="Layout 页面：高级表格、面包屑、分页、步骤、分栏与目录" loading="lazy" />
+            <figcaption><b>Layout</b>高级 Table（筛选 / 分组 / 分页 / 聚合）、Pagination、Steps 与 SplitView</figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/advanced.png" alt="Advanced 页面：折线图、柱状图、饼图与散点图" loading="lazy" />
+            <figcaption><b>Advanced</b>LineChart、BarChart、PieChart、ScatterChart 与重型编辑器</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="cta-band">
+        <div>
+          <h2>5 分钟跑起 Gallery</h2>
+          <p>固定同一 Rune rev，构建后即可在桌面窗口体验全部组件，或用无头模式输出快照与跑回归脚本。</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="guide.html">阅读上手指南</a>
+          <a class="btn btn-ghost" href="maintenance.html">维护流程与节奏</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© <span data-year>2026</span> Rune Components · 基于 Rune 构建 · 零运行时依赖</span>
+      <div class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="components.html">组件</a>
+        <a href="guide.html">指南</a>
+        <a href="maintenance.html">维护计划</a>
+      </div>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>

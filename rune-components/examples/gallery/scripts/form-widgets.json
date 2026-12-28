@@ -1,0 +1,9 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "invites-add"},
+    {"t": 0.6, "type": "tap", "key": "form-role-trigger"},
+    {"t": 1.0, "type": "tap", "key": "option-engineering"},
+    {"t": 1.4, "type": "tap", "key": "form-reset"},
+    {"t": 1.8, "type": "tap", "key": "invites-row-1-remove"}
+  ]
+}

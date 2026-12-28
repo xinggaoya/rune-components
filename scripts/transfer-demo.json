@@ -1,0 +1,13 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "reviewers-left-check-jonas"},
+    {"t": 0.8, "type": "tap", "key": "reviewers-add"},
+    {"t": 1.4, "type": "tap", "key": "reviewers-right-check-maya"},
+    {"t": 2.0, "type": "tap", "key": "reviewers-remove"},
+    {"t": 2.6, "type": "tap", "key": "reviewers-left-query"},
+    {"t": 2.8, "type": "type", "text": "design", "every": 0.04},
+    {"t": 3.6, "type": "tap", "key": "reviewers-left-all"},
+    {"t": 4.2, "type": "tap", "key": "reviewers-add"},
+    {"t": 4.8, "type": "tap", "key": "reviewers-save"}
+  ]
+}

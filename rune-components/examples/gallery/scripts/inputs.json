@@ -1,0 +1,11 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "input-search"},
+    {"t": 0.4, "type": "type", "text": "badge", "every": 0.02},
+    {"t": 0.9, "type": "tap", "key": "clear"},
+    {"t": 1.2, "type": "tap", "key": "input-search"},
+    {"t": 1.5, "type": "type", "text": "slider", "every": 0.02},
+    {"t": 2.1, "type": "tap", "key": "checkbox-1-engineering"},
+    {"t": 2.4, "type": "tap", "key": "radio-pro"}
+  ]
+}

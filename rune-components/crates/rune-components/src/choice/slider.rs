@@ -1,0 +1,546 @@
+//! Single-value slider and dual-handle range slider.
+
+use std::ops::RangeInclusive;
+
+use rune::{Color, El, GridTrack, Tx, col, el, row, text};
+use rune_headless::{RangeHandle, RangeSlider as HeadlessRangeSlider, Slider as HeadlessSlider};
+use rune_tokens::{Radius, Theme};
+
+fn fraction(value: f32, range: &RangeInclusive<f32>) -> f32 {
+    let (min, max) = (*range.start(), *range.end());
+    if !value.is_finite() || (max - min).abs() < f32::EPSILON {
+        return 0.0;
+    }
+    ((value - min) / (max - min)).clamp(0.0, 1.0)
+}
+
+fn format_value(value: f32, step: Option<f32>) -> String {
+    let decimals = match step {
+        Some(s) if s >= 1.0 => 0,
+        Some(s) if s >= 0.1 => 1,
+        Some(_) => 2,
+        None if value.fract().abs() < 0.005 => 0,
+        None => 2,
+    };
+    format!("{value:.decimals$}")
+}
+
+fn knob(t: &Theme, diameter: f32, mt: f32, disabled: bool) -> El {
+    let c = &t.colors;
+    let mut k = el()
+        .size(diameter, diameter)
+        .mt(mt)
+        .radius(Radius::FULL)
+        .fill(if disabled { c.surface_disabled } else { c.knob })
+        .border(1.0, if disabled { c.border_disabled } else { c.border_strong })
+        .a11y_hidden();
+    if !disabled {
+        k = k.shadow(1.0, 3.0, Color::BLACK.alpha(0.28));
+    }
+    k
+}
+
+fn track_el(t: &Theme, height: f32, mt: f32, disabled: bool) -> El {
+    el()
+        .h(height)
+        .mt(mt)
+        .w_full()
+        .radius(Radius::FULL)
+        .fill(if disabled { t.colors.surface_disabled } else { t.colors.track })
+        .a11y_hidden()
+}
+
+/// Evenly spaced tick values for a slider: every step when there are at most 24, else 5.
+fn tick_values(range: &RangeInclusive<f32>, step: Option<f32>) -> Vec<f32> {
+    let (min, max) = (*range.start(), *range.end());
+    if !(max > min) {
+        return Vec::new();
+    }
+    if let Some(step) = step.filter(|s| *s > 0.0) {
+        let steps = ((max - min) / step).round() as usize;
+        if steps >= 1 && steps <= 24 {
+            return (0..=steps).map(|i| min + i as f32 * step).collect();
+        }
+    }
+    (0..5).map(|i| min + (max - min) * i as f32 / 4.0).collect()
+}
+
+/// Tick dots drawn over the control, centred on each value's fraction along the track.
+fn ticks_layer(t: &Theme, range: &RangeInclusive<f32>, values: &[f32], knob_d: f32, hit_h: f32, disabled: bool) -> El {
+    let half = knob_d * 0.5;
+    let dot_fill = if disabled { t.colors.border_disabled } else { t.colors.border_strong };
+    let layer = el().key("ticks").absolute(0.0, 0.0).pin(Some(half), Some(0.0), Some(half), Some(0.0)).h(hit_h).a11y_hidden();
+    layer.children(values.iter().map(|v| {
+        el()
+            .absolute_frac(fraction(*v, range), 0.0)
+            .w(0.0)
+            .h(hit_h)
+            .center()
+            .child(el().size(4.0, 4.0).radius(2.0).fill(dot_fill))
+    }))
+}
+
+/// Row of labels below the track, centred on each mark's value.
+fn marks_row(t: &Theme, range: &RangeInclusive<f32>, marks: &[(f32, String)], knob_d: f32, disabled: bool) -> El {
+    let half = knob_d * 0.5;
+    let ink = if disabled { t.colors.text_disabled } else { t.colors.text_subtle };
+    let inner = el()
+        .pin(Some(half), Some(0.0), Some(half), Some(0.0))
+        .h(16.0)
+        .children(marks.iter().map(|(value, label)| {
+            el()
+                .absolute_frac(fraction(*value, range), 0.0)
+                .w(0.0)
+                .h(16.0)
+                .center()
+                .child(text(label.clone()).font(t.typography.caption).color(ink))
+        }));
+    el().key("marks").w_full().h(16.0).child(inner)
+}
+
+/// Single-value slider with optional label and value readout.
+///
+/// `key` names the slider element and must be unique among its siblings.
+///
+/// ```ignore
+/// Slider::new("volume", s.volume)
+///     .range(0.0..=100.0)
+///     .step(5.0)
+///     .label("Volume")
+///     .show_value()
+///     .on_change(|s: &mut App, v, _committed| s.volume = v)
+///     .build(&theme)
+/// ```
+pub struct Slider {
+    inner: HeadlessSlider,
+    range: RangeInclusive<f32>,
+    step: Option<f32>,
+    label: Option<String>,
+    show_value: bool,
+    width: Option<f32>,
+    disabled: bool,
+    show_ticks: bool,
+    marks: Vec<(f32, String)>,
+}
+
+impl Slider {
+    pub fn new(key: impl Into<String>, value: f32) -> Self {
+        Self {
+            inner: HeadlessSlider::new(key, value),
+            range: 0.0..=1.0,
+            step: None,
+            label: None,
+            show_value: false,
+            width: None,
+            disabled: false,
+            show_ticks: false,
+            marks: Vec::new(),
+        }
+    }
+
+    /// Draws a tick dot for every step (or five evenly spaced dots when there are more than 24 steps).
+    pub fn show_ticks(mut self) -> Self {
+        self.show_ticks = true;
+        self
+    }
+
+    /// Labelled marks below the track, each with a dot on the track at `(value, label)`.
+    pub fn marks<I, S>(mut self, marks: I) -> Self
+    where
+        I: IntoIterator<Item = (f32, S)>,
+        S: Into<String>,
+    {
+        self.marks = marks.into_iter().map(|(v, l)| (v, l.into())).collect();
+        self
+    }
+
+    pub fn range(mut self, range: RangeInclusive<f32>) -> Self {
+        self.range = range.clone();
+        self.inner = self.inner.range(range);
+        self
+    }
+
+    /// Quantisation step for drags and keyboard increments.
+    pub fn step(mut self, step: f32) -> Self {
+        self.step = Some(step);
+        self.inner = self.inner.step(step);
+        self
+    }
+
+    /// Accessible name shown above the track.
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Shows the formatted current value beside the label.
+    pub fn show_value(mut self) -> Self {
+        self.show_value = true;
+        self
+    }
+
+    /// Human-readable value for assistive technology (e.g. `"50%"`).
+    pub fn value_text(mut self, text: impl Into<String>) -> Self {
+        self.inner = self.inner.value_text(text);
+        self
+    }
+
+    /// Fixed width in points; unset or `None` fills the parent.
+    pub fn width(mut self, width: Option<f32>) -> Self {
+        self.width = width;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Called as the value changes: `(state, value, committed)`. `committed` is `true` on release,
+    /// keyboard steps and assistive changes.
+    pub fn on_change<S: 'static>(mut self, f: impl Fn(&mut S, f32, bool) + 'static) -> Self {
+        self.inner = self.inner.on_change(f);
+        self
+    }
+
+    /// Like [`Slider::on_change`] with access to the commit transaction.
+    pub fn on_change_tx<S: 'static>(mut self, f: impl Fn(&mut S, f32, bool, &mut Tx) + 'static) -> Self {
+        self.inner = self.inner.on_change_tx(f);
+        self
+    }
+
+    pub fn build(self, t: &Theme) -> El {
+        let c = &t.colors;
+        let key = self.inner.key().to_owned();
+        let spec = self.inner.spec();
+        let frac = spec.frac(spec.value);
+        let knob_d = t.metrics.slider_thumb.max(12.0);
+        let bar_h = t.metrics.slider_track.max(2.0);
+        let hit_h = knob_d.max(20.0);
+        let track_y = (hit_h - bar_h) * 0.5;
+        let knob_y = (hit_h - knob_d) * 0.5;
+        let disabled = self.disabled;
+
+        let lead = frac * 2.0;
+        let trail = (1.0 - frac).max(0.0) * 2.0;
+        let track = track_el(t, bar_h, track_y, disabled).grid_place(0, 3, 0, 1);
+        let fill = el()
+            .grid_place(0, 2, 0, 1)
+            .h(bar_h)
+            .mt(track_y)
+            .mr(knob_d * 0.5)
+            .radius(Radius::FULL)
+            .fill(if disabled { c.text_disabled } else { c.accent })
+            .a11y_hidden();
+        let knob_el = knob(t, knob_d, knob_y, disabled).grid_place(1, 1, 0, 1);
+
+        let mut visual = el()
+            .key("slider-control")
+            .w_full()
+            .h(hit_h)
+            .grid_columns(&[GridTrack::new(0.0, lead), GridTrack::fixed(knob_d), GridTrack::new(0.0, trail)])
+            .child(track)
+            .child(fill)
+            .child(knob_el);
+        let mut tick_values = if self.show_ticks { tick_values(&self.range, self.step) } else { Vec::new() };
+        for (value, _) in &self.marks {
+            tick_values.push(*value);
+        }
+        tick_values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        tick_values.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        if !tick_values.is_empty() {
+            visual = visual.child(ticks_layer(t, &self.range, &tick_values, knob_d, hit_h, disabled));
+        }
+
+        let mut inner = self.inner.knob_size(knob_d).disabled(disabled);
+        if let Some(label) = &self.label {
+            inner = inner.label(label.clone());
+        }
+        let control = inner.content(visual).build();
+        let control = t.focus(control);
+
+        let mut root = col().key(format!("{key}-root")).gap(6.0);
+        root = match self.width {
+            Some(w) => root.w(w),
+            None => root.w_full(),
+        };
+        if self.label.is_some() || self.show_value {
+            let mut header = row().key("header").w_full().items_center().gap(8.0);
+            if let Some(label) = &self.label {
+                header = header.child(
+                    text(label.clone()).font(t.typography.small).color(if disabled { c.text_disabled } else { c.text }),
+                );
+            }
+            header = header.child(el().grow(1.0));
+            if self.show_value {
+                header = header.child(
+                    text(format_value(spec.value, self.step))
+                        .font(t.typography.small_strong)
+                        .color(if disabled { c.text_disabled } else { c.text_muted }),
+                );
+            }
+            root = root.child(header);
+        }
+        root = root.child(control);
+        if !self.marks.is_empty() {
+            root = root.child(marks_row(t, &self.range, &self.marks, knob_d, disabled));
+        }
+        root
+    }
+}
+
+/// Dual-handle range slider.
+///
+/// ```ignore
+/// RangeSlider::new("price", s.low, s.high)
+///     .range(0.0..=1000.0)
+///     .step(10.0)
+///     .label("Budget")
+///     .on_change(|s: &mut App, handle, value, _committed| match handle {
+///         RangeHandle::Low => s.low = value,
+///         RangeHandle::High => s.high = value,
+///     })
+///     .build(&theme)
+/// ```
+pub struct RangeSlider {
+    inner: HeadlessRangeSlider,
+    range: RangeInclusive<f32>,
+    step: Option<f32>,
+    low: f32,
+    high: f32,
+    label: Option<String>,
+    show_value: bool,
+    width: Option<f32>,
+    disabled: bool,
+    show_ticks: bool,
+    marks: Vec<(f32, String)>,
+}
+
+impl RangeSlider {
+    pub fn new(key: impl Into<String>, low: f32, high: f32) -> Self {
+        Self {
+            inner: HeadlessRangeSlider::new(key, low, high),
+            range: 0.0..=1.0,
+            step: None,
+            low,
+            high,
+            label: None,
+            show_value: false,
+            width: None,
+            disabled: false,
+            show_ticks: false,
+            marks: Vec::new(),
+        }
+    }
+
+    /// Draws a tick dot for every step (or five evenly spaced dots when there are more than 24 steps).
+    pub fn show_ticks(mut self) -> Self {
+        self.show_ticks = true;
+        self
+    }
+
+    /// Labelled marks below the track, each with a dot on the track at `(value, label)`.
+    pub fn marks<I, S>(mut self, marks: I) -> Self
+    where
+        I: IntoIterator<Item = (f32, S)>,
+        S: Into<String>,
+    {
+        self.marks = marks.into_iter().map(|(v, l)| (v, l.into())).collect();
+        self
+    }
+
+    pub fn range(mut self, range: RangeInclusive<f32>) -> Self {
+        self.range = range.clone();
+        self.inner = self.inner.range(range);
+        self
+    }
+
+    pub fn step(mut self, step: f32) -> Self {
+        self.step = Some(step);
+        self.inner = self.inner.step(step);
+        self
+    }
+
+    /// Minimum separation kept between the two handles.
+    pub fn min_gap(mut self, gap: f32) -> Self {
+        self.inner = self.inner.min_gap(gap);
+        self
+    }
+
+    /// Accessible name shown above the track.
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Shows both formatted values beside the label.
+    pub fn show_value(mut self) -> Self {
+        self.show_value = true;
+        self
+    }
+
+    pub fn low_label(mut self, label: impl Into<String>) -> Self {
+        self.inner = self.inner.low_label(label);
+        self
+    }
+
+    pub fn high_label(mut self, label: impl Into<String>) -> Self {
+        self.inner = self.inner.high_label(label);
+        self
+    }
+
+    /// Fixed width in points; unset or `None` fills the parent.
+    pub fn width(mut self, width: Option<f32>) -> Self {
+        self.width = width;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Called when either handle changes: `(state, handle, value, committed)`.
+    pub fn on_change<S: 'static>(mut self, f: impl Fn(&mut S, RangeHandle, f32, bool) + 'static) -> Self {
+        self.inner = self.inner.on_change(f);
+        self
+    }
+
+    pub fn on_change_tx<S: 'static>(
+        mut self,
+        f: impl Fn(&mut S, RangeHandle, f32, bool, &mut Tx) + 'static,
+    ) -> Self {
+        self.inner = self.inner.on_change_tx(f);
+        self
+    }
+
+    pub fn build(self, t: &Theme) -> El {
+        let c = &t.colors;
+        let key = self.inner.key().to_owned();
+        let spec = self.inner.spec();
+        let knob_d = t.metrics.slider_thumb.max(12.0);
+        let half = knob_d * 0.5;
+        let bar_h = t.metrics.slider_track.max(2.0);
+        let hit_h = knob_d.max(20.0);
+        let track_y = (hit_h - bar_h) * 0.5;
+        let knob_y = (hit_h - knob_d) * 0.5;
+        let disabled = self.disabled;
+
+        let fl = fraction(self.low, &self.range);
+        let fh = fraction(self.high, &self.range);
+        let mid = 0.5 * (fl + fh);
+        let (lo_before, lo_after) = if mid > 0.0 {
+            ((fl / mid) * 2.0, ((mid - fl).max(0.0) / mid) * 2.0)
+        } else {
+            (0.0, 2.0)
+        };
+        let hi_rem = (1.0 - mid).max(0.0);
+        let (hi_before, hi_after) = if hi_rem > 0.0 {
+            (((fh - mid).max(0.0) / hi_rem) * 2.0, ((1.0 - fh).max(0.0) / hi_rem) * 2.0)
+        } else {
+            (2.0, 0.0)
+        };
+
+        let track = track_el(t, bar_h, track_y, disabled).grid_place(0, 4, 0, 1);
+        let fill_track = el()
+            .key("fill-track")
+            .grid_place(1, 2, 0, 1)
+            .h(hit_h)
+            .grid_columns(&[
+                GridTrack::new(0.0, fl * 2.0),
+                GridTrack::new(0.0, (fh - fl).max(0.0) * 2.0),
+                GridTrack::new(0.0, (1.0 - fh).max(0.0) * 2.0),
+            ])
+            .a11y_hidden()
+            .child(
+                el()
+                    .key("fill")
+                    .grid_place(1, 1, 0, 1)
+                    .h(bar_h)
+                    .mt(track_y)
+                    .radius(Radius::FULL)
+                    .fill(if disabled { c.text_disabled } else { c.accent })
+                    .a11y_hidden(),
+            );
+
+        let handle_visual = |col: usize, before: f32, after: f32, knob_key: &'static str, justify_end: bool| {
+            let mut anchor = row()
+                .key(knob_key)
+                .grid_place(1, 1, 0, 1)
+                .h(hit_h)
+                .a11y_hidden()
+                .child(knob(t, knob_d, knob_y, disabled));
+            if justify_end {
+                anchor = anchor.justify_end();
+            }
+            el()
+                .grid_place(col, 2, 0, 1)
+                .grid_columns(&[GridTrack::new(0.0, before), GridTrack::fixed(half), GridTrack::new(0.0, after)])
+                .h(hit_h)
+                .child(anchor)
+        };
+        let low_visual = handle_visual(0, lo_before, lo_after, "low-knob", false);
+        let high_visual = handle_visual(2, hi_before, hi_after, "high-knob", true);
+
+        let mut container = el()
+            .key("range-control")
+            .grid_columns(&[
+                GridTrack::fixed(half),
+                GridTrack::new(0.0, mid * 2.0),
+                GridTrack::new(0.0, (1.0 - mid).max(0.0) * 2.0),
+                GridTrack::fixed(half),
+            ])
+            .min_w(knob_d)
+            .h(hit_h)
+            .child(track)
+            .child(fill_track);
+        if let Some(w) = self.width {
+            container = container.w(w);
+        } else {
+            container = container.w_full();
+        }
+        let mut tick_values = if self.show_ticks { tick_values(&self.range, self.step) } else { Vec::new() };
+        for (value, _) in &self.marks {
+            tick_values.push(*value);
+        }
+        tick_values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        tick_values.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        if !tick_values.is_empty() {
+            container = container.child(ticks_layer(t, &self.range, &tick_values, knob_d, hit_h, disabled));
+        }
+
+        let mut inner = self.inner.knob_size(knob_d).disabled(disabled).fallback_width(220.0);
+        if let Some(label) = &self.label {
+            inner = inner.label(label.clone());
+        }
+        let control = inner.container(container).low_handle(low_visual).high_handle(high_visual).build();
+        let control = t.focus(control);
+
+        let mut root = col().key(format!("{key}-root")).gap(6.0);
+        root = match self.width {
+            Some(w) => root.w(w),
+            None => root.w_full(),
+        };
+        if self.label.is_some() || self.show_value {
+            let mut header = row().key("header").w_full().items_center().gap(8.0);
+            if let Some(label) = &self.label {
+                header = header.child(
+                    text(label.clone()).font(t.typography.small).color(if disabled { c.text_disabled } else { c.text }),
+                );
+            }
+            header = header.child(el().grow(1.0));
+            if self.show_value {
+                let summary = format!("{} – {}", format_value(spec.low, self.step), format_value(spec.high, self.step));
+                header = header.child(
+                    text(summary).font(t.typography.small_strong).color(if disabled { c.text_disabled } else { c.text_muted }),
+                );
+            }
+            root = root.child(header);
+        }
+        root = root.child(control);
+        if !self.marks.is_empty() {
+            root = root.child(marks_row(t, &self.range, &self.marks, knob_d, disabled));
+        }
+        root
+    }
+}

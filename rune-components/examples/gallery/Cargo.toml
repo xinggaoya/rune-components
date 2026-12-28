@@ -1,0 +1,13 @@
+[package]
+name = "rune-gallery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Component gallery and visual test app for rune-components."
+
+[dependencies]
+rune = { workspace = true }
+rune-components = { workspace = true }
+rune-icons = { workspace = true }
+rune-tokens = { workspace = true }

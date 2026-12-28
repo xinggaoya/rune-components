@@ -1,0 +1,6 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "popover-trigger"},
+    {"t": 0.7, "type": "tap", "key": "popover-apply"}
+  ]
+}

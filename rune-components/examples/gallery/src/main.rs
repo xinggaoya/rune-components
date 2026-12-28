@@ -1,0 +1,114 @@
+//! Rune Components Gallery: every component in both themes, with headless snapshot and script
+//! support inherited from `rune::run`.
+//!
+//! ```sh
+//! cargo run -p rune-gallery                                    # desktop window
+//! cargo run -p rune-gallery -- --list-scenes                   # list headless scenes
+//! cargo run -p rune-gallery -- --scene actions --snap out.png  # headless snapshot
+//! ```
+
+#![forbid(unsafe_code)]
+
+mod extra;
+mod pages;
+mod state;
+mod ui;
+mod view;
+
+use rune::AppSpec;
+use state::{Page, State};
+
+fn scene(page: Page, dark: bool) -> impl Fn(&mut State) {
+    move |s: &mut State| {
+        s.dark = dark;
+        s.page = page;
+    }
+}
+
+fn main() {
+    rune::run(AppSpec::<State> {
+        scenes: &[
+            ("default", |_| {}),
+            ("light", |s| s.dark = false),
+            ("overview-dark", |s| scene(Page::Overview, true)(s)),
+            ("overview-light", |s| scene(Page::Overview, false)(s)),
+            ("actions", |s| scene(Page::Actions, true)(s)),
+            ("actions-light", |s| scene(Page::Actions, false)(s)),
+            ("inputs", |s| scene(Page::Inputs, true)(s)),
+            ("inputs-light", |s| scene(Page::Inputs, false)(s)),
+            ("selects", |s| scene(Page::Selects, true)(s)),
+            ("selects-light", |s| scene(Page::Selects, false)(s)),
+            ("selects-open", |s| {
+                scene(Page::Selects, true)(s);
+                s.role_open = true;
+            }),
+            ("selects-multi-open", |s| {
+                scene(Page::Selects, true)(s);
+                s.tags_open = true;
+            }),
+            ("selects-combo-open", |s| {
+                scene(Page::Selects, true)(s);
+                s.city_edit = rune::TextEdit::new("to");
+                s.city_open = true;
+            }),
+            ("forms", |s| scene(Page::Forms, true)(s)),
+            ("forms-light", |s| scene(Page::Forms, false)(s)),
+            ("display", |s| scene(Page::Display, true)(s)),
+            ("display-light", |s| scene(Page::Display, false)(s)),
+            ("navigation", |s| scene(Page::Navigation, true)(s)),
+            ("navigation-light", |s| scene(Page::Navigation, false)(s)),
+            ("overlays", |s| scene(Page::Overlays, true)(s)),
+            ("overlays-light", |s| scene(Page::Overlays, false)(s)),
+            ("overlays-dialog", |s| {
+                scene(Page::Overlays, true)(s);
+                s.dialog_open = true;
+            }),
+            ("overlays-popover", |s| {
+                scene(Page::Overlays, true)(s);
+                s.popover_open = true;
+            }),
+            ("overlays-dropdown", |s| {
+                scene(Page::Overlays, true)(s);
+                s.dropdown_open = true;
+            }),
+            ("overlays-context", |s| {
+                scene(Page::Overlays, true)(s);
+                s.context_at = Some((760.0, 560.0));
+            }),
+            ("overlays-toast", |s| {
+                scene(Page::Overlays, true)(s);
+                s.toast = Some(state::ToastKind::Undo);
+            }),
+            ("primitives", |s| scene(Page::Primitives, true)(s)),
+            ("primitives-light", |s| scene(Page::Primitives, false)(s)),
+            ("inputs-extra", |s| scene(Page::InputsExtra, true)(s)),
+            ("inputs-extra-light", |s| scene(Page::InputsExtra, false)(s)),
+            ("display-extra", |s| scene(Page::DisplayExtra, true)(s)),
+            ("display-extra-light", |s| scene(Page::DisplayExtra, false)(s)),
+            ("feedback", |s| scene(Page::Feedback, true)(s)),
+            ("feedback-light", |s| scene(Page::Feedback, false)(s)),
+            ("feedback-confirm", |s| {
+                scene(Page::Feedback, true)(s);
+                s.extra.confirm_open = true;
+            }),
+            ("feedback-drawer", |s| {
+                scene(Page::Feedback, true)(s);
+                s.extra.drawer_open = true;
+            }),
+            ("feedback-palette", |s| {
+                scene(Page::Feedback, true)(s);
+                s.extra.palette_open = true;
+            }),
+            ("layout", |s| scene(Page::Layout, true)(s)),
+            ("layout-light", |s| scene(Page::Layout, false)(s)),
+            ("layout-menubar", |s| {
+                scene(Page::Layout, true)(s);
+                s.extra.menubar_open = Some("file".to_owned());
+            }),
+            ("advanced", |s| scene(Page::Advanced, true)(s)),
+            ("advanced-light", |s| scene(Page::Advanced, false)(s)),
+        ],
+        min_size: Some((960.0, 640.0)),
+        ..AppSpec::new("Rune Components", (1280.0, 860.0), State::default, view::view)
+    });
+}

@@ -1,0 +1,17 @@
+[package]
+name = "rune-components"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "A complete, themeable, accessible component library built on Rune."
+
+[features]
+default = ["core"]
+core = []
+
+[dependencies]
+rune = { workspace = true }
+rune-headless = { workspace = true }
+rune-icons = { workspace = true }
+rune-tokens = { workspace = true }

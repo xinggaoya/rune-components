@@ -1,0 +1,11 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "form-name"},
+    {"t": 0.4, "type": "type", "text": "Ada Lovelace", "every": 0.02},
+    {"t": 0.9, "type": "tap", "key": "form-email"},
+    {"t": 1.1, "type": "type", "text": "ada@example.com", "every": 0.02},
+    {"t": 1.7, "type": "tap", "key": "form-password"},
+    {"t": 1.9, "type": "type", "text": "password123", "every": 0.02},
+    {"t": 2.6, "type": "tap", "key": "form-submit"}
+  ]
+}

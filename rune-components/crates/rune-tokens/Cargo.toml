@@ -1,0 +1,15 @@
+[package]
+name = "rune-tokens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Design tokens, themes and labels for rune-components."
+
+[features]
+default = []
+kit = ["dep:rune-kit-core"]
+
+[dependencies]
+rune = { workspace = true }
+rune-kit-core = { workspace = true, optional = true }

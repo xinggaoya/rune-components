@@ -1,0 +1,176 @@
+# Rune Components
+
+一套完全基于 [Rune](https://github.com/anomalyco/rune) 的 `El` 树与框架能力构建的通用组件库：自研 design tokens、图标集与完整组件体系（设计文档 §5 的 P0–P3 全部组件行），不依赖 `rune-kit`；行为原语（焦点圈闭、浮层定位、点击外部 / Esc 关闭、文本域无障碍语义）复用官方 `rune-headless`，并提供 `rune-tokens` 的 `kit` feature 把现有 `rune-kit` 主题导入为 `Theme`。
+
+设计文档见上一级目录 [`../docs/component-library-design.md`](../docs/component-library-design.md)。
+
+## 目录结构
+
+```
+rune-components/
+├── Cargo.toml                 # workspace（固定 rune rev = 0d37cf92…）
+├── README.md                  # 本文件：快速开始、组件清单、边界说明
+├── CHANGELOG.md               # Keep a Changelog 风格的变更日志
+├── docs/maintenance-plan.md   # 维护文档计划：文档体系、维护节奏、变更流程、发布与官网维护
+├── scripts/check.sh           # 统一质量门禁（单测 + kit 互操作 + gallery 回归 + 官网校验）
+├── crates/
+│   ├── rune-tokens/           # Theme：Palette / Typography / Radius / Spacing / Elevation / Motion / Metrics / Labels
+│   │                          #   内置 Aurora Light / Dark、from_palette(PaletteSeed)、from_kit(&Kit)（feature = "kit"）
+│   ├── rune-icons/            # 101 个 16px 描边图标（rune::Icon 静态量）+ ALL / by_name / IconRegistry
+│   └── rune-components/       # 原语 + 全部组件（按域拆分为模块）
+├── examples/gallery/          # 组件画廊（14 个页面 × 明暗主题、40 个无头场景）
+│   ├── scripts/               # --script 交互回归脚本（14 条）
+│   └── check.mjs              # 交互回归 runner：运行脚本并断言输出
+└── website/                   # 零依赖静态官网（首页 / 组件目录 / 指南 / 维护计划）
+    ├── assets/                # 由 sync-assets.mjs 从 Gallery 快照同步
+    ├── data/components.js     # 组件清单（127 项 / 10 分类）
+    ├── sync-assets.mjs · check.mjs · serve.mjs
+```
+
+`rune-components` 源码按域拆分：`button`、`toggle_group`、`button_group`、`copy_button`、`charts`、`heavy`、`layout`、`input/`（text、number、masked、tags、color_picker、transfer、date、cascader、advanced）、`choice/`（checkbox、radio、switch、slider、rating）、`form/`（rule、state、form）、`display/`（card、badge、alert、divider、empty、list、progress、skeleton、accordion、table、tree、data_grid、media、qr、misc）、`navigation/`（tabs、misc）、`overlay/`（popover、tooltip、menu、select、dialog、toast、feedback、command_palette）、`primitives/`。
+
+## 快速开始
+
+```toml
+[dependencies]
+rune-components = { path = "…/rune-components/crates/rune-components" }
+rune-tokens = { path = "…/rune-components/crates/rune-tokens" }
+```
+
+```rust
+use rune::{El, TextEdit, Tx, col};
+use rune_components::{Button, ButtonVariant, FieldValue, Form, FormActions, FormItem, Rule, TextInput};
+use rune_tokens::Theme;
+
+let t = Theme::dark(); // 或 Theme::light() / Theme::from_palette(seed)
+
+Form::new("signup", &s.form, |s: &mut App| &mut s.form)
+    .on_submit(|s: &mut App, tx: &mut Tx| s.submit(tx))
+    .child(
+        FormItem::new("email", "Email")
+            .required(true)
+            .rules([Rule::email(), Rule::max_len(80)])
+            .value(FieldValue::text(s.email.text.clone()))
+            .control(
+                TextInput::new(&s.email)
+                    .label("Email")
+                    .placeholder("name@example.com")
+                    .width(None)
+                    .invalid(s.form.is_invalid("email"))
+                    .on_edit(|s: &mut App| &mut s.email)
+                    .build(&t),
+            ),
+    )
+    .footer(FormActions::new("Create account"))
+    .build(&t);
+```
+
+浮层组件（`Select` / `MultiSelect` / `Combobox` / `Cascader` / `TreeSelect` / `DatePicker` / `TimePicker` / `DateTimePicker` / `Dropdown` / `ContextMenu` / `Menubar` / `Popover` / `Dialog` / `ConfirmDialog` / `Drawer` / `Sheet` / `Popconfirm` / `HoverCard` / `Tour` / `CommandPalette` / `Toast` / `Notification` / `LoadingOverlay` / `BackTop`）把弹出层写入调用方传入的 `layer: &mut Vec<El>`，最终用 `OverlayHost::new(frame).overlays(layer).build()`（或 `overlay_root(frame, layer)`）挂载到窗口根部。
+
+```rust
+let mut layer: Vec<El> = Vec::new();
+Dialog::new("invite", "Invite teammate")
+    .open(s.invite_open)
+    .on_close(|s: &mut App| s.invite_open = false)
+    .body_padded(true)
+    .footer(footer_buttons)
+    .build(&t, &mut layer);
+if let Some(notice) = &s.notice {
+    layer.push(ToastRegion::new().toast(notice.build(&t)).build());
+}
+OverlayHost::new(frame).overlays(layer).build()
+```
+
+## 全部组件
+
+以下清单与官网组件目录 `website/data/components.js`（127 项 / 10 分类）一致，由 `website/check.mjs` 校验。
+
+**Foundation（基础与主题）**：`Theme`、`Icon / IconRegistry`（101 个图标）、`AspectRatio`、`VisuallyHidden`（`visually_hidden` / `sr_only`）、`FocusScope`、`OverlayHost`（`overlay_root`）、`Presence`、`ScrollArea`、`Collapse`、`Stack / Cluster / Center`。
+
+**Actions（操作）**：`Button`（Primary/Secondary/Soft/Outline/Ghost/Danger/Link × 5 尺寸，icon、loading、disabled、shortcut、按压缩放）、`IconButton`、`Link`、`SegmentedControl`、`ToggleGroup`、`ButtonGroup`、`SplitButton`、`CopyButton`（复制后图标交叉淡入为对勾）。
+
+**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all）、`RadioGroup`、`Switch`、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制）、`FindBar`（查找条）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除）、`Mentions`（@ 提及 + `mention_query`）。
+
+**Selectors & Date/Time（选择器与日期时间）**：`Select`、`MultiSelect`、`Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动）、`Cascader`、`TreeSelect`、`Calendar`、`DatePicker`、`DateRangePicker`、`TimePicker`、`DateTimePicker`、`MonthPicker`、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
+
+**Display（展示）**：`Card`、`Alert / Callout`、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`、`Spinner`、`Skeleton / SkeletonGroup`、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`、`Tree / TreeTable`、`Carousel`、`QRCode`、`Watermark`、`CodeBlock`、`Markdown`、`DataGrid`（类型化列、快速搜索、排序、聚合、分页、多选）。
+
+**Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
+
+**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`、`Popconfirm`、`HoverCard`、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`、`Tooltip`、`Popover`。
+
+**Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`、`NavigationStack / MasterDetail`。
+
+**Charts（图表）**：`LineChart / AreaChart`、`BarChart`（分组 / 堆叠）、`PieChart / DonutChart`、`ScatterChart`、`RadarChart`、`Heatmap`、`Gauge`、`Sparkline`。
+
+**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`、`RichTextEditor`、`Kanban`、`EventCalendar`、`Gantt`、`NodeGraph`、`TimelineEditor`、`MediaViewer`、`DiffView`、`AnsiLog`（+ `ansi_spans`）。
+
+### 动效与交互细节
+
+- 浮层进出场过渡：Popover / Select / Combobox / Dropdown / Menubar 使用 `Transition::scale(0.97)`，Dialog 面板缩放 0.96 + 遮罩淡入，Toast / Notification 偏移滑入，Drawer / Sheet 沿边缘滑入。
+- 微交互：Button / IconButton 按压缩放（`press_scale`），Rating 星级悬停放大，CopyButton / TextInput 复制按钮图标交叉淡入对勾（`Live::pulse` 保持 1.4s）。
+- Tabs 拖拽重排与 Kanban 卡片拖拽使用 `Live` 偏移实时跟手，松手后按槽位回调排序。
+- Collapse / Accordion 使用 `animated_height_auto` 高度弹簧。
+
+### 边界说明
+
+- `DataGrid` 为客户端管线；列宽拖拽、列设置菜单与内联编辑在路线图中。
+- `RichTextEditor` 是工具栏 + Markdown 风格内联样式的文本编辑器；`CodeEditor` 提供行号与语法高亮，暂无折叠 / 自动缩进。
+- `Upload` 不打开系统文件选择对话框（由应用在 `on_browse` 中接入）；`BackTop` / `LoadingOverlay` 的可见性与延迟由应用状态驱动。
+- `QRCode` 支持字节模式、ECC L、版本 1–6（最多 134 字节）；`Markdown` 不渲染原始 HTML。
+- `Cascader` 无搜索过滤；`Charts` 为矢量静态渲染（无悬停十字线）。
+- `Toast` / `Notification` 的自动消失由应用配合 `Timeout` 与 `AppSpec::poll` 驱动，组件渲染计时进度条。
+
+## Gallery
+
+```sh
+cd rune-components
+cargo run -p rune-gallery                                     # 桌面窗口
+cargo run -p rune-gallery -- --list-scenes                    # 列出无头场景
+cargo run -p rune-gallery -- --scene forms --snap forms.png   # 无头快照（2x）
+cargo run -p rune-gallery -- --scene navigation \
+  --script examples/gallery/scripts/navigation.json --tree out.json
+```
+
+页面（14 个）：`overview`、`actions`、`inputs`、`selects`、`forms`、`display`、`navigation`、`overlays`、`primitives`、`inputs-extra`、`display-extra`、`feedback`、`layout`、`advanced`。每个页面同时有 dark / light 场景，另有打开态场景（`selects-open`、`selects-multi-open`、`selects-combo-open`、`overlays-dialog`、`overlays-popover`、`overlays-dropdown`、`overlays-context`、`overlays-toast`、`feedback-confirm`、`feedback-drawer`、`feedback-palette`、`layout-menubar`）。
+
+交互回归脚本（`examples/gallery/scripts/`，14 条）：
+
+| 脚本 | 场景 | 覆盖 |
+|---|---|---|
+| `actions.json` | actions | Button、SegmentedControl、ToggleGroup、Link |
+| `inputs.json` | inputs | TextInput 输入 / 清空、CheckboxGroup、RadioGroup |
+| `selects.json` | selects | Select 搜索选择、MultiSelect 勾选 / 清空、Combobox 输入筛选选择 |
+| `form-errors.json` / `form-fill.json` | forms | 空提交校验（3 项必填 + 错误汇总）、填写后提交成功 + Toast |
+| `form-widgets.json` | forms | FormList 增删行、表单内 Select、Reset |
+| `navigation.json` | navigation | Tabs 切换 / 关闭 / 恢复、Accordion 展开、Table 排序与行选择 |
+| `overlay-dialog.json` / `overlay-popover.json` / `overlay-dropdown.json` | overlays | Dialog 输入确认、Popover 应用、Dropdown 选菜单项 |
+| `transfer.json` | inputs-extra | Transfer 勾选并移动到右栏、计数更新 |
+| `palette.json` | feedback | CommandPalette 执行命令、关闭并弹出 Toast |
+| `feedback.json` | feedback | ConfirmDialog 确认、Drawer 应用操作 |
+| `table-advanced.json` | layout | 高级 Table 排序后翻页、分组与范围摘要 |
+
+## 官网与维护
+
+- **官网**（`website/`，零依赖静态站，无构建步骤）：`index.html` 首页、`components.html` 组件目录（搜索 + 分类筛选，127 项 / 10 分类）、`guide.html` 上手指南、`maintenance.html` 维护摘要与路线图。支持明暗主题切换、移动端折叠导航。
+- **维护文档计划**：见 [`docs/maintenance-plan.md`](docs/maintenance-plan.md)（文档体系、变更级/周常/版本级/季度节奏、组件 DoD、Rune rev 升级 SOP、质量门禁、官网更新流程、路线图、风险）。用户可见变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
+
+```sh
+cd rune-components
+bash scripts/check.sh               # 统一门禁：单测 → kit 互操作 → 全目标检查 → 构建 → 14 条脚本回归 → 官网校验
+node examples/gallery/check.mjs     # 仅跑交互回归（需先 cargo build -p rune-gallery）
+node website/sync-assets.mjs        # 把白名单 Gallery 快照同步到 website/assets/
+node website/check.mjs              # 官网链接 / 锚点 / 资产 / 组件清单校验
+node website/serve.mjs              # 本地预览 http://127.0.0.1:4173/
+```
+
+## 测试
+
+```sh
+cd rune-components
+cargo test --workspace          # rune-tokens 对比度/派生、rune-icons 校验、FormState/Rule、TableState/DataGrid、
+                                # 日期与掩码、HSV 往返、QR 矩阵、TreeState、Pagination 分段等单测
+cargo check -p rune-tokens --features kit   # rune-kit Kit → Theme 互操作
+```
+
+无头交互回归见上方 Gallery 脚本；快照输出在 `target/snaps/`（`website/assets/` 为官网使用的白名单副本）。

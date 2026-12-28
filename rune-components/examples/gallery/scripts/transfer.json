@@ -1,0 +1,6 @@
+{
+  "events": [
+    {"t": 0.2, "type": "tap", "key": "reviewers-left-check-maya"},
+    {"t": 0.5, "type": "tap", "key": "reviewers-move-right"}
+  ]
+}
