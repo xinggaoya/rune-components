@@ -19,5 +19,6 @@ pub use focus_scope::FocusScope;
 pub use overlay_host::{OverlayHost, overlay_root};
 pub use presence::Presence;
 pub use scroll_area::{ScrollArea, ScrollAxis};
+pub(crate) use scroll_area::with_scroll_bar;
 pub use stack::{ItemsAlign, Stack};
 pub use visually_hidden::{sr_only, visually_hidden};

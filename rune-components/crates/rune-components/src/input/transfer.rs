@@ -465,7 +465,14 @@ impl<'a> Transfer<'a> {
                 row_el = row_el.child(copy);
                 list = list.child(row_el);
             }
-            panel.child(ScrollArea::vertical().child(list).build(t).w_full().h(self.height))
+            panel.child(
+                ScrollArea::vertical()
+                    .key(format!("{}-{}-list", self.key, side_name(side)))
+                    .child(list)
+                    .build(t)
+                    .w_full()
+                    .h(self.height),
+            )
         };
 
         let left = pane(TransferSide::Left, &self.titles.0.clone(), &left_items, self.state);

@@ -6,6 +6,7 @@ use rune::{Color, El, Span, TextStyle, Transition, Tx, col, el, row, text};
 use rune_headless::Acts;
 use rune_tokens::{Radius, Theme};
 
+use crate::primitives::{ScrollAxis, with_scroll_bar};
 use crate::style::glyph;
 
 // ============================================================================================
@@ -453,14 +454,18 @@ impl CodeBlock {
         if self.wrap {
             code_el = code_el.wrap();
         }
+        let block_key = self.key.unwrap_or_else(|| "code-block".to_owned());
+        let scroll_key = format!("{block_key}-code");
         let code_area = if let Some(max_h) = self.max_height {
-            col().key("scroll").grow(1.0).min_w(0.0).max_h(max_h).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(code_el)
+            let viewport = col().key(&scroll_key).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(code_el);
+            with_scroll_bar(viewport, &scroll_key, ScrollAxis::Both, t).grow(1.0).min_w(0.0).max_h(max_h)
         } else {
-            col().key("scroll").grow(1.0).min_w(0.0).scroll_x().child(code_el)
+            let viewport = col().key(&scroll_key).scroll_x().child(code_el);
+            with_scroll_bar(viewport, &scroll_key, ScrollAxis::Horizontal, t).grow(1.0).min_w(0.0)
         };
         body = body.child(code_area);
 
-        let mut block = col().key(self.key.unwrap_or_else(|| "code-block".to_owned())).w_full().radius(t.radius.lg).fill(c.surface).border(1.0, c.border_subtle).clip_rounded(t.radius.lg);
+        let mut block = col().key(block_key).w_full().radius(t.radius.lg).fill(c.surface).border(1.0, c.border_subtle).clip_rounded(t.radius.lg);
         let header_title = self.title.clone().or_else(|| self.language.clone());
         if header_title.is_some() || true {
             let mut header = row()
@@ -564,7 +569,7 @@ impl Markdown {
                 }
                 i += 1;
                 if self.options.code_blocks {
-                    let mut block = CodeBlock::new(code).line_numbers(false);
+                    let mut block = CodeBlock::new(code).line_numbers(false).key(format!("md-code-{i}"));
                     if !lang.is_empty() {
                         block = block.language(lang);
                     }

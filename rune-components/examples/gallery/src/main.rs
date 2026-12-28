@@ -133,4 +133,45 @@ mod tests {
         let after = rt.presented("account").expect("still drawn after scrolling").0;
         assert!(after[1] < before[1] - 100.0, "wheel scrolls the page content: before {before:?}, after {after:?}");
     }
+
+    #[test]
+    fn gallery_scroll_bar_follows_wheel_and_drag() {
+        let mut state = State::default();
+        state.page = Page::DisplayExtra;
+        let mut rt = Runtime::new(state, view::view, (1280.0, 860.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let (track, opacity) = rt.presented("gallery-scroll-scrollbar").expect("scroll bar track is drawn");
+        let (thumb, _) = rt.presented("gallery-scroll-scrollbar-thumb").expect("scroll bar thumb is drawn");
+        let (viewport, _) = rt.presented("gallery-scroll").expect("gallery viewport");
+        assert!(opacity > 0.99, "bar shows while the page overflows: {opacity}");
+        assert!(
+            (track[0] + track[2] - (viewport[0] + viewport[2] - 2.0)).abs() <= 1.0,
+            "bar hugs the viewport's right edge: track {track:?}, viewport {viewport:?}"
+        );
+
+        // A wheel over the bar scrolls the page it belongs to; the thumb follows.
+        let bar_x = track[0] + track[2] * 0.5;
+        let before = rt.presented("account").expect("descriptions panel").0;
+        rt.wheel(bar_x, 400.0, -120.0);
+        for i in 1..=40 {
+            rt.frame(i as f64 / 60.0);
+        }
+        let after_wheel = rt.presented("account").expect("still drawn after wheel").0;
+        assert!(after_wheel[1] < before[1] - 40.0, "wheel over the bar scrolls the page: {before:?} -> {after_wheel:?}");
+        let (thumb_wheel, _) = rt.presented("gallery-scroll-scrollbar-thumb").expect("thumb after wheel");
+        assert!(thumb_wheel[1] > thumb[1] + 2.0, "thumb follows the wheel scroll: {thumb:?} -> {thumb_wheel:?}");
+
+        // Dragging the thumb down scrolls the page further.
+        let y = thumb_wheel[1] + thumb_wheel[3] * 0.5;
+        rt.pointer_move(bar_x, y);
+        rt.frame(41.0 / 60.0);
+        rt.pointer_down(bar_x, y);
+        rt.pointer_move(bar_x, y + 160.0);
+        rt.frame(42.0 / 60.0);
+        rt.pointer_up(bar_x, y + 160.0);
+        rt.frame(43.0 / 60.0);
+        let after_drag = rt.presented("account").expect("still drawn after drag").0;
+        assert!(after_drag[1] < after_wheel[1] - 100.0, "thumb drag scrolls the page: {after_wheel:?} -> {after_drag:?}");
+    }
 }

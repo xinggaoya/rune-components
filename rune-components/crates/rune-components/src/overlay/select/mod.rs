@@ -289,7 +289,7 @@ fn options_panel(
             .color(c.text_subtle)
             .padding(10.0);
         let list = col().key("options").role("listbox").w_full().padding(2.0).child(empty);
-        return ScrollArea::vertical().child(list).build(t).w_full().max_h(max_height);
+        return ScrollArea::vertical().key(format!("{key}-list")).child(list).build(t).w_full().max_h(max_height);
     }
     let active_key = active.map(|value| format!("option-{}", key_slug(value)));
     let list = if visible.len() > VIRTUAL_THRESHOLD {
@@ -338,7 +338,7 @@ fn options_panel(
         }
         list
     };
-    ScrollArea::vertical().child(list).build(t).w_full().max_h(max_height).key(format!("{key}-list"))
+    ScrollArea::vertical().key(format!("{key}-list")).child(list).build(t).w_full().max_h(max_height)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

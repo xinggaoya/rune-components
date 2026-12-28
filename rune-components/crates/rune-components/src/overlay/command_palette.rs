@@ -319,7 +319,7 @@ impl<'a> CommandPalette<'a> {
             list = list.child(t.focus(button));
         }
         let results = if visible.len() > 12 {
-            ScrollArea::vertical().child(list).build(t).w_full().max_h(360.0)
+            ScrollArea::vertical().key(format!("{}-results", self.key)).child(list).build(t).w_full().max_h(360.0)
         } else {
             list
         };

@@ -8,6 +8,7 @@ use rune_headless::{Acts, Button as HeadlessButton, Dismiss};
 use rune_tokens::{ElevationLevel, Theme};
 
 use crate::overlay::{MenuEntry, MenuItem};
+use crate::primitives::{ScrollAxis, with_scroll_bar};
 use crate::style::{glyph, key_slug};
 
 // ============================================================================================
@@ -221,15 +222,16 @@ impl AppShell {
         if let Some(toolbar) = self.toolbar {
             main = main.child(toolbar);
         }
-        let scroll = col()
+        let viewport = col()
             .key("content-scroll")
+            .scroll(rune::ScrollSpec { stick_bottom: false })
+            .scroll_edge_fade(16.0)
+            .child(el().w_full().padding(24.0).child(self.content.unwrap_or_else(el)));
+        let scroll = with_scroll_bar(viewport, "content-scroll", ScrollAxis::Vertical, t)
             .w_full()
             .grow(1.0)
-            .min_h(0.0)
-            .scroll(rune::ScrollSpec { stick_bottom: false })
-            .scroll_edge_fade(16.0);
-        let content = self.content.unwrap_or_else(el);
-        main = main.child(scroll.child(el().w_full().padding(24.0).child(content)));
+            .min_h(0.0);
+        main = main.child(scroll);
         if let Some(footer) = self.footer {
             main = main.child(footer);
         }

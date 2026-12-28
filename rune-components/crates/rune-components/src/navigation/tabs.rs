@@ -6,6 +6,7 @@ use rune::{DragHandler, El, Icon, Live, Phase, StateAccess, Tx, TxHandler, row, 
 use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::{Radius, Theme};
 
+use crate::primitives::{ScrollAxis, with_scroll_bar};
 use crate::style::{glyph, key_slug};
 
 /// One tab in a [`Tabs`] strip.
@@ -291,13 +292,14 @@ impl Tabs {
             strip = strip.child(item);
         }
         if self.scrollable {
-            row()
-                .key(format!("{}-scroller", self.key))
-                .w_full()
+            let scroll_key = format!("{}-scroller", self.key);
+            let viewport = row()
+                .key(&scroll_key)
                 .scroll_x()
                 .scroll_x_wheel(true)
                 .scroll_edge_fade(20.0)
-                .child(strip.w_full())
+                .child(strip.w_full());
+            with_scroll_bar(viewport, &scroll_key, ScrollAxis::Horizontal, t).w_full()
         } else {
             strip
         }

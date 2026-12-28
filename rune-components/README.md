@@ -112,6 +112,12 @@ OverlayHost::new(frame).overlays(layer).build()
 - Tabs 拖拽重排与 Kanban 卡片拖拽使用 `Live` 偏移实时跟手，松手后按槽位回调排序。
 - Collapse / Accordion 使用 `animated_height_auto` 高度弹簧。
 
+### 滚动条
+
+- `ScrollArea` 与内置滚动视口（`AppShell`、`Sidebar`、`Tabs`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`Gantt`、`TimelineEditor`、`NodeGraph` 及各弹出列表、`Transfer`、`CommandPalette`）自带 overlay 滚动条：内容溢出时在视口边缘显示 4pt 圆角滑块（`text_muted` 55% 透明），随滚动与尺寸变化同帧移动，不触发视图重建。
+- 拖动滑块按比例滚动；点击轨道让滑块中心跳到指针处；滚轮位于滚动条上仍滚动所属视口。
+- 多实例通过 `ScrollArea::key(...)`（或组件自身 key）区分，派生 key 为 `{key}-area`、`{key}-scrollbar`（横向 `{key}-scrollbar-x`）与 `{key}-scrollbar-thumb`。
+
 ### 边界说明
 
 - `DataGrid` 为客户端管线；列宽拖拽、列设置菜单与内联编辑在路线图中。
@@ -120,6 +126,7 @@ OverlayHost::new(frame).overlays(layer).build()
 - `QRCode` 支持字节模式、ECC L、版本 1–6（最多 134 字节）；`Markdown` 不渲染原始 HTML。
 - `Cascader` 无搜索过滤；`Charts` 为矢量静态渲染（无悬停十字线）。
 - `Toast` / `Notification` 的自动消失由应用配合 `Timeout` 与 `AppSpec::poll` 驱动，组件渲染计时进度条。
+- `TextArea` 的 `max_rows` 内部滚动由文本输入自身处理，不叠加 overlay 滚动条。
 
 ## Gallery
 

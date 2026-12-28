@@ -40,6 +40,7 @@ pub fn view(s: &State, _cx: &mut Cx<State>) -> El {
     };
 
     let scroller = ScrollArea::vertical()
+        .key("gallery-scroll")
         .edge_fade(20.0)
         .child(
             col()

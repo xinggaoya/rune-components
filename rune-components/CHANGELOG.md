@@ -4,10 +4,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **滚动条**：`ScrollArea` 与全部内置滚动视口（`AppShell`、`Sidebar`、`Tabs`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`Gantt`、`TimelineEditor`、`NodeGraph`，以及 `Select / MultiSelect / Combobox / Cascader / TreeSelect / Mentions` 下拉、`Transfer`、`TimePicker`、`CommandPalette`）新增自研 overlay 滚动条：内容溢出时显示 4pt 圆角滑块并随滚动 / 尺寸变化同帧跟随（`Live` + `on_scroll_offset`），支持拖动滑块、点击轨道居中跳转、滚轮在滚动条上仍滚动所属视口；纵向、横向与双轴各自独立。
+- `ScrollArea::key(...)`：设置滚动视口 key（默认 `scroll-area`），外壳与滚动条按 `{key}-area`、`{key}-scrollbar`、`{key}-scrollbar-x` 派生。
+
 ### Fixed
 
 - 滚动视口方向：垂直滚动容器改为纵向布局（`ScrollArea`、`AppShell`、`Sidebar`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`NodeGraph`），修复 Flex Row 拉伸唯一子项导致内容高度被限制在视口内、Gallery 各页面无法滚动的问题；横向滚动容器（`Tabs`、`Gantt`、`TimelineEditor`）改为显式行布局。
-- Gallery 新增滚轮滚动回归测试（`gallery_pages_scroll_with_the_wheel`），并将 `navigation.json` 的滚轮方向修正为覆盖「滚动到表格行 → 回到标签栏」的完整路径。
+- `VirtualList` / `VirtualGrid` 的虚拟行容器由 `el()`（横向 Row）改为 `col()`，行按纵向排列并按视口高度挂载可见窗口；新增 `virtual_list_stacks_rows_vertically_and_scrolls` 回归测试。
+- Gallery 新增滚轮滚动回归测试（`gallery_pages_scroll_with_the_wheel`）与滚动条联动测试（`gallery_scroll_bar_follows_wheel_and_drag`），并将 `navigation.json` 的滚轮方向修正为覆盖「滚动到表格行 → 回到标签栏」的完整路径；`ScrollArea` 新增纵向 / 横向拖动与轨道跳转单测。
 
 ## [0.2.0] - 2026-12-28
 

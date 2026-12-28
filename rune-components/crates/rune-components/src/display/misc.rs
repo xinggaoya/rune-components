@@ -9,6 +9,7 @@ use rune_tokens::{Radius, Theme, Tone};
 
 use crate::display::empty::Empty;
 use crate::display::skeleton::Skeleton;
+use crate::primitives::{ScrollAxis, with_scroll_bar};
 use crate::style::{glyph, key_slug};
 
 // ============================================================================================
@@ -923,11 +924,11 @@ impl VirtualList {
     }
 
     /// Builds the scroll viewport. Inside a bounded parent, the viewport fills it with `.grow(1.0)`.
-    pub fn build(self, _t: &Theme) -> El {
+    pub fn build(self, t: &Theme) -> El {
         let key = self.key;
         let build = self.build;
         let key_clone = key.clone();
-        let mut list = el()
+        let mut list = col()
             .key(format!("{key}-rows"))
             .w_full()
             .virtual_rows_erased(
@@ -942,13 +943,8 @@ impl VirtualList {
         if let Some(cap) = self.keep_mounted_up_to {
             list = list.virtual_keep_mounted_up_to(cap);
         }
-        col()
-            .key(key)
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .scroll(ScrollSpec { stick_bottom: false })
-            .child(list)
+        let viewport = col().key(key.clone()).scroll(ScrollSpec { stick_bottom: false }).child(list);
+        with_scroll_bar(viewport, &key, ScrollAxis::Vertical, t).w_full().grow(1.0).min_h(0.0)
     }
 }
 
@@ -972,11 +968,11 @@ impl VirtualGrid {
         self
     }
 
-    pub fn build(self, _t: &Theme) -> El {
+    pub fn build(self, t: &Theme) -> El {
         let key = self.key;
         let build = self.build;
         let key_clone = key.clone();
-        let mut grid = el().key(format!("{key}-cells")).w_full().virtual_grid_erased(
+        let mut grid = col().key(format!("{key}-cells")).w_full().virtual_grid_erased(
             self.count,
             self.cell,
             move |_, i| format!("{key_clone}-cell-{i}").into(),
@@ -985,11 +981,41 @@ impl VirtualGrid {
         if let Some(cols) = self.cols {
             grid = grid.virtual_grid_cols(cols);
         }
-        col()
-            .key(key)
-            .w_full()
-            .h(320.0)
-            .scroll(ScrollSpec { stick_bottom: false })
-            .child(grid)
+        let viewport = col().key(key.clone()).scroll(ScrollSpec { stick_bottom: false }).child(grid);
+        with_scroll_bar(viewport, &key, ScrollAxis::Vertical, t).w_full().h(320.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        col().key("root").w_full().h_full().child(
+            el().key("host").h(220.0).w_full().child(
+                VirtualList::new("rows", 50, 30.0, |i| el().key(format!("row-{i}")).w_full().h(30.0)).build(&t),
+            ),
+        )
+    }
+
+    #[test]
+    fn virtual_list_stacks_rows_vertically_and_scrolls() {
+        let mut rt = Runtime::new((), view, (400.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let r0 = rt.presented("rows-row-0").expect("first row").0;
+        let r1 = rt.presented("rows-row-1").expect("second row").0;
+        assert!((r0[0] - r1[0]).abs() < 0.5, "rows share the same left edge: {r0:?} vs {r1:?}");
+        assert!((r1[1] - (r0[1] + 30.0)).abs() < 0.5, "rows stack vertically: {r0:?} vs {r1:?}");
+        let (_, bar) = rt.presented("rows-scrollbar").expect("bar track");
+        assert!(bar > 0.99, "bar shows while the list overflows: {bar}");
+        rt.wheel(200.0, 100.0, -120.0);
+        for i in 1..=40 {
+            rt.frame(i as f64 / 60.0);
+        }
+        let moved = rt.presented("rows-row-0").map(|v| v.0).unwrap_or([0.0; 4]);
+        assert!(moved[1] < r0[1] - 40.0, "wheel scrolls the virtual list: {r0:?} -> {moved:?}");
     }
 }

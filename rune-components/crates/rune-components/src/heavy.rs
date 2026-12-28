@@ -9,6 +9,7 @@ use rune_headless::{Acts, EditActs, TextField};
 use rune_tokens::{Radius, Theme, Tone};
 
 use crate::display::highlight_spans;
+use crate::primitives::{ScrollAxis, with_scroll_bar};
 use crate::style::{glyph, key_slug};
 use crate::{CalendarState, Date, TimeValue, encode_qr};
 
@@ -136,12 +137,15 @@ impl DiffView {
             line_el = line_el.child(code);
             body = body.child(line_el);
         }
-        let mut scroll = col().key("scroll").w_full().scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(body);
+        let block_key = self.key.unwrap_or_else(|| "diff-view".to_owned());
+        let scroll_key = format!("{block_key}-scroll");
+        let viewport = col().key(&scroll_key).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(body);
+        let mut scroll = with_scroll_bar(viewport, &scroll_key, ScrollAxis::Both, t).w_full();
         if let Some(max_h) = self.max_height {
             scroll = scroll.max_h(max_h);
         }
         col()
-            .key(self.key.unwrap_or_else(|| "diff-view".to_owned()))
+            .key(block_key)
             .w_full()
             .radius(t.radius.lg)
             .fill(c.surface)
@@ -297,12 +301,15 @@ impl AnsiLog {
             }
             body = body.child(line_el.child(content));
         }
-        let mut scroll = col().key("scroll").w_full().scroll(rune::ScrollSpec { stick_bottom: false }).child(body);
+        let block_key = self.key.unwrap_or_else(|| "ansi-log".to_owned());
+        let scroll_key = format!("{block_key}-scroll");
+        let viewport = col().key(&scroll_key).scroll(rune::ScrollSpec { stick_bottom: false }).child(body);
+        let mut scroll = with_scroll_bar(viewport, &scroll_key, ScrollAxis::Vertical, t).w_full();
         if let Some(max_h) = self.max_height {
             scroll = scroll.max_h(max_h);
         }
         col()
-            .key(self.key.unwrap_or_else(|| "ansi-log".to_owned()))
+            .key(block_key)
             .w_full()
             .radius(t.radius.lg)
             .fill(if t.dark { c.canvas } else { c.surface_sunken })
@@ -406,7 +413,9 @@ impl<'a> CodeEditor<'a> {
         if self.line_numbers {
             body = body.child(gutter);
         }
-        body = body.child(col().key("code-scroll").grow(1.0).min_w(0.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(field));
+        let scroll_key = format!("{}-code-scroll", self.key);
+        let viewport = col().key(&scroll_key).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(field);
+        body = body.child(with_scroll_bar(viewport, &scroll_key, ScrollAxis::Both, t).grow(1.0).min_w(0.0).min_h(0.0));
         col()
             .key(self.key.clone())
             .w_full()
@@ -1304,15 +1313,15 @@ impl Gantt {
             rows = rows.child(row_el);
         }
         let content = col().key("content").gap(0.0).w(total_width).child(header).child(rows);
-        row()
+        let scroll_key = format!("{}-scroll", self.key);
+        let viewport = row().key(&scroll_key).scroll_x().child(content);
+        with_scroll_bar(viewport, &scroll_key, ScrollAxis::Horizontal, t)
             .key(self.key.clone())
             .w_full()
             .radius(t.radius.lg)
             .fill(c.surface)
             .border(1.0, c.border_subtle)
             .clip_rounded(t.radius.lg)
-            .scroll_x()
-            .child(content)
     }
 }
 
@@ -1544,17 +1553,18 @@ impl<'a> NodeGraph<'a> {
             }
             graph = graph.child(card);
         }
-        let mut root = col()
+        let scroll_key = format!("{}-scroll", self.key);
+        let viewport = col()
+            .key(&scroll_key)
+            .scroll_xy()
+            .child(el().w(if self.width > 0.0 { self.width } else { 640.0 }).h(self.height).child(graph));
+        with_scroll_bar(viewport, &scroll_key, ScrollAxis::Both, t)
             .key(self.key.clone())
             .w_full()
             .radius(t.radius.lg)
             .fill(c.canvas)
             .border(1.0, c.border_subtle)
             .clip_rounded(t.radius.lg)
-            .scroll_xy()
-            .child(el().w(if self.width > 0.0 { self.width } else { 640.0 }).h(self.height).child(graph));
-        root = root.key(self.key.clone());
-        root
     }
 }
 
@@ -1745,15 +1755,15 @@ impl<'a> TimelineEditor<'a> {
         ).child(ruler);
         let content = col().key("content").w(label_w + width).gap(0.0).child(header_row).child(body);
         let _ = self.on_seek;
-        row()
+        let scroll_key = format!("{}-scroll", self.key);
+        let viewport = row().key(&scroll_key).scroll_x().child(content);
+        with_scroll_bar(viewport, &scroll_key, ScrollAxis::Horizontal, t)
             .key(self.key.clone())
             .w_full()
             .radius(t.radius.lg)
             .fill(c.surface)
             .border(1.0, c.border_subtle)
             .clip_rounded(t.radius.lg)
-            .scroll_x()
-            .child(content)
     }
 }
 

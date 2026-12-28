@@ -1205,7 +1205,7 @@ fn time_columns(t: &Theme, key: &str, current: TimeValue, use_24h: bool, minute_
                 list = list.child(item);
             }
         }
-        ScrollArea::vertical().child(list).build(t).max_h(220.0)
+        ScrollArea::vertical().key(format!("{key}-{name}-list")).child(list).build(t).max_h(220.0)
     };
     let hours: Vec<(u32, String)> = (0..24u32).map(|h| (h, format!("{h:02}"))).collect();
     let mut minutes: Vec<(u32, String)> = (0..60u32).step_by(minute_step as usize).map(|m| (m, format!("{m:02}"))).collect();

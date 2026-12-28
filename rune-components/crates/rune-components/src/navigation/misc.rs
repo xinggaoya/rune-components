@@ -7,6 +7,7 @@ use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::{ControlSize, Radius, Theme};
 
 use crate::button::{IconButton, IconButtonVariant};
+use crate::primitives::{ScrollAxis, with_scroll_bar};
 use crate::style::{glyph, key_slug};
 
 fn press_action<S: 'static>(f: impl Fn(&mut S) + 'static) -> Rc<dyn Fn(&mut Acts)> {
@@ -729,7 +730,9 @@ impl<'a> Sidebar<'a> {
         if let Some(header) = self.header {
             sidebar = sidebar.child(header);
         }
-        sidebar = sidebar.child(col().key("nav-scroll").grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(nav));
+        let nav_key = format!("{}-nav-scroll", self.key);
+        let viewport = col().key(&nav_key).scroll(rune::ScrollSpec { stick_bottom: false }).child(nav);
+        sidebar = sidebar.child(with_scroll_bar(viewport, &nav_key, ScrollAxis::Vertical, t).grow(1.0).min_h(0.0));
         if let Some(footer) = self.footer {
             sidebar = sidebar.child(footer);
         }

@@ -368,7 +368,10 @@ impl<'a> Cascader<'a> {
                 .border(1.0, c.border)
                 .radius(t.radius.lg)
                 .clip_rounded(t.radius.lg);
-            let panel = t.elevate(panel, ElevationLevel::Floating).child(ScrollArea::horizontal().child(columns).build(t).max_w(540.0));
+            let panel_key = format!("{}-columns", self.key);
+            let panel = t.elevate(panel, ElevationLevel::Floating).child(
+                ScrollArea::horizontal().key(panel_key).child(columns).build(t).max_w(540.0),
+            );
             pop = pop.content(panel);
         }
         if let Some(close) = close {
@@ -708,7 +711,9 @@ impl<'a> TreeSelect<'a> {
                 list = list.child(t.focus(button));
             }
             let panel = col().key("panel").fill(c.overlay).border(1.0, c.border).radius(t.radius.lg).clip_rounded(t.radius.lg);
-            let panel = t.elevate(panel, ElevationLevel::Floating).child(ScrollArea::vertical().child(list).build(t).w_full().max_h(280.0));
+            let panel = t.elevate(panel, ElevationLevel::Floating).child(
+                ScrollArea::vertical().key(format!("{}-tree-list", self.key)).child(list).build(t).w_full().max_h(280.0),
+            );
             pop = pop.content(panel);
         }
         if let Some(close) = close {
@@ -1019,7 +1024,9 @@ impl<'a> Mentions<'a> {
                 list = list.child(t.focus(button));
             }
             let panel = col().key("panel").fill(c.overlay).border(1.0, c.border).radius(t.radius.lg);
-            let panel = t.elevate(panel, ElevationLevel::Floating).child(ScrollArea::vertical().child(list).build(t).w_full().max_h(220.0));
+            let panel = t.elevate(panel, ElevationLevel::Floating).child(
+                ScrollArea::vertical().key(format!("{}-mention-list", self.key)).child(list).build(t).w_full().max_h(220.0),
+            );
             pop = pop.content(panel);
         }
         if let Some(close) = close {
