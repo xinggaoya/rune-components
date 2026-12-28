@@ -221,7 +221,7 @@ impl AppShell {
         if let Some(toolbar) = self.toolbar {
             main = main.child(toolbar);
         }
-        let scroll = el()
+        let scroll = col()
             .key("content-scroll")
             .w_full()
             .grow(1.0)

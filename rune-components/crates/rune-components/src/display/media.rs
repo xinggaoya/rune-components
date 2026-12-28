@@ -454,9 +454,9 @@ impl CodeBlock {
             code_el = code_el.wrap();
         }
         let code_area = if let Some(max_h) = self.max_height {
-            el().key("scroll").grow(1.0).min_w(0.0).max_h(max_h).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(code_el)
+            col().key("scroll").grow(1.0).min_w(0.0).max_h(max_h).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(code_el)
         } else {
-            el().key("scroll").grow(1.0).min_w(0.0).scroll_x().child(code_el)
+            col().key("scroll").grow(1.0).min_w(0.0).scroll_x().child(code_el)
         };
         body = body.child(code_area);
 

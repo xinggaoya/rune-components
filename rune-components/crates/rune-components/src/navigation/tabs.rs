@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{DragHandler, El, Icon, Live, Phase, StateAccess, Tx, TxHandler, el, row, text};
+use rune::{DragHandler, El, Icon, Live, Phase, StateAccess, Tx, TxHandler, row, text};
 use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::{Radius, Theme};
 
@@ -291,7 +291,7 @@ impl Tabs {
             strip = strip.child(item);
         }
         if self.scrollable {
-            el()
+            row()
                 .key(format!("{}-scroller", self.key))
                 .w_full()
                 .scroll_x()

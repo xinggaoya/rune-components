@@ -136,7 +136,7 @@ impl DiffView {
             line_el = line_el.child(code);
             body = body.child(line_el);
         }
-        let mut scroll = el().key("scroll").w_full().scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(body);
+        let mut scroll = col().key("scroll").w_full().scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(body);
         if let Some(max_h) = self.max_height {
             scroll = scroll.max_h(max_h);
         }
@@ -297,7 +297,7 @@ impl AnsiLog {
             }
             body = body.child(line_el.child(content));
         }
-        let mut scroll = el().key("scroll").w_full().scroll(rune::ScrollSpec { stick_bottom: false }).child(body);
+        let mut scroll = col().key("scroll").w_full().scroll(rune::ScrollSpec { stick_bottom: false }).child(body);
         if let Some(max_h) = self.max_height {
             scroll = scroll.max_h(max_h);
         }
@@ -406,7 +406,7 @@ impl<'a> CodeEditor<'a> {
         if self.line_numbers {
             body = body.child(gutter);
         }
-        body = body.child(el().key("code-scroll").grow(1.0).min_w(0.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(field));
+        body = body.child(col().key("code-scroll").grow(1.0).min_w(0.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_x().child(field));
         col()
             .key(self.key.clone())
             .w_full()
@@ -1304,7 +1304,7 @@ impl Gantt {
             rows = rows.child(row_el);
         }
         let content = col().key("content").gap(0.0).w(total_width).child(header).child(rows);
-        el()
+        row()
             .key(self.key.clone())
             .w_full()
             .radius(t.radius.lg)
@@ -1544,7 +1544,7 @@ impl<'a> NodeGraph<'a> {
             }
             graph = graph.child(card);
         }
-        let mut root = el()
+        let mut root = col()
             .key(self.key.clone())
             .w_full()
             .radius(t.radius.lg)
@@ -1745,7 +1745,7 @@ impl<'a> TimelineEditor<'a> {
         ).child(ruler);
         let content = col().key("content").w(label_w + width).gap(0.0).child(header_row).child(body);
         let _ = self.on_seek;
-        el()
+        row()
             .key(self.key.clone())
             .w_full()
             .radius(t.radius.lg)

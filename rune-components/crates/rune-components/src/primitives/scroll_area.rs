@@ -1,6 +1,6 @@
 //! Themed scroll viewport with optional edge fade.
 
-use rune::{El, ScrollSpec, el};
+use rune::{El, ScrollSpec, col, row};
 use rune_tokens::Theme;
 
 /// Scroll axis of a [`ScrollArea`].
@@ -58,11 +58,12 @@ impl ScrollArea {
     }
 
     pub fn build(self, _t: &Theme) -> El {
-        let base = el().key("scroll-area");
+        // Vertical viewports must be columns: a flex row stretches its single child to the
+        // viewport height, which caps the content and stops the viewport from overflowing.
         let mut el = match self.axis {
-            ScrollAxis::Vertical => base.scroll(ScrollSpec { stick_bottom: self.stick_bottom }),
-            ScrollAxis::Horizontal => base.scroll_x(),
-            ScrollAxis::Both => base.scroll_xy(),
+            ScrollAxis::Vertical => col().key("scroll-area").scroll(ScrollSpec { stick_bottom: self.stick_bottom }),
+            ScrollAxis::Horizontal => row().key("scroll-area").scroll_x(),
+            ScrollAxis::Both => col().key("scroll-area").scroll_xy(),
         };
         if self.fade > 0.0 {
             el = el.scroll_edge_fade(self.fade);

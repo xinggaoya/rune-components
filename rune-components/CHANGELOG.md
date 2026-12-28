@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 滚动视口方向：垂直滚动容器改为纵向布局（`ScrollArea`、`AppShell`、`Sidebar`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`NodeGraph`），修复 Flex Row 拉伸唯一子项导致内容高度被限制在视口内、Gallery 各页面无法滚动的问题；横向滚动容器（`Tabs`、`Gantt`、`TimelineEditor`）改为显式行布局。
+- Gallery 新增滚轮滚动回归测试（`gallery_pages_scroll_with_the_wheel`），并将 `navigation.json` 的滚轮方向修正为覆盖「滚动到表格行 → 回到标签栏」的完整路径。
+
 ## [0.2.0] - 2026-12-28
 
 设计文档 §5 全部组件行（P0–P3）落地：补齐 P0 暂缓细节与动效，并新增 83 项组件能力（目录共 127 项 / 10 分类）。

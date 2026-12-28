@@ -112,3 +112,25 @@ fn main() {
         ..AppSpec::new("Rune Components", (1280.0, 860.0), State::default, view::view)
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Env, Runtime};
+
+    #[test]
+    fn gallery_pages_scroll_with_the_wheel() {
+        let mut state = State::default();
+        state.page = Page::DisplayExtra;
+        let mut rt = Runtime::new(state, view::view, (1280.0, 860.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let before = rt.presented("account").expect("descriptions panel is drawn").0;
+        assert!(before[1] + before[3] <= 860.0, "starts within the first viewport: {before:?}");
+        rt.wheel(640.0, 420.0, -240.0);
+        for i in 1..=40 {
+            rt.frame(i as f64 / 60.0);
+        }
+        let after = rt.presented("account").expect("still drawn after scrolling").0;
+        assert!(after[1] < before[1] - 100.0, "wheel scrolls the page content: before {before:?}, after {after:?}");
+    }
+}

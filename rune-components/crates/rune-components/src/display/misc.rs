@@ -942,7 +942,7 @@ impl VirtualList {
         if let Some(cap) = self.keep_mounted_up_to {
             list = list.virtual_keep_mounted_up_to(cap);
         }
-        el()
+        col()
             .key(key)
             .w_full()
             .grow(1.0)
@@ -985,7 +985,7 @@ impl VirtualGrid {
         if let Some(cols) = self.cols {
             grid = grid.virtual_grid_cols(cols);
         }
-        el()
+        col()
             .key(key)
             .w_full()
             .h(320.0)

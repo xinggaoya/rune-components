@@ -729,7 +729,7 @@ impl<'a> Sidebar<'a> {
         if let Some(header) = self.header {
             sidebar = sidebar.child(header);
         }
-        sidebar = sidebar.child(el().key("nav-scroll").grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(nav));
+        sidebar = sidebar.child(col().key("nav-scroll").grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(nav));
         if let Some(footer) = self.footer {
             sidebar = sidebar.child(footer);
         }
