@@ -119,6 +119,33 @@ pub struct MemberRow {
     pub commits: u32,
 }
 
+/// Owned member row used by the editable DataGrid demo.
+#[derive(Clone, Debug)]
+pub struct GridMember {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+    pub team: String,
+    pub status: String,
+    pub commits: u32,
+}
+
+impl GridMember {
+    pub fn seeded() -> Vec<GridMember> {
+        MEMBERS
+            .iter()
+            .map(|m| GridMember {
+                id: m.id.to_owned(),
+                name: m.name.to_owned(),
+                role: m.role.to_owned(),
+                team: m.team.to_owned(),
+                status: m.status.to_owned(),
+                commits: m.commits,
+            })
+            .collect()
+    }
+}
+
 pub const MEMBERS: [MemberRow; 6] = [
     MemberRow { id: "maya", name: "Maya Chen", role: "Staff engineer", team: "Platform", status: "Active", commits: 128 },
     MemberRow { id: "tomas", name: "Tomas Rivera", role: "Designer", team: "Design", status: "Active", commits: 64 },
@@ -183,6 +210,7 @@ pub struct State {
     pub table_empty: bool,
 
     // Overlays page
+    pub back_top: bool,
     pub dialog_open: bool,
     pub dialog_name: TextEdit,
     pub popover_open: bool,
@@ -247,6 +275,7 @@ impl Default for State {
             open_sections: vec!["shipping".to_owned()],
             table: TableState::new(),
             table_empty: false,
+            back_top: false,
             dialog_open: false,
             dialog_name: TextEdit::new(""),
             popover_open: false,

@@ -113,7 +113,7 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
                     sample(t, "Mentions", Mentions::new("comment", &x.mention_edit, &mentions()).open(x.mention_open).active(x.mention_active).on_edit(|s: &mut State| &mut s.extra.mention_edit).on_change(|s: &mut State, _| s.extra.mention_open = mention_query(&s.extra.mention_edit.text).is_some()).on_active(|s: &mut State, index, _| s.extra.mention_active = index).on_select(|s: &mut State, _index, _| s.extra.mention_open = false).on_close(|s: &mut State| s.extra.mention_open = false).build(t, layer)),
                 ]),
             ),
-            panel(t, "Upload", vec![Upload::new("attachments", &upload_files()).title("Drop files to upload").hint("PNG, PDF, ZIP up to 10 MB").accept(["png", "pdf", "zip", "md"]).on_drop(|s: &mut State, paths, _| { s.last_action = format!("Dropped {} file(s)", paths.len()); }).on_remove(|s: &mut State, id, _| s.last_action = format!("Remove {id}")).on_retry(|s: &mut State, id, _| s.last_action = format!("Retry {id}")).on_browse(|s: &mut State| s.last_action = "Browse files".to_owned()).build(t)]),
+            panel(t, "Upload", vec![Upload::new("attachments", &upload_files()).title("Drop files to upload").hint("PNG, PDF, ZIP up to 10 MB").accept(["png", "pdf", "zip", "md"]).on_drop(|s: &mut State, paths, _| { s.last_action = format!("Dropped {} file(s)", paths.len()); }).on_remove(|s: &mut State, id, _| s.last_action = format!("Remove {id}")).on_retry(|s: &mut State, id, _| s.last_action = format!("Retry {id}")).pick().build(t)]),
             caption(t, ""),
         ],
     )

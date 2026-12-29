@@ -1,7 +1,7 @@
 // Component catalog shown on website/components.html.
 // Status: "stable" = behaviour complete; "partial" = shipped with documented refinements.
 // Keep in sync with rune-components/README.md (checked by website/check.mjs).
-window.RC_META = { version: '0.2.0', total: 127, categories: 10, icons: 101 };
+window.RC_META = { version: '0.3.0', total: 127, categories: 10, icons: 101 };
 window.RC_COMPONENTS = [
   {
     id: 'foundation',
@@ -15,7 +15,7 @@ window.RC_COMPONENTS = [
       { name: 'FocusScope', status: 'stable', summary: '模态焦点圈闭与关闭后焦点归还。', api: 'FocusScope::new(el).trap(true).restore_to("trigger")' },
       { name: 'OverlayHost', status: 'stable', summary: '浮层栈：基础视图 + 按序叠加的弹出层。', api: 'OverlayHost::new(frame).overlays(layer).build()' },
       { name: 'Presence', status: 'stable', summary: '挂载 / 卸载时保留 Rune 进出场过渡。', api: 'Presence::new(open).child(el).transition(t)' },
-      { name: 'ScrollArea', status: 'stable', summary: '纵向 / 横向 / 双向滚动视口，支持边缘渐隐。', api: 'ScrollArea::vertical().edge_fade(20.0).child(el)' },
+      { name: 'ScrollArea', status: 'stable', summary: '纵向 / 横向 / 双向滚动视口，内置 overlay 滚动条（悬停 / 拖动加宽高亮）、边缘渐隐与 on_scroll 观察。', api: 'ScrollArea::vertical().key("page").on_scroll(…).edge_fade(20.0).child(el)' },
       { name: 'Collapse', status: 'stable', summary: '在 0 与内容高度之间做声明式高度动画，子节点保持挂载。', api: 'Collapse::new(open).child(el).build(&theme)' },
       { name: 'Stack / Cluster / Center', status: 'stable', summary: '纵向间距栈、自动换行横向簇、双向居中容器。', api: 'Stack::new().gap(8.0) · Cluster::new().wrap(true) · Center::new()' },
     ],
@@ -60,7 +60,7 @@ window.RC_COMPONENTS = [
       { name: 'Transfer', status: 'stable', summary: '穿梭框：双栏搜索、全选半选、批量移动与禁用项。', api: 'Transfer::new("reviewers", &items, &s.transfer).on_state(…).build(&theme)' },
       { name: 'ShortcutRecorder', status: 'stable', summary: '快捷键录制：捕获修饰键组合、Esc 取消、清除。', api: 'ShortcutRecorder::new("toggle", value).recording(…).on_change(…)' },
       { name: 'FindBar', status: 'stable', summary: '页内查找条：查询、匹配计数、上一个 / 下一个与关闭。', api: 'FindBar::new("find", &s.query).matches(12, 3).on_next(…).on_prev(…)' },
-      { name: 'Upload', status: 'partial', summary: '拖拽上传区与文件列表（进度 / 重试 / 删除）；文件选择对话框由应用接入。', api: 'Upload::new("files", &s.files).accept(["png", "pdf"]).on_drop(…).on_browse(…)' },
+      { name: 'Upload', status: 'stable', summary: '拖拽上传区、文件列表（进度 / 重试 / 删除）与系统文件选择器（.pick()，按 accept 过滤）。', api: 'Upload::new("files", &s.files).accept(["png", "pdf"]).pick().on_drop(…)' },
       { name: 'Mentions', status: 'stable', summary: '多行文本 + @ 提及建议列表，方向键 / 回车选择。', api: 'Mentions::new("comment", &s.edit, &s.people).open(…).on_select(…).build(&theme, &mut layer)' },
     ],
   },
@@ -113,7 +113,7 @@ window.RC_COMPONENTS = [
       { name: 'Watermark', status: 'stable', summary: '平铺、旋转、半透明文字水印覆盖层。', api: 'Watermark::new("Confidential").content(page).build(&theme)' },
       { name: 'CodeBlock', status: 'stable', summary: '语法高亮代码块：标题栏、行号、换行与复制按钮。', api: 'CodeBlock::new(code).language("rust").title("lib.rs")' },
       { name: 'Markdown', status: 'partial', summary: 'Markdown 渲染：标题、列表、引用、表格、代码块与行内样式；不含 HTML 与脚注。', api: 'Markdown::new(source).build(&theme)' },
-      { name: 'DataGrid', status: 'partial', summary: '类型化数据网格：快速搜索、排序、聚合、分页与多选；客户端管线，列设置与内联编辑待后续。', api: 'DataGrid::new("tasks", &s.grid, &s.tasks).columns([…]).search(&s.q).selection(DataGridSelection::Multi)' },
+      { name: 'DataGrid', status: 'stable', summary: '类型化数据网格：搜索、排序、聚合、分页、多选、列宽拖拽、列设置面板与内联编辑（Enter / Tab / Esc）。', api: 'DataGrid::new("tasks", &s.grid, &s.tasks).columns([…]).resizable(true).on_column_settings(…).editing(…)' },
     ],
   },
   {
@@ -164,7 +164,7 @@ window.RC_COMPONENTS = [
       { name: 'Page', status: 'stable', summary: '页面头部：标题、描述、操作区与最大宽度约束。', api: 'Page::new("Members").description(…).actions(button).children([…])' },
       { name: 'SplitView', status: 'stable', summary: '可拖拽分栏：水平 / 垂直、比例限制与实时拖动。', api: 'SplitView::new("editor", 0.35).first(list).second(editor).on_ratio(…)' },
       { name: 'Sticky', status: 'stable', summary: '吸顶 / 吸底容器：吸附阴影。', api: 'Sticky::new(0.0).child(header).build(&theme)' },
-      { name: 'BackTop', status: 'partial', summary: '回到顶部浮动按钮（可见性由应用按滚动阈值控制）。', api: 'BackTop::new("top").visible(s.scrolled > 320.0).on_press(…).build(&theme, &mut layer)' },
+      { name: 'BackTop', status: 'stable', summary: '回到顶部浮动按钮：由 ScrollArea::on_scroll 驱动显隐，scroll_to 平滑回顶。', api: 'BackTop::new("top").visible(s.back_top).scroll_to("page").build(&theme, &mut layer)' },
       { name: 'NavigationStack / MasterDetail', status: 'stable', summary: '栈式页面导航（返回头部与页面过渡）与主从布局（详情关闭按钮、折叠到主栏）。', api: 'NavigationStack::new("stack", pages).on_back(…) · MasterDetail::new("inbox", list).detail(detail).on_close_detail(…)' },
     ],
   },
@@ -173,8 +173,8 @@ window.RC_COMPONENTS = [
     title: '图表',
     subtitle: '基于 Shape 的矢量图表',
     items: [
-      { name: 'LineChart / AreaChart', status: 'stable', summary: '折线 / 面积图：多系列、网格、数据点、图例与 Y 轴范围。', api: 'LineChart::new("traffic", labels, series).area(true).height(220.0)' },
-      { name: 'BarChart', status: 'stable', summary: '分组 / 堆叠柱状图：网格、图例与坐标标签。', api: 'BarChart::new("revenue", labels, series).stacked(true)' },
+      { name: 'LineChart / AreaChart', status: 'stable', summary: '折线 / 面积图：多系列、网格、数据点、图例、Y 轴范围与悬停十字线 / tooltip。', api: 'LineChart::new("traffic", labels, series).area(true).height(220.0)' },
+      { name: 'BarChart', status: 'stable', summary: '分组 / 堆叠柱状图：网格、图例、坐标标签与悬停高亮带 / tooltip。', api: 'BarChart::new("revenue", labels, series).stacked(true)' },
       { name: 'PieChart / DonutChart', status: 'stable', summary: '饼图 / 环图：切片占比、侧边图例与中心镂空。', api: 'PieChart::new("share", slices).donut(true).size(160.0)' },
       { name: 'ScatterChart', status: 'stable', summary: '散点图：坐标网格、点半径与轴标签。', api: 'ScatterChart::new("latency", points).dot(4.0).x_label("Requests")' },
       { name: 'RadarChart', status: 'stable', summary: '雷达图：多边形网格环、多系列叠加与图例。', api: 'RadarChart::new("quality", axes, series).max(1.0)' },
@@ -188,8 +188,8 @@ window.RC_COMPONENTS = [
     title: '编辑器与重型组件',
     subtitle: '代码、富文本、看板、时间线与日志',
     items: [
-      { name: 'CodeEditor', status: 'partial', summary: '带行号与语法高亮的代码编辑区（绑定 TextEdit）；无折叠 / 自动缩进。', api: 'CodeEditor::new("script", &s.code, "rust").height(260.0).on_edit(…)' },
-      { name: 'RichTextEditor', status: 'partial', summary: '工具栏 + Markdown 风格内联样式的文本编辑器；非所见即所得。', api: 'RichTextEditor::new("notes", &s.notes).on_edit(…).build(&theme)' },
+      { name: 'CodeEditor', status: 'partial', summary: '带行号与语法高亮的代码编辑区：自动缩进、Tab 行缩进 / 反缩进与括号引号自动配对；代码折叠在路线图中。', api: 'CodeEditor::new("script", &s.code, "rust").indent(4).height(260.0).on_edit(…)' },
+      { name: 'RichTextEditor', status: 'stable', summary: '基于 Rune 富文本模型的所见即所得编辑器：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表，工具栏高亮当前格式。', api: 'RichTextEditor::new("notes", &s.notes).on_edit(…).build(&theme)' },
       { name: 'Kanban', status: 'stable', summary: '看板：卡片纵向拖拽重排、按列移动按钮、WIP 限制与标签。', api: 'Kanban::new("board", &columns).on_move(|s, card, to_col, index, _| …)' },
       { name: 'EventCalendar', status: 'stable', summary: '事件月历：每天事件条、+N 折叠、月份导航与事件选择。', api: 'EventCalendar::new("schedule", &s.cal, today, &events).max_per_day(2)' },
       { name: 'Gantt', status: 'stable', summary: '甘特图：天刻度表头、任务条与进度、今日标记线。', api: 'Gantt::new("roadmap", tasks).today(Some(10)).build(&theme)' },

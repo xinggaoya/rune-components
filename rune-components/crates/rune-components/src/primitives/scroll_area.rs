@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::{Drag, El, GridTrack, Live, Phase, ScrollPos, ScrollSpec, Tx, col, el, row};
+use rune::{Curve, Drag, Easing, El, GridTrack, Live, Phase, ScrollPos, ScrollSpec, StateAccess, Tx, col, el, row};
 use rune_headless::scroll_bar::thumb_geometry;
 use rune_tokens::{Radius, Theme};
 
@@ -28,23 +28,29 @@ const BAR_MIN_THUMB: f32 = 28.0;
 const BAR_HIT_OPACITY: f32 = 0.019;
 /// Alpha of the thumb fill against the theme's muted text tone.
 const BAR_THUMB_ALPHA: f32 = 0.55;
+/// Alpha of the wider highlight shown while the bar is hovered or dragged.
+const BAR_WIDE_ALPHA: f32 = 0.85;
+
+type ScrollCallback = Rc<dyn Fn(StateAccess<'_>, ScrollPos, &mut Tx)>;
 
 /// A scroll viewport over one child, with an overlay scroll bar on every axis it scrolls.
 ///
 /// The viewport needs a bounded height (or width for horizontal scrolling): set one on the
 /// parent or on the returned element with `.h(..)` / `.grow(1.0)` inside a bounded column.
-/// The bar appears whenever the content overflows and can be dragged, or pressed to jump.
+/// The bar appears whenever the content overflows: hovering or dragging widens and brightens
+/// the thumb, dragging scrolls, and pressing the track jumps to the pointer.
 pub struct ScrollArea {
     axis: ScrollAxis,
     stick_bottom: bool,
     fade: f32,
     key: String,
     child: Option<El>,
+    on_scroll: Option<ScrollCallback>,
 }
 
 impl ScrollArea {
     pub fn new(axis: ScrollAxis) -> Self {
-        Self { axis, stick_bottom: false, fade: 0.0, key: "scroll-area".to_owned(), child: None }
+        Self { axis, stick_bottom: false, fade: 0.0, key: "scroll-area".to_owned(), child: None, on_scroll: None }
     }
 
     pub fn vertical() -> Self {
@@ -84,6 +90,14 @@ impl ScrollArea {
         self
     }
 
+    /// Called with the viewport's scroll position on first layout and whenever scrolling or a
+    /// resize moves it. Mutations commit the view (for example to reveal a `BackTop` once past a
+    /// threshold) unless the closure calls `Tx::live_only()`. Coexists with the overlay bar.
+    pub fn on_scroll<S: 'static>(mut self, f: impl Fn(&mut S, ScrollPos, &mut Tx) + 'static) -> Self {
+        self.on_scroll = Some(Rc::new(move |sa, pos, tx| f(sa.downcast::<S>(), pos, tx)));
+        self
+    }
+
     pub fn build(self, t: &Theme) -> El {
         // Vertical viewports must be columns: a flex row stretches its single child to the
         // viewport height, which caps the content and stops the viewport from overflowing.
@@ -98,6 +112,9 @@ impl ScrollArea {
         }
         if let Some(child) = self.child {
             viewport = viewport.child(child);
+        }
+        if let Some(handler) = self.on_scroll {
+            viewport = viewport.on_scroll_offset_handler(move |sa, pos, tx| handler(sa, pos, tx));
         }
         with_scroll_bar(viewport, &self.key, self.axis, t)
     }
@@ -157,13 +174,47 @@ pub(crate) fn with_scroll_bar(viewport: El, key: &str, axis: ScrollAxis, t: &The
     outer
 }
 
-/// Builds one overlay bar: the painted track with its live thumb, the invisible hit strip that
-/// takes presses and wheel events, and the scroll-offset observer driving both.
+/// Hover and drag state shared by a bar's hit strip and its drag handler: hovering or dragging
+/// widens the thumb into the highlight pill, animated through `active`.
+#[derive(Clone)]
+struct BarActivation {
+    hovering: Rc<Cell<bool>>,
+    dragging: Rc<Cell<bool>>,
+    active: Live<f32>,
+}
+
+impl BarActivation {
+    fn new() -> Self {
+        Self { hovering: Rc::new(Cell::new(false)), dragging: Rc::new(Cell::new(false)), active: Live::new(0.0) }
+    }
+
+    fn sync(&self) {
+        self.active.set(if self.hovering.get() || self.dragging.get() { 1.0 } else { 0.0 });
+    }
+
+    fn set_hover(&self, inside: bool) {
+        self.hovering.set(inside);
+        self.sync();
+    }
+
+    fn set_dragging(&self, on: bool) {
+        self.dragging.set(on);
+        self.sync();
+    }
+}
+
+/// Builds one overlay bar: the painted track with its live thumb and hover highlight, the
+/// invisible hit strip that takes presses and wheel events, and the scroll-offset observer
+/// driving both.
 fn build_bar(key: &str, vertical: bool, pos: Rc<Cell<ScrollPos>>, t: &Theme) -> (El, El, impl Fn(ScrollPos) + 'static) {
     let bar_key = format!("{key}-{}", if vertical { "scrollbar" } else { "scrollbar-x" });
     let thumb: Live<[f32; 4]> = Live::new([0.0; 4]);
+    let wide: Live<[f32; 4]> = Live::new([0.0; 4]);
     let opacity: Live<f32> = Live::new(0.0);
     let hit: Live<f32> = Live::new(0.0);
+    let activation = BarActivation::new();
+    let curve = Curve::tween(0.14, Easing::EASE_OUT);
+    let active = activation.active.smooth_with(curve).rest_with(curve);
 
     let mut track = el().key(&bar_key);
     let mut strip = el().key(format!("{bar_key}-hit"));
@@ -174,22 +225,44 @@ fn build_bar(key: &str, vertical: bool, pos: Rc<Cell<ScrollPos>>, t: &Theme) -> 
         track = track.pin(Some(BAR_INSET), None, Some(BAR_INSET), Some(BAR_INSET)).h(BAR_HIT_WIDTH);
         strip = strip.pin(Some(BAR_INSET), None, Some(BAR_INSET), Some(BAR_INSET)).h(BAR_HIT_WIDTH);
     }
-    track = track.a11y_hidden().live_opacity(&opacity).child(
-        el().key(format!("{bar_key}-thumb"))
-            .absolute(0.0, 0.0)
-            .live_rect(&thumb)
-            .radius(Radius::FULL)
-            .fill(t.colors.text_muted.alpha(BAR_THUMB_ALPHA)),
-    );
+    track = track
+        .a11y_hidden()
+        .live_opacity(&opacity)
+        .child(
+            el().key(format!("{bar_key}-thumb-wide"))
+                .absolute(0.0, 0.0)
+                .live_rect(&wide)
+                .radius(Radius::FULL)
+                .fill(t.colors.text_muted.alpha(BAR_WIDE_ALPHA))
+                .live_opacity(active),
+        )
+        .child(
+            el().key(format!("{bar_key}-thumb"))
+                .absolute(0.0, 0.0)
+                .live_rect(&thumb)
+                .radius(Radius::FULL)
+                .fill(t.colors.text_muted.alpha(BAR_THUMB_ALPHA)),
+        );
 
     let drag_key = key.to_owned();
     let drag_pos = pos;
+    let press_activation = activation.clone();
+    let hover_activation = activation;
     let strip = strip
         .live_opacity(&hit)
         .wheel_scrolls(key)
+        .on_hover_change_any(move |inside, tx| {
+            hover_activation.set_hover(inside);
+            tx.live_only();
+        })
+        .on_pressing_change_any(move |pressing, tx| {
+            press_activation.set_dragging(pressing);
+            tx.live_only();
+        })
         .on_drag_any(move |d, tx| drag_bar(vertical, &drag_key, &drag_pos, d, tx));
 
     let obs_thumb = thumb;
+    let obs_wide = wide;
     let obs_opacity = opacity;
     let obs_hit = hit;
     let observer = move |at: ScrollPos| {
@@ -201,12 +274,13 @@ fn build_bar(key: &str, vertical: bool, pos: Rc<Cell<ScrollPos>>, t: &Theme) -> 
         if max > 0.5 && track_len >= BAR_MIN_THUMB {
             let g = thumb_geometry(shown, max, offset, track_len, BAR_MIN_THUMB, 0.0);
             let pad = (BAR_HIT_WIDTH - BAR_THUMB_WIDTH) * 0.5;
-            let rect = if vertical {
-                [pad, g.offset, BAR_THUMB_WIDTH, g.length]
+            let (rect, wide_rect) = if vertical {
+                ([pad, g.offset, BAR_THUMB_WIDTH, g.length], [0.0, g.offset, BAR_HIT_WIDTH, g.length])
             } else {
-                [g.offset, pad, g.length, BAR_THUMB_WIDTH]
+                ([g.offset, pad, g.length, BAR_THUMB_WIDTH], [g.offset, 0.0, g.length, BAR_HIT_WIDTH])
             };
             obs_thumb.set(rect);
+            obs_wide.set(wide_rect);
             obs_opacity.set(1.0);
             obs_hit.set(BAR_HIT_OPACITY);
         } else {
@@ -221,6 +295,8 @@ fn build_bar(key: &str, vertical: bool, pos: Rc<Cell<ScrollPos>>, t: &Theme) -> 
 /// caught point, pressing the track jumps so the thumb centres on the pointer, and moving maps
 /// the thumb's leading edge back to a scroll offset for the viewport keyed `key`.
 fn drag_bar(vertical: bool, key: &str, pos: &Rc<Cell<ScrollPos>>, d: &mut Drag, tx: &mut Tx) {
+    // Dragging and its highlight feedback are live-only: no view rebuild per pointer move.
+    tx.live_only();
     let at = pos.get();
     let axis = usize::from(vertical);
     let shown = at.drawn[axis].max(0.0);
@@ -254,7 +330,9 @@ fn drag_bar(vertical: bool, key: &str, pos: &Rc<Cell<ScrollPos>>, d: &mut Drag, 
                 target = Some((top / travel) * max);
             }
         }
-        Phase::Up => {}
+        Phase::Up => {
+            tx.live_only();
+        }
     }
     if let Some(target) = target {
         let target = target.clamp(0.0, max);
@@ -284,17 +362,24 @@ mod tests {
         )
     }
 
+    fn run_frames(rt: &mut Runtime<usize>, t: &mut f64, n: usize) {
+        for _ in 0..n {
+            *t += 1.0 / 60.0;
+            rt.frame(*t);
+        }
+    }
+
     #[test]
     fn overlay_scroll_bar_hides_without_overflow_and_drags_to_the_end() {
         let mut rt = Runtime::new(120usize, view, (300.0, 200.0), Env::new(true, 1.0));
-        rt.frame(0.0);
-        rt.frame(1.0 / 60.0);
+        rt.check_live_only(false);
+        let mut t = 0.0;
+        run_frames(&mut rt, &mut t, 2);
         let (_, hidden) = rt.presented("list-scrollbar").expect("track exists");
         assert!(hidden < 0.01, "no bar while the content fits: {hidden}");
 
         rt.update(|h, _| *h = 1000);
-        rt.frame(2.0 / 60.0);
-        rt.frame(3.0 / 60.0);
+        run_frames(&mut rt, &mut t, 2);
         let (track, opacity) = rt.presented("list-scrollbar").expect("track");
         let (thumb, _) = rt.presented("list-scrollbar-thumb").expect("thumb");
         assert!(opacity > 0.99, "bar shows once the content overflows: {opacity}");
@@ -304,17 +389,36 @@ mod tests {
         let g = thumb_geometry(200.0, 800.0, 0.0, 200.0 - 2.0 * BAR_INSET, BAR_MIN_THUMB, 0.0);
         assert!((thumb[1] - (BAR_INSET + g.offset)).abs() < 0.6, "thumb starts at the top: {thumb:?}");
         assert!((thumb[3] - g.length).abs() < 0.6, "thumb length follows the overflow ratio: {thumb:?}");
+        let x = track[0] + BAR_HIT_WIDTH * 0.5;
+        let (_, idle) = rt.presented("list-scrollbar-thumb-wide").expect("highlight pill");
+        assert!(idle < 0.05, "highlight stays hidden at rest: {idle}");
+
+        // Hovering eases the wide highlight in; leaving eases it back out.
+        rt.pointer_move(x, 100.0);
+        run_frames(&mut rt, &mut t, 14);
+        let (_, hovered) = rt.presented("list-scrollbar-thumb-wide").expect("highlight pill");
+        assert!(hovered > 0.9, "hovering widens and brightens the bar: {hovered}");
+        rt.pointer_move(20.0, 100.0);
+        run_frames(&mut rt, &mut t, 16);
+        let (_, left) = rt.presented("list-scrollbar-thumb-wide").expect("highlight pill");
+        assert!(left < 0.05, "leaving fades the highlight out: {left}");
 
         // Drag the thumb from its caught point to the bottom of the track.
-        let x = track[0] + BAR_HIT_WIDTH * 0.5;
         let y = thumb[1] + thumb[3] * 0.5;
+        rt.pointer_move(x, 100.0);
+        run_frames(&mut rt, &mut t, 10);
         rt.pointer_move(x, y);
-        rt.frame(4.0 / 60.0);
+        run_frames(&mut rt, &mut t, 10);
+        let (_, rehover) = rt.presented("list-scrollbar-thumb-wide").expect("highlight pill");
+        assert!(rehover > 0.8, "hovering again brings the highlight back: {rehover}");
         rt.pointer_down(x, y);
+        run_frames(&mut rt, &mut t, 4);
+        let (_, pressing) = rt.presented("list-scrollbar-thumb-wide").expect("highlight pill");
+        assert!(pressing > 0.8, "pressing keeps the wide highlight up: {pressing}");
         rt.pointer_move(x, track[1] + track[3] - 1.0);
-        rt.frame(5.0 / 60.0);
+        run_frames(&mut rt, &mut t, 2);
         rt.pointer_up(x, track[1] + track[3] - 1.0);
-        rt.frame(6.0 / 60.0);
+        run_frames(&mut rt, &mut t, 2);
         let (content, _) = rt.presented("content").expect("content");
         assert!((content[1] + 800.0).abs() < 1.0, "thumb dragged to the end shows the content's end: {content:?}");
         let (thumb_end, _) = rt.presented("list-scrollbar-thumb").expect("thumb");
@@ -324,10 +428,50 @@ mod tests {
         rt.pointer_move(x, track[1] + 6.0);
         rt.pointer_down(x, track[1] + 6.0);
         rt.pointer_up(x, track[1] + 6.0);
-        rt.frame(7.0 / 60.0);
-        rt.frame(8.0 / 60.0);
+        run_frames(&mut rt, &mut t, 2);
         let (content_top, _) = rt.presented("content").expect("content");
         assert!(content_top[1] > -10.0, "track press at the top jumps back: {content_top:?}");
+    }
+
+    struct ScrollProbe {
+        seen: f32,
+        changed: usize,
+    }
+
+    fn probe_view(_s: &ScrollProbe, _: &mut Cx<ScrollProbe>) -> El {
+        let t = Theme::dark();
+        col().key("root").w(300.0).h(200.0).child(
+            ScrollArea::vertical()
+                .key("probe")
+                .child(col().key("content").w_full().h(1000.0))
+                .on_scroll(|s: &mut ScrollProbe, pos, tx| {
+                    if pos.offset[1] > 100.0 && s.changed == 0 {
+                        s.seen = pos.offset[1];
+                        s.changed = 1;
+                    } else {
+                        tx.live_only();
+                    }
+                })
+                .build(&t)
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0),
+        )
+    }
+
+    #[test]
+    fn on_scroll_observes_the_offset_and_commits_when_a_threshold_is_crossed() {
+        let mut rt = Runtime::new(ScrollProbe { seen: 0.0, changed: 0 }, probe_view, (300.0, 200.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.changed, 0, "no threshold crossed at rest");
+        rt.wheel(150.0, 100.0, -120.0);
+        for i in 1..=40 {
+            rt.frame(0.05 + i as f64 / 60.0);
+        }
+        assert_eq!(rt.state.changed, 1, "crossing the threshold commits once");
+        assert!(rt.state.seen > 100.0, "the callback sees the scrolled offset: {}", rt.state.seen);
+        assert!(rt.live_only_warnings().is_empty(), "{:#?}", rt.live_only_warnings());
     }
 
     fn view_x(content_width: &usize, _: &mut Cx<usize>) -> El {

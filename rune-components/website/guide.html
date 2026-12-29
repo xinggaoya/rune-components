@@ -22,7 +22,7 @@
         <a href="maintenance.html">维护计划</a>
       </nav>
       <span class="topbar-spacer"></span>
-      <span class="version-pill">v0.2.0 · P0–P3</span>
+      <span class="version-pill">v0.3.0 · P0–P3</span>
       <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题"></button>
       <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="打开导航" aria-expanded="false">
         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
@@ -241,31 +241,31 @@ node website/sync-assets.mjs                                     # 同步官网�
       <p>场景命名：<code class="inline">overview-dark/light</code>、<code class="inline">actions*</code>、<code class="inline">inputs*</code>、<code class="inline">selects*</code>（含三个打开态）、<code class="inline">forms*</code>、<code class="inline">display*</code>、<code class="inline">navigation*</code>、<code class="inline">overlays*</code>（含 dialog / popover / dropdown / context / toast 打开态）、<code class="inline">primitives*</code>；<code class="inline">*</code> 均有 <code class="inline">-light</code> 变体。</p>
 
       <h2 id="testing">测试与门禁</h2>
-      <p>统一门禁脚本 <code class="inline">bash scripts/check.sh</code> 依次运行单测、kit 互操作检查、全目标检查、Gallery 构建、14 条脚本交互回归与官网校验：</p>
+      <p>统一门禁脚本 <code class="inline">bash scripts/check.sh</code> 依次运行单测、kit 互操作检查、全目标检查、Gallery 构建、15 条脚本交互回归与官网校验：</p>
       <div class="code-block">
         <div class="code-head"><span>单独运行各层测试</span><button class="copy-btn" type="button">复制</button></div>
         <pre><code>cargo test --workspace                     # tokens 对比度、icons 校验、FormState/Rule、TableState
 cargo check -p rune-tokens --features kit  # rune-kit Kit → Theme
-node examples/gallery/check.mjs            # 14 条脚本 + 结构化断言（需先 build gallery）
+node examples/gallery/check.mjs            # 15 条脚本 + 结构化断言（需先 build gallery）
 node website/check.mjs                     # 官网链接 / 锚点 / 资产 / 组件清单一致性</code></pre>
       </div>
       <p>测试金字塔：状态机与规则的纯单测 → Gallery 无头交互脚本（<code class="inline">--script</code> + <code class="inline">--tree</code> 断言）→ 双主题快照 → 官网校验。新增组件时的完成定义与流程见 <a href="maintenance.html">维护计划</a>。</p>
 
       <h2 id="deferred">暂缓项与边界</h2>
-      <p>v0.2.0 已按设计文档 §5 落地全部组件行（P0–P3）。以下条目带有明确边界，使用时请留意：</p>
+      <p>v0.3.0 已按设计文档 §5 落地全部组件行（P0–P3），并收口 v0.3 后续增强（DataGrid 列宽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停 tooltip、Upload 系统文件选择器、BackTop 滚动观察）。以下条目带有明确边界，使用时请留意：</p>
       <table class="table">
         <thead><tr><th>组件</th><th>边界说明</th></tr></thead>
         <tbody>
-          <tr><td>DataGrid</td><td>客户端管线（搜索 / 排序 / 聚合 / 分页 / 多选）；列宽拖拽、列设置菜单与内联编辑在路线图中。</td></tr>
-          <tr><td>RichTextEditor</td><td>工具栏 + Markdown 风格内联样式的文本编辑器，不是所见即所得。</td></tr>
-          <tr><td>CodeEditor</td><td>行号与语法高亮；无代码折叠、自动缩进与补全。</td></tr>
-          <tr><td>Upload</td><td>拖拽区、文件列表与进度由组件渲染；系统文件选择对话框由应用接入 <code class="inline">on_browse</code>。</td></tr>
+          <tr><td>DataGrid</td><td>客户端管线（搜索 / 排序 / 聚合 / 分页 / 多选 / 列宽拖拽 / 列设置 / 内联编辑）；列重排、冻结列、导出与服务端查询在路线图中。</td></tr>
+          <tr><td>RichTextEditor</td><td>基于 Rune 富文本模型（marks / blocks）的所见即所得编辑，需绑定 <code class="inline">.rich()</code> 或 <code class="inline">from_html</code> 的 TextEdit；表格与嵌入块暂未提供。</td></tr>
+          <tr><td>CodeEditor</td><td>行号、语法高亮、自动缩进、Tab / Shift+Tab 行缩进与括号配对；代码折叠与补全在路线图中。</td></tr>
+          <tr><td>Upload</td><td>拖拽区、文件列表与进度由组件渲染；<code class="inline">.pick()</code> 打开系统文件选择器（按 <code class="inline">accept</code> 过滤），无本地路径选择器的平台不改变列表。</td></tr>
           <tr><td>QRCode</td><td>字节模式、ECC L、版本 1–6（最多 134 字节）。</td></tr>
           <tr><td>Markdown</td><td>标题、列表、引用、表格、代码块与行内样式；不含原始 HTML 与脚注。</td></tr>
           <tr><td>Cascader</td><td>多列级联与路径状态；暂无搜索过滤。</td></tr>
           <tr><td>Toast / Notification</td><td>自动消失由应用配合 <code class="inline">Timeout</code> 与 <code class="inline">AppSpec::poll</code> 驱动（组件渲染计时进度条）。</td></tr>
-          <tr><td>BackTop / LoadingOverlay</td><td>可见性与延迟由应用状态控制（组件负责呈现与无障碍语义）。</td></tr>
-          <tr><td>Charts</td><td>矢量静态渲染（Shape），悬停十字线与缩放属于后续增强。</td></tr>
+          <tr><td>BackTop / LoadingOverlay</td><td>BackTop 由 <code class="inline">ScrollArea::on_scroll</code> 驱动显隐并可用 <code class="inline">scroll_to</code> 平滑回顶；LoadingOverlay 的延迟由应用状态控制。</td></tr>
+          <tr><td>Charts</td><td>Line / Area / Bar 支持悬停十字线 / 高亮带与 tooltip；其余图表为静态矢量渲染，缩放属于后续增强。</td></tr>
         </tbody>
       </table>
     </div>

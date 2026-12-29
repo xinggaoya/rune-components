@@ -29,7 +29,7 @@ pub use choice::{Checkbox, CheckboxGroup, RadioGroup, RadioOption, RangeSlider, 
 pub use copy_button::CopyButton;
 pub use display::{
     Accordion, AccordionItem, Alert, AlertAppearance, Avatar, AvatarGroup, AvatarShape, Badge, BadgeVariant, Callout, Card,
-    Carousel, CodeBlock, DataGrid, DataGridColumn, DataGridSelection, DataGridState, Descriptions, Divider,
+    Carousel, CodeBlock, DataGrid, DataGridColumn, DataGridColumnAction, DataGridSelection, DataGridState, Descriptions, Divider,
     DividerOrientation, Empty, Image, ImageState, Kbd, List, ListItem, ListRow,
     Markdown, MarkdownOptions, Progress, ProgressCircle, QRCode, QrMatrix, Result, ResultStatus, Skeleton, SkeletonGroup,
     SortDirection, Spinner, Statistic, Table, TableAggregate, TableAlign, TableCell, TableColumn, TableDensity, TableFilter,

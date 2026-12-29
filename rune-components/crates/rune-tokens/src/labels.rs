@@ -85,6 +85,8 @@ pub struct Labels {
     pub strength_strong: String,
     /// Template shown when a tag list is full; `{n}` is the maximum count.
     pub max_items: String,
+    pub columns: String,
+    pub pick_files: String,
 }
 
 impl Default for Labels {
@@ -169,6 +171,8 @@ impl Default for Labels {
             strength_good: s("Good"),
             strength_strong: s("Strong"),
             max_items: s("Maximum of {n} items reached."),
+            columns: s("Columns"),
+            pick_files: s("Choose files"),
         }
     }
 }

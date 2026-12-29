@@ -176,6 +176,25 @@ const cases = [
       expect(!hasKey(tree, 'team-table-row-sofia'), 'first page rows are replaced when paging');
     },
   },
+  {
+    scene: 'display-extra',
+    script: 'data-grid.json',
+    check(tree) {
+      const host = byKey(tree, 'members-grid-columns-panel-host');
+      expect(host && host.rect[3] < 1, 'column settings panel opens, toggles a column and collapses again');
+      expect(hasKey(tree, 'members-grid-column-commits'), 'column settings panel lists the toggleable columns');
+      expect(!hasKey(tree, 'members-grid-sort-commits'), 'hiding Commits removes its header');
+      expect(texts(tree, /Maya Chen Jr\./).length === 1, 'Enter commits the inline name edit');
+      expect(texts(tree, /Design lead/).length === 1, 'Tab commits the inline role edit');
+      expect(texts(tree, /Design systems/).length === 0, 'Escape discards the cancelled team edit');
+      const role = byKey(tree, 'members-grid-edit-maya-role');
+      const name = byKey(tree, 'members-grid-sort-name');
+      expect(
+        role && name && Math.abs(role.rect[0] - name.rect[0] - 232) <= 2,
+        'column resize commits, double-click resets and a second drag applies',
+      );
+    },
+  },
 ];
 
 let failed = 0;

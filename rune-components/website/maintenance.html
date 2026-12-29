@@ -22,7 +22,7 @@
         <a href="maintenance.html" aria-current="page">维护计划</a>
       </nav>
       <span class="topbar-spacer"></span>
-      <span class="version-pill">v0.2.0 · P0–P3</span>
+      <span class="version-pill">v0.3.0 · P0–P3</span>
       <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题"></button>
       <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="打开导航" aria-expanded="false">
         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
@@ -55,9 +55,9 @@
       <table class="table">
         <thead><tr><th>当前状态</th><th>值</th></tr></thead>
         <tbody>
-          <tr><td>组件库版本</td><td>v0.2.0（2026-12-28）· 设计文档 §5 全部组件行（P0–P3）落地</td></tr>
+          <tr><td>组件库版本</td><td>v0.3.0（2026-12-29）· 设计文档 §5 全部组件行（P0–P3）+ v0.3 后续增强（滚动条动效、DataGrid 列宽 / 列设置 / 内联编辑、CodeEditor 自动缩进、RichTextEditor 所见即所得、Charts 悬停、Upload 系统选择器、BackTop 滚动观察）</td></tr>
           <tr><td>Rune 依赖</td><td>固定 rev <code>0d37cf92…</code>（workspace 内所有 rune 依赖共用）</td></tr>
-          <tr><td>规模</td><td>3 个 crate + Gallery + 官网；127 项组件与能力；101 个图标；40 个明暗场景；14 条交互回归脚本</td></tr>
+          <tr><td>规模</td><td>3 个 crate + Gallery + 官网；127 项组件与能力；101 个图标；40 个明暗场景；15 条交互回归脚本</td></tr>
           <tr><td>当前维护节奏</td><td>变更级（每次提交）· 周常巡检 · 版本级（4–6 周）· 季度复盘</td></tr>
         </tbody>
       </table>
@@ -161,8 +161,9 @@ node website/serve.mjs           # http://127.0.0.1:4173 本地预览</code></pr
         <tbody>
           <tr><td>✅ v0.1.0</td><td>P0 全部组件行 + Gallery + 官网 + 维护计划</td><td>已完成</td></tr>
           <tr><td>✅ v0.2.0</td><td>P0 细节补齐（复制 / 计数 / 刻度 / 分组 / 虚拟滚动 / 子菜单 / 拖拽重排 / 计时进度 / Table 进阶）+ P1–P3 全部组件（输入、日期时间、展示、导航、反馈、布局、图表、编辑器）+ 动效对齐（按压 / 进出场过渡）+ DataGrid</td><td>已完成（2026-12-28）</td></tr>
-          <tr><td>⏭ 后续增强</td><td>DataGrid 列宽拖拽 / 列设置 / 内联编辑、RichTextEditor 所见即所得、CodeEditor 折叠与自动缩进、Charts 悬停十字线、系统文件选择器接入</td><td>v0.3</td></tr>
-          <tr><td>⏭ 工程化</td><td>CI 接入 <code>scripts/check.sh</code>、快照 diff、rustdoc 发布、i18n 语言包、主题包</td><td>随 v0.3</td></tr>
+          <tr><td>✅ v0.3.0</td><td>滚动条悬停 / 拖动动效、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线与 tooltip、Upload 系统文件选择器、BackTop 滚动观察、CI 接入</td><td>已完成（2026-12-29）</td></tr>
+          <tr><td>⏭ 后续增强</td><td>DataGrid 列重排 / 冻结列 / 导出 / 服务端管线、CodeEditor 代码折叠、RichTextEditor 表格与嵌入块、Charts 缩放与其余图表悬停、快照 diff</td><td>v0.4</td></tr>
+          <tr><td>⏭ 工程化</td><td>GitHub Actions 已接入 <code>scripts/check.sh</code>（Windows）；Ubuntu CI 矩阵与系统依赖、快照 diff、rustdoc 发布、i18n 语言包、主题包</td><td>随 v0.4</td></tr>
         </tbody>
       </table>
 
@@ -179,7 +180,7 @@ node website/serve.mjs           # http://127.0.0.1:4173 本地预览</code></pr
       </table>
 
       <div class="callout">
-        <strong>未来 4 周：</strong>补齐低成本暂缓项（TextInput copy、TextArea 计数、Slider 刻度）→ 把 <code class="inline">scripts/check.sh</code> 接入 CI → 启动 M1（Transfer、CommandPalette、Pagination 先行）→ 官网接入 CHANGELOG 生成页与静态托管预览 → 月度复盘更新路线图。
+        <strong>未来 4 周：</strong>为 CI 补充 Ubuntu 矩阵与构建依赖 → 启动 v0.4 增强（DataGrid 列重排 / 冻结列 / 导出、CodeEditor 代码折叠、RichTextEditor 表格与嵌入块）→ 快照 diff 纳入发布检查单 → 官网接入 CHANGELOG 生成页与静态托管预览 → 月度复盘更新路线图。
       </div>
     </div>
   </main>

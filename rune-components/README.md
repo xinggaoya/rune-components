@@ -19,7 +19,7 @@ rune-components/
 │   ├── rune-icons/            # 101 个 16px 描边图标（rune::Icon 静态量）+ ALL / by_name / IconRegistry
 │   └── rune-components/       # 原语 + 全部组件（按域拆分为模块）
 ├── examples/gallery/          # 组件画廊（14 个页面 × 明暗主题、40 个无头场景）
-│   ├── scripts/               # --script 交互回归脚本（14 条）
+│   ├── scripts/               # --script 交互回归脚本（15 条）
 │   └── check.mjs              # 交互回归 runner：运行脚本并断言输出
 └── website/                   # 零依赖静态官网（首页 / 组件目录 / 指南 / 维护计划）
     ├── assets/                # 由 sync-assets.mjs 从 Gallery 快照同步
@@ -85,46 +85,52 @@ OverlayHost::new(frame).overlays(layer).build()
 
 以下清单与官网组件目录 `website/data/components.js`（127 项 / 10 分类）一致，由 `website/check.mjs` 校验。
 
-**Foundation（基础与主题）**：`Theme`、`Icon / IconRegistry`（101 个图标）、`AspectRatio`、`VisuallyHidden`（`visually_hidden` / `sr_only`）、`FocusScope`、`OverlayHost`（`overlay_root`）、`Presence`、`ScrollArea`、`Collapse`、`Stack / Cluster / Center`。
+**Foundation（基础与主题）**：`Theme`、`Icon / IconRegistry`（101 个图标）、`AspectRatio`、`VisuallyHidden`（`visually_hidden` / `sr_only`）、`FocusScope`、`OverlayHost`（`overlay_root`）、`Presence`、`ScrollArea`（内置 overlay 滚动条、`key`、`on_scroll` 滚动观察）、`Collapse`、`Stack / Cluster / Center`。
 
 **Actions（操作）**：`Button`（Primary/Secondary/Soft/Outline/Ghost/Danger/Link × 5 尺寸，icon、loading、disabled、shortcut、按压缩放）、`IconButton`、`Link`、`SegmentedControl`、`ToggleGroup`、`ButtonGroup`、`SplitButton`、`CopyButton`（复制后图标交叉淡入为对勾）。
 
-**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all）、`RadioGroup`、`Switch`、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制）、`FindBar`（查找条）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除）、`Mentions`（@ 提及 + `mention_query`）。
+**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all）、`RadioGroup`、`Switch`、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制）、`FindBar`（查找条）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器）、`Mentions`（@ 提及 + `mention_query`）。
 
 **Selectors & Date/Time（选择器与日期时间）**：`Select`、`MultiSelect`、`Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动）、`Cascader`、`TreeSelect`、`Calendar`、`DatePicker`、`DateRangePicker`、`TimePicker`、`DateTimePicker`、`MonthPicker`、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
 
-**Display（展示）**：`Card`、`Alert / Callout`、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`、`Spinner`、`Skeleton / SkeletonGroup`、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`、`Tree / TreeTable`、`Carousel`、`QRCode`、`Watermark`、`CodeBlock`、`Markdown`、`DataGrid`（类型化列、快速搜索、排序、聚合、分页、多选）。
+**Display（展示）**：`Card`、`Alert / Callout`、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`、`Spinner`、`Skeleton / SkeletonGroup`、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`、`Tree / TreeTable`、`Carousel`、`QRCode`、`Watermark`、`CodeBlock`、`Markdown`、`DataGrid`（类型化列、快速搜索、排序、聚合、分页、多选、列宽拖拽、列设置面板、内联编辑）。
 
 **Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
 
 **Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`、`Popconfirm`、`HoverCard`、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`、`Tooltip`、`Popover`。
 
-**Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`、`NavigationStack / MasterDetail`。
+**Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`（`scroll_to(key)` 平滑回顶，配合 `ScrollArea::on_scroll` 观察显隐）、`NavigationStack / MasterDetail`。
 
-**Charts（图表）**：`LineChart / AreaChart`、`BarChart`（分组 / 堆叠）、`PieChart / DonutChart`、`ScatterChart`、`RadarChart`、`Heatmap`、`Gauge`、`Sparkline`。
+**Charts（图表）**：`LineChart / AreaChart`（悬停十字线、系列标记与 tooltip）、`BarChart`（分组 / 堆叠，悬停高亮带与 tooltip）、`PieChart / DonutChart`、`ScatterChart`、`RadarChart`、`Heatmap`、`Gauge`、`Sparkline`。
 
-**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`、`RichTextEditor`、`Kanban`、`EventCalendar`、`Gantt`、`NodeGraph`、`TimelineEditor`、`MediaViewer`、`DiffView`、`AnsiLog`（+ `ansi_spans`）。
+**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`（行号、语法高亮、自动缩进、Tab 行缩进 / 反缩进、括号与引号自动配对）、`RichTextEditor`（基于 Rune 富文本模型的所见即所得编辑：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表）、`Kanban`、`EventCalendar`、`Gantt`、`NodeGraph`、`TimelineEditor`、`MediaViewer`、`DiffView`、`AnsiLog`（+ `ansi_spans`）。
 
 ### 动效与交互细节
 
 - 浮层进出场过渡：Popover / Select / Combobox / Dropdown / Menubar 使用 `Transition::scale(0.97)`，Dialog 面板缩放 0.96 + 遮罩淡入，Toast / Notification 偏移滑入，Drawer / Sheet 沿边缘滑入。
 - 微交互：Button / IconButton 按压缩放（`press_scale`），Rating 星级悬停放大，CopyButton / TextInput 复制按钮图标交叉淡入对勾（`Live::pulse` 保持 1.4s）。
 - Tabs 拖拽重排与 Kanban 卡片拖拽使用 `Live` 偏移实时跟手，松手后按槽位回调排序。
-- Collapse / Accordion 使用 `animated_height_auto` 高度弹簧。
+- Collapse / Accordion 使用 `animated_height_auto` 高度弹簧；DataGrid 列设置面板同样以高度弹簧展开 / 收起。
+- 滚动条滑块悬停或按住时，用 0.14s ease-out 曲线加宽为 8pt 高亮胶囊并提亮，离开或松开后回落。
+- Charts 悬停通过 `Live` 同帧更新十字线 / 高亮带、系列圆点与浮层 tooltip，鼠标移动不触发视图重建。
+- DataGrid 列宽拖拽悬停显示分隔线、拖动时实时跟随强调色指示线、松手提交、双击复位；内联编辑点击进入并全选原值，Enter / 失焦提交、Esc 取消、Tab 移动。
+- RichTextEditor 工具栏实时高亮光标处已激活的格式（粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表）。
 
 ### 滚动条
 
-- `ScrollArea` 与内置滚动视口（`AppShell`、`Sidebar`、`Tabs`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`Gantt`、`TimelineEditor`、`NodeGraph` 及各弹出列表、`Transfer`、`CommandPalette`）自带 overlay 滚动条：内容溢出时在视口边缘显示 4pt 圆角滑块（`text_muted` 55% 透明），随滚动与尺寸变化同帧移动，不触发视图重建。
+- `ScrollArea` 与内置滚动视口（`AppShell`、`Sidebar`、`Tabs`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`Gantt`、`TimelineEditor`、`NodeGraph` 及各弹出列表、`Transfer`、`CommandPalette`）自带 overlay 滚动条：内容溢出时在视口边缘显示 4pt 圆角滑块（`text_muted` 55% 透明），随滚动与尺寸变化同帧移动，不触发视图重建；悬停或按住时加宽为 8pt 高亮胶囊（`text_muted` 85% 透明）并平滑缓动。
 - 拖动滑块按比例滚动；点击轨道让滑块中心跳到指针处；滚轮位于滚动条上仍滚动所属视口。
+- `ScrollArea::on_scroll(|s, pos, tx| …)` 在首次布局、滚动与尺寸变化时回调（仅改状态时提交视图，否则调用 `tx.live_only()`）；Gallery 用它驱动 `BackTop` 的显隐。
 - 多实例通过 `ScrollArea::key(...)`（或组件自身 key）区分，派生 key 为 `{key}-area`、`{key}-scrollbar`（横向 `{key}-scrollbar-x`）与 `{key}-scrollbar-thumb`。
 
 ### 边界说明
 
-- `DataGrid` 为客户端管线；列宽拖拽、列设置菜单与内联编辑在路线图中。
-- `RichTextEditor` 是工具栏 + Markdown 风格内联样式的文本编辑器；`CodeEditor` 提供行号与语法高亮，暂无折叠 / 自动缩进。
-- `Upload` 不打开系统文件选择对话框（由应用在 `on_browse` 中接入）；`BackTop` / `LoadingOverlay` 的可见性与延迟由应用状态驱动。
+- `DataGrid` 为客户端管线；列宽拖拽、列设置面板与内联编辑已支持，列重排 / 冻结列 / 导出 / 服务端查询仍在路线图中。
+- `RichTextEditor` 基于 Rune 富文本 `TextEdit`（marks / blocks）实现所见即所得，绑定请使用 `TextEdit::new(..).rich()` 或 `TextEdit::from_html(..)`；表格与嵌入块暂未提供。`CodeEditor` 提供行号、语法高亮、自动缩进与括号配对，代码折叠在路线图中。
+- `Upload` 通过 `.pick()` 接入系统文件对话框（受 `multiple` 与 `accept` 过滤，所选路径与拖拽共用 `on_drop`）；Web / 移动端等无本地路径选择器的平台返回错误时不改变列表。
+- `BackTop` 的显隐由 `ScrollArea::on_scroll` 或应用状态驱动，`LoadingOverlay` 的延迟由应用状态驱动。
 - `QRCode` 支持字节模式、ECC L、版本 1–6（最多 134 字节）；`Markdown` 不渲染原始 HTML。
-- `Cascader` 无搜索过滤；`Charts` 为矢量静态渲染（无悬停十字线）。
+- `Cascader` 无搜索过滤；`Charts` 的 `LineChart / AreaChart / BarChart` 支持悬停十字线 / 高亮带与 tooltip，其余图表为静态矢量渲染。
 - `Toast` / `Notification` 的自动消失由应用配合 `Timeout` 与 `AppSpec::poll` 驱动，组件渲染计时进度条。
 - `TextArea` 的 `max_rows` 内部滚动由文本输入自身处理，不叠加 overlay 滚动条。
 
@@ -141,7 +147,7 @@ cargo run -p rune-gallery -- --scene navigation \
 
 页面（14 个）：`overview`、`actions`、`inputs`、`selects`、`forms`、`display`、`navigation`、`overlays`、`primitives`、`inputs-extra`、`display-extra`、`feedback`、`layout`、`advanced`。每个页面同时有 dark / light 场景，另有打开态场景（`selects-open`、`selects-multi-open`、`selects-combo-open`、`overlays-dialog`、`overlays-popover`、`overlays-dropdown`、`overlays-context`、`overlays-toast`、`feedback-confirm`、`feedback-drawer`、`feedback-palette`、`layout-menubar`）。
 
-交互回归脚本（`examples/gallery/scripts/`，14 条）：
+交互回归脚本（`examples/gallery/scripts/`，15 条）：
 
 | 脚本 | 场景 | 覆盖 |
 |---|---|---|
@@ -156,6 +162,7 @@ cargo run -p rune-gallery -- --scene navigation \
 | `palette.json` | feedback | CommandPalette 执行命令、关闭并弹出 Toast |
 | `feedback.json` | feedback | ConfirmDialog 确认、Drawer 应用操作 |
 | `table-advanced.json` | layout | 高级 Table 排序后翻页、分组与范围摘要 |
+| `data-grid.json` | display-extra | DataGrid 列设置开关与隐藏列、Enter / Tab / Esc 内联编辑、列宽拖拽 / 双击复位 / 再次拖拽 |
 
 ## 官网与维护
 
@@ -164,7 +171,7 @@ cargo run -p rune-gallery -- --scene navigation \
 
 ```sh
 cd rune-components
-bash scripts/check.sh               # 统一门禁：单测 → kit 互操作 → 全目标检查 → 构建 → 14 条脚本回归 → 官网校验
+bash scripts/check.sh               # 统一门禁：单测 → kit 互操作 → 全目标检查 → 构建 → 15 条脚本回归 → 官网校验
 node examples/gallery/check.mjs     # 仅跑交互回归（需先 cargo build -p rune-gallery）
 node website/sync-assets.mjs        # 把白名单 Gallery 快照同步到 website/assets/
 node website/check.mjs              # 官网链接 / 锚点 / 资产 / 组件清单校验

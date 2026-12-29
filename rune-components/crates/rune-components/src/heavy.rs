@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use rune::shape::Shape;
-use rune::{Color, DragHandler, El, Icon, Phase, Span, StateAccess, TextEdit, Transition, Tx, TxHandler, col, el, row, text, text_input};
+use rune::{Block, Color, DragHandler, El, Icon, Key, KeyEvent, Mark, Phase, RichStyle, Span, StateAccess, TextEdit, Transition, Tx, TxHandler, col, el, row, text, text_input};
 use rune_headless::{Acts, EditActs, TextField};
 use rune_tokens::{Radius, Theme, Tone};
 
@@ -325,9 +325,15 @@ impl AnsiLog {
 
 /// Syntax-highlighted multi-line code editor bound to a [`TextEdit`] in app state.
 ///
+/// With [`CodeEditor::on_edit`] bound, Enter keeps the current line's indentation (and expands
+/// `{}` / `()` / `[]` into an indented block), Tab inserts the indent unit or indents selected
+/// lines, Shift+Tab outdents them, and typing an opening `(` `[` `{` `"` closes the pair (or wraps
+/// the selection); typing a closer right before its twin steps over it.
+///
 /// ```ignore
 /// CodeEditor::new("script", &s.script, "rust")
 ///     .height(280.0)
+///     .indent(4)
 ///     .on_edit(|s: &mut App| &mut s.script)
 ///     .build(&theme)
 /// ```
@@ -339,12 +345,13 @@ pub struct CodeEditor<'a> {
     line_numbers: bool,
     read_only: bool,
     label: Option<String>,
+    indent: usize,
     edits: EditActs,
 }
 
 impl<'a> CodeEditor<'a> {
     pub fn new(key: impl Into<String>, edit: &'a TextEdit, language: impl Into<String>) -> Self {
-        Self { key: key.into(), edit, language: Some(language.into()), height: 260.0, line_numbers: true, read_only: false, label: None, edits: EditActs::new() }
+        Self { key: key.into(), edit, language: Some(language.into()), height: 260.0, line_numbers: true, read_only: false, label: None, indent: 4, edits: EditActs::new() }
     }
 
     pub fn height(mut self, height: f32) -> Self {
@@ -354,6 +361,12 @@ impl<'a> CodeEditor<'a> {
 
     pub fn line_numbers(mut self, line_numbers: bool) -> Self {
         self.line_numbers = line_numbers;
+        self
+    }
+
+    /// Spaces per indent level used by Enter, Tab and Shift+Tab (default 4, clamped to 1–8).
+    pub fn indent(mut self, spaces: usize) -> Self {
+        self.indent = spaces.clamp(1, 8);
         self
     }
 
@@ -368,7 +381,11 @@ impl<'a> CodeEditor<'a> {
     }
 
     pub fn on_edit<S: 'static>(mut self, f: impl for<'b> Fn(&'b mut S) -> &'b mut TextEdit + 'static) -> Self {
-        self.edits.edit(f);
+        let lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut TextEdit> = Rc::new(f);
+        let lens_edit = lens.clone();
+        self.edits.edit(move |s: &mut S| lens_edit(s));
+        let indent = self.indent;
+        self.edits.key(move |s: &mut S, key: &KeyEvent, _tx: &mut Tx| code_key(lens(s), key, indent));
         self
     }
 
@@ -430,6 +447,161 @@ impl<'a> CodeEditor<'a> {
     }
 }
 
+fn code_line_start(text: &str, pos: usize) -> usize {
+    text[..pos].rfind('\n').map_or(0, |i| i + 1)
+}
+
+fn code_leading_ws(line: &str) -> &str {
+    let n = line.len() - line.trim_start_matches([' ', '\t']).len();
+    &line[..n]
+}
+
+fn code_outdent_line(edit: &mut TextEdit, unit_len: usize) {
+    let a = edit.range().0;
+    let text = edit.text.clone();
+    let start = code_line_start(&text, a);
+    let line = &text[start..];
+    let remove = if line.starts_with('\t') {
+        1
+    } else {
+        line.bytes().take(unit_len).take_while(|&c| c == b' ').count()
+    };
+    if remove == 0 {
+        return;
+    }
+    let caret = a.saturating_sub(remove).max(start);
+    edit.set_selection(start, start + remove);
+    edit.insert("");
+    edit.set_caret(caret);
+}
+
+fn code_indent_lines(edit: &mut TextEdit, unit: &str, outdent: bool) -> bool {
+    let (a, b) = edit.range();
+    let text = edit.text.clone();
+    let start = code_line_start(&text, a);
+    let last_line_pos = if b > a && text[..b].ends_with('\n') { b - 1 } else { b };
+    let end = text[last_line_pos..].find('\n').map_or(text.len(), |i| last_line_pos + i);
+    let block = &text[start..end];
+    let mut changed = false;
+    let mut new_lines: Vec<String> = Vec::with_capacity(block.matches('\n').count() + 1);
+    for line in block.split('\n') {
+        if outdent {
+            if let Some(rest) = line.strip_prefix('\t') {
+                changed = true;
+                new_lines.push(rest.to_owned());
+            } else {
+                let n = line.bytes().take(unit.len()).take_while(|&c| c == b' ').count();
+                if n > 0 {
+                    changed = true;
+                    new_lines.push(line[n..].to_owned());
+                } else {
+                    new_lines.push(line.to_owned());
+                }
+            }
+        } else if line.is_empty() {
+            new_lines.push(String::new());
+        } else {
+            changed = true;
+            new_lines.push(format!("{unit}{line}"));
+        }
+    }
+    if !changed {
+        return true;
+    }
+    let new_block = new_lines.join("\n");
+    let tail = new_block.len();
+    edit.set_selection(start, end);
+    edit.insert(&new_block);
+    edit.set_selection(start, start + tail);
+    true
+}
+
+fn code_newline(edit: &mut TextEdit, unit: &str) {
+    let (a, b) = edit.range();
+    let text = edit.text.clone();
+    let start = code_line_start(&text, a);
+    let before = &text[start..a];
+    let indent = if before.chars().all(|c| c == ' ' || c == '\t') { before } else { code_leading_ws(&text[start..]) };
+    if a == b {
+        let prev = text[..a].chars().next_back();
+        let next = text[a..].chars().next();
+        if let (Some(p), Some(n)) = (prev, next)
+            && matches!((p, n), ('{', '}') | ('(', ')') | ('[', ']'))
+        {
+            let inner = format!("{indent}{unit}");
+            edit.insert(&format!("\n{inner}\n{indent}"));
+            edit.set_caret(a + 1 + inner.len());
+            return;
+        }
+    }
+    edit.insert(&format!("\n{indent}"));
+}
+
+fn code_text(edit: &mut TextEdit, typed: &str) -> bool {
+    let mut chars = typed.chars();
+    let (Some(c), None) = (chars.next(), chars.next()) else { return false; };
+    let (a, b) = edit.range();
+    let pair = match c {
+        '(' => Some(')'),
+        '[' => Some(']'),
+        '{' => Some('}'),
+        '"' => Some('"'),
+        _ => None,
+    };
+    if let Some(close) = pair {
+        if a == b {
+            if edit.text[a..].starts_with(close) {
+                edit.set_caret(a + close.len_utf8());
+                return true;
+            }
+            edit.insert(&format!("{c}{close}"));
+            edit.set_caret(a + c.len_utf8());
+            return true;
+        }
+        let selected = edit.selected().to_owned();
+        edit.insert(&format!("{c}{selected}{close}"));
+        let inner = a + c.len_utf8();
+        edit.set_selection(inner, inner + selected.len());
+        return true;
+    }
+    if a == b && matches!(c, ')' | ']' | '}') && edit.text[a..].starts_with(c) {
+        edit.set_caret(a + c.len_utf8());
+        return true;
+    }
+    false
+}
+
+fn code_key(edit: &mut TextEdit, key: &KeyEvent, indent: usize) -> bool {
+    if key.mods.cmd || key.mods.ctrl || key.mods.alt {
+        return false;
+    }
+    let unit = " ".repeat(indent);
+    match &key.key {
+        Key::Enter => {
+            code_newline(edit, &unit);
+            true
+        }
+        Key::Tab => {
+            let (a, b) = edit.range();
+            if key.mods.shift {
+                if a == b {
+                    code_outdent_line(edit, indent);
+                    true
+                } else {
+                    code_indent_lines(edit, &unit, true)
+                }
+            } else if a == b {
+                edit.insert(&unit);
+                true
+            } else {
+                code_indent_lines(edit, &unit, false)
+            }
+        }
+        Key::Text(typed) => code_text(edit, typed),
+        _ => false,
+    }
+}
+
 trait ClipHelper {
     fn overflow_hidden_or_clip(self) -> Self;
 }
@@ -449,6 +621,7 @@ impl ClipHelper for El {
 pub enum RichTextAction {
     Bold,
     Italic,
+    Underline,
     Code,
     Heading,
     Quote,
@@ -461,6 +634,7 @@ impl RichTextAction {
         match self {
             RichTextAction::Bold => "Bold",
             RichTextAction::Italic => "Italic",
+            RichTextAction::Underline => "Underline",
             RichTextAction::Code => "Inline code",
             RichTextAction::Heading => "Heading",
             RichTextAction::Quote => "Quote",
@@ -473,6 +647,7 @@ impl RichTextAction {
         match self {
             RichTextAction::Bold => &rune_icons::BOLD,
             RichTextAction::Italic => &rune_icons::ITALIC,
+            RichTextAction::Underline => &rune_icons::UNDERLINE,
             RichTextAction::Code => &rune_icons::CODE,
             RichTextAction::Heading => &rune_icons::FILE_TEXT,
             RichTextAction::Quote => &rune_icons::QUOTE,
@@ -481,54 +656,58 @@ impl RichTextAction {
         }
     }
 
-    fn apply(self, edit: &mut TextEdit) {
+    fn mark(self) -> Option<Mark> {
         match self {
-            RichTextAction::Bold | RichTextAction::Italic | RichTextAction::Code => {
-                let marker = match self {
-                    RichTextAction::Bold => "**",
-                    RichTextAction::Italic => "*",
-                    _ => "`",
-                };
-                let selected = edit.selected().to_owned();
-                if selected.is_empty() {
-                    let text = edit.text.clone();
-                    let caret = text.len();
-                    edit.replace_text(format!("{text}{marker}{marker}"));
-                    edit.set_selection(caret + marker.len(), caret + marker.len());
-                } else {
-                    let text = edit.text.clone();
-                    let start = text.find(&selected).unwrap_or(0);
-                    let replaced = format!("{marker}{selected}{marker}");
-                    edit.replace_text(text.replacen(&selected, &replaced, 1));
-                    edit.set_selection(start + marker.len(), start + marker.len() + selected.len());
-                }
-            }
-            RichTextAction::Heading | RichTextAction::Quote | RichTextAction::BulletList | RichTextAction::NumberedList => {
-                let prefix = match self {
-                    RichTextAction::Heading => "## ",
-                    RichTextAction::Quote => "> ",
-                    RichTextAction::BulletList => "- ",
-                    _ => "1. ",
-                };
-                let text = edit.text.clone();
-                let lines: Vec<String> = text
-                    .lines()
-                    .map(|line| {
-                        if line.starts_with(prefix) {
-                            line.to_owned()
-                        } else {
-                            format!("{prefix}{line}")
-                        }
-                    })
-                    .collect();
-                edit.replace_text(format!("{}\n", lines.join("\n")));
-            }
+            RichTextAction::Bold => Some(Mark::Bold),
+            RichTextAction::Italic => Some(Mark::Italic),
+            RichTextAction::Underline => Some(Mark::Underline),
+            RichTextAction::Code => Some(Mark::Code),
+            _ => None,
+        }
+    }
+
+    fn block(self) -> Option<Block> {
+        match self {
+            RichTextAction::Heading => Some(Block::Heading(2)),
+            RichTextAction::Quote => Some(Block::Quote),
+            RichTextAction::BulletList => Some(Block::Bullet(0)),
+            RichTextAction::NumberedList => Some(Block::Numbered(0)),
+            _ => None,
+        }
+    }
+
+    /// Applies this command to the selection (an inline mark) or the current paragraph (a block).
+    pub fn apply(self, edit: &mut TextEdit) {
+        if let Some(mark) = self.mark() {
+            edit.toggle_mark(mark);
+        } else if let Some(block) = self.block() {
+            edit.toggle_block(block);
+        }
+    }
+
+    /// Whether the current selection or paragraph already carries this format.
+    pub fn is_active(self, edit: &TextEdit) -> bool {
+        if let Some(mark) = self.mark() {
+            return edit.active_marks().iter().any(|m| m.same_kind(&mark));
+        }
+        let current = edit.current_block();
+        match self {
+            RichTextAction::Heading => current.heading_level().is_some(),
+            RichTextAction::Quote => current == Block::Quote,
+            RichTextAction::BulletList => matches!(current, Block::Bullet(_)),
+            RichTextAction::NumberedList => matches!(current, Block::Numbered(_)),
+            _ => false,
         }
     }
 }
 
-/// Markdown-style rich text editor: a formatting toolbar above a multi-line editor whose text is
-/// styled with inline markdown spans as you type.
+/// What-you-see-is-what-you-get rich text editor backed by Rune's rich [`TextEdit`] model: bold,
+/// italic, underline and inline code are stored as marks and headings, quotes and lists as
+/// paragraph blocks, and rendered inline (no markup characters in the text).
+///
+/// Initialize the bound edit as rich: `TextEdit::new(..).rich()` or `TextEdit::from_html(..)`.
+/// The editor's `rich()` mode also handles `Cmd/Ctrl+B`, `I` and `U`, and pasting HTML keeps
+/// formatting. Toolbar buttons highlight the format active at the caret.
 ///
 /// ```ignore
 /// RichTextEditor::new("notes", &s.notes)
@@ -615,7 +794,16 @@ impl<'a> RichTextEditor<'a> {
             .clip_rounded(t.radius.lg)
             .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus);
         if self.toolbar && !self.read_only {
-            let actions = [RichTextAction::Bold, RichTextAction::Italic, RichTextAction::Code, RichTextAction::Heading, RichTextAction::Quote, RichTextAction::BulletList, RichTextAction::NumberedList];
+            let actions = [
+                RichTextAction::Bold,
+                RichTextAction::Italic,
+                RichTextAction::Underline,
+                RichTextAction::Code,
+                RichTextAction::Heading,
+                RichTextAction::Quote,
+                RichTextAction::BulletList,
+                RichTextAction::NumberedList,
+            ];
             let mut bar = row()
                 .key("toolbar")
                 .w_full()
@@ -626,6 +814,7 @@ impl<'a> RichTextEditor<'a> {
                 .fill(c.surface_sunken)
                 .border_sides([0.0, 0.0, 1.0, 0.0], c.border_subtle);
             for action in actions {
+                let active = self.apply.is_some() && action.is_active(self.edit);
                 let button = row()
                     .key(format!("{}-{}", self.key, key_slug(action.label())))
                     .role("button")
@@ -633,9 +822,10 @@ impl<'a> RichTextEditor<'a> {
                     .size(28.0, 28.0)
                     .center()
                     .radius(t.radius.sm)
-                    .hover_fill(c.surface_hover)
-                    .press_fill(c.surface_active)
-                    .child(glyph(action.icon(), 14.0, c.text_muted))
+                    .fill(if active { c.accent_soft } else { Color::TRANSPARENT })
+                    .hover_fill(if active { c.accent_soft_hover } else { c.surface_hover })
+                    .press_fill(if active { c.accent_soft_hover } else { c.surface_active })
+                    .child(glyph(action.icon(), 14.0, if active { c.text_accent } else { c.text_muted }))
                     .help(action.label());
                 // Toolbar buttons act on press without stealing focus from the editor.
                 let mut button = button.preserve_focus_on_press(true).focusable(true).press_on_return();
@@ -647,13 +837,21 @@ impl<'a> RichTextEditor<'a> {
             root = root.child(bar);
         }
         let placeholder = self.placeholder.clone().unwrap_or_else(|| "Write something…".to_owned());
+        let rich_style = RichStyle {
+            code_fg: Some(c.text_accent),
+            code_bg: c.accent_soft,
+            code_block_bg: c.surface_sunken,
+            link: c.text_accent,
+            quote_bar: c.border_strong,
+            marker: Some(c.text_subtle),
+        };
         let raw = text_input(self.edit, t.typography.body)
             .key("input")
             .color(c.text)
             .placeholder(placeholder.clone(), c.text_subtle)
             .caret(c.text, c.selection)
             .wrap()
-            .spans(crate::display::markdown_inline_spans(&self.edit.text, t));
+            .rich_style(rich_style);
         let field = TextField::wrap(raw)
             .multiline(true)
             .label_opt(self.label.clone().or_else(|| Some("Rich text editor".to_owned())))
@@ -1933,3 +2131,127 @@ impl MediaViewer {
     }
 }
 
+
+#[cfg(test)]
+mod editor_tests {
+    use super::*;
+    use rune::{Cx, Env, Key, KeyEvent, Mods, Runtime};
+
+    struct EditorState {
+        code: TextEdit,
+    }
+
+    fn editor_view(s: &EditorState, _: &mut Cx<EditorState>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(600.0, 300.0).child(
+            CodeEditor::new("code", &s.code, "rust")
+                .height(240.0)
+                .on_edit(|s: &mut EditorState| &mut s.code)
+                .build(&t),
+        )
+    }
+
+    fn press(rt: &mut Runtime<EditorState>, t: &mut f64, key: Key, mods: Mods) {
+        rt.key(KeyEvent { key, mods });
+        for _ in 0..2 {
+            *t += 1.0 / 60.0;
+            rt.frame(*t);
+        }
+    }
+
+    fn type_text(rt: &mut Runtime<EditorState>, t: &mut f64, text: &str) {
+        for ch in text.chars() {
+            press(rt, t, Key::Text(ch.to_string()), Mods::NONE);
+        }
+    }
+
+    #[test]
+    fn code_editor_auto_indents_expands_braces_and_pairs_brackets() {
+        let mut rt = Runtime::new(EditorState { code: TextEdit::new("fn main() {}") }, editor_view, (600.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let input_path = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("input")).expect("code input").path;
+        rt.click(&input_path);
+        rt.frame(0.02);
+        rt.update(|s, _| s.code.set_caret(11));
+        rt.frame(0.03);
+        let mut t = 0.03;
+        press(&mut rt, &mut t, Key::Enter, Mods::NONE);
+        assert_eq!(rt.state.code.text, "fn main() {\n    \n}", "Enter expands a brace pair into an indented block");
+        assert_eq!(rt.state.code.range(), (16, 16), "the caret lands on the indented middle line");
+
+        type_text(&mut rt, &mut t, "let v = (");
+        assert_eq!(rt.state.code.text, "fn main() {\n    let v = ()\n}", "an opening bracket closes itself");
+        type_text(&mut rt, &mut t, "1");
+        type_text(&mut rt, &mut t, ");");
+        assert_eq!(rt.state.code.text, "fn main() {\n    let v = (1);\n}", "typing the closer steps over the auto-paired one");
+
+        press(&mut rt, &mut t, Key::Enter, Mods::NONE);
+        assert_eq!(rt.state.code.text, "fn main() {\n    let v = (1);\n    \n}", "Enter keeps the line's indentation");
+    }
+
+    #[test]
+    fn code_key_indents_and_outdents_selected_lines() {
+        let mut edit = TextEdit::new("a\nb\nc");
+        edit.set_selection(0, 3);
+        assert!(code_key(&mut edit, &KeyEvent { key: Key::Tab, mods: Mods::NONE }, 2));
+        assert_eq!(edit.text, "  a\n  b\nc");
+        assert_eq!(edit.range(), (0, 7), "the selection still covers the indented lines");
+        assert!(code_key(&mut edit, &KeyEvent { key: Key::Tab, mods: Mods::SHIFT }, 2));
+        assert_eq!(edit.text, "a\nb\nc");
+
+        let mut edit = TextEdit::new("    x");
+        edit.set_caret(5);
+        assert!(code_key(&mut edit, &KeyEvent { key: Key::Tab, mods: Mods::SHIFT }, 4));
+        assert_eq!(edit.text, "x");
+        assert_eq!(edit.range(), (1, 1), "the caret follows the removed indent");
+
+        let mut edit = TextEdit::new("x");
+        edit.set_caret(0);
+        assert!(code_key(&mut edit, &KeyEvent { key: Key::Tab, mods: Mods::NONE }, 4));
+        assert_eq!(edit.text, "    x");
+        assert!(!code_key(&mut edit, &KeyEvent { key: Key::Tab, mods: Mods::CTRL }, 4), "command chords stay with the app");
+    }
+}
+
+#[cfg(test)]
+mod rich_text_tests {
+    use super::*;
+
+    #[test]
+    fn rich_text_toolbar_toggles_marks_and_blocks_without_markup() {
+        let mut edit = TextEdit::new("hello world").rich();
+        edit.set_selection(0, 5);
+        RichTextAction::Bold.apply(&mut edit);
+        assert!(edit.has_mark(&Mark::Bold));
+        assert!(RichTextAction::Bold.is_active(&edit));
+        RichTextAction::Underline.apply(&mut edit);
+        assert!(edit.has_mark(&Mark::Underline));
+        RichTextAction::Bold.apply(&mut edit);
+        assert!(!edit.has_mark(&Mark::Bold), "toggling again removes the mark");
+
+        edit.set_caret(8);
+        RichTextAction::Heading.apply(&mut edit);
+        assert!(matches!(edit.current_block(), Block::Heading(_)));
+        assert!(RichTextAction::Heading.is_active(&edit));
+        RichTextAction::Quote.apply(&mut edit);
+        assert_eq!(edit.current_block(), Block::Quote);
+        assert!(RichTextAction::Quote.is_active(&edit));
+        assert!(!RichTextAction::Heading.is_active(&edit));
+        RichTextAction::BulletList.apply(&mut edit);
+        assert!(RichTextAction::BulletList.is_active(&edit));
+        RichTextAction::BulletList.apply(&mut edit);
+        assert_eq!(edit.current_block(), Block::Paragraph, "toggling a block again returns to a paragraph");
+        assert_eq!(edit.text, "hello world", "formatting never inserts markup into the text");
+    }
+
+    #[test]
+    fn rich_text_loaded_from_html_exports_back() {
+        let edit = TextEdit::from_html("<h2>Title</h2><p><b>Bold</b> and <i>italic</i> with <a href=\"https://example.com\">link</a></p><ul><li>item</li></ul>");
+        assert!(edit.is_rich());
+        assert_eq!(edit.text, "Title\nBold and italic with link\nitem");
+        let html = edit.to_html();
+        assert!(html.contains("<strong>Bold</strong>"), "bold mark survives the round trip: {html}");
+        assert!(html.contains("<em>italic</em>"), "italic mark survives: {html}");
+        assert!(html.contains("<a href=\"https://example.com\">link</a>"), "link survives: {html}");
+    }
+}

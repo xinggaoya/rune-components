@@ -54,6 +54,7 @@ pub struct ExtraState {
     pub tree: TreeState,
     pub carousel: usize,
     pub grid: DataGridState,
+    pub grid_rows: Vec<crate::state::GridMember>,
     pub grid_search: TextEdit,
     // Feedback
     pub confirm_open: bool,
@@ -139,6 +140,7 @@ impl Default for ExtraState {
             },
             carousel: 0,
             grid: DataGridState::new(),
+            grid_rows: crate::state::GridMember::seeded(),
             grid_search: TextEdit::new(""),
             confirm_open: false,
             drawer_open: false,
@@ -166,7 +168,9 @@ impl Default for ExtraState {
             },
             filter_name: TextEdit::new(""),
             code: TextEdit::new("fn main() {\n    let total: u32 = 41 + 1;\n    println!(\"total = {total}\");\n}\n"),
-            rich: TextEdit::new("Release notes\n\n- **Bold** statement with `inline code`\n- *Italic* note and a [link](https://example.com)\n"),
+            rich: TextEdit::from_html(
+                "<h2>Release notes</h2><p><b>Bold</b> statement with <code>inline code</code></p><ul><li><i>Italic</i> note and a <a href=\"https://example.com\">link</a></li></ul>",
+            ),
             kanban: vec![
                 KanbanColumn::new("todo", "To do")
                     .card(KanbanCard::new("c1", "Design tokens audit").description("Check contrast of muted text").tag("design"))

@@ -69,8 +69,22 @@ impl Sticky {
 
 /// Floating "back to top" button, shown while the page is scrolled past a threshold.
 ///
+/// Watch a [`ScrollArea`](crate::ScrollArea) with `ScrollArea::on_scroll` to flip `visible` when
+/// the offset crosses a threshold, and wire [`BackTop::scroll_to`] so pressing the button glides
+/// that viewport back to the top:
+///
 /// ```ignore
-/// BackTop::new("to-top").visible(s.scrolled > 320.0).on_press(|s: &mut App, tx: &mut Tx| s.scroll_top(tx)).build(&theme, &mut layer);
+/// // in the view
+/// ScrollArea::vertical()
+///     .key("page-scroll")
+///     .on_scroll(|s: &mut App, pos, tx| {
+///         let show = pos.offset[1] > 280.0;
+///         if s.show_back_top != show { s.show_back_top = show; } else { tx.live_only(); }
+///     })
+///     .child(content)
+///     .build(&theme)
+/// // in the overlay layer
+/// BackTop::new("to-top").visible(s.show_back_top).scroll_to("page-scroll").build(&theme, &mut layer);
 /// ```
 pub struct BackTop {
     key: String,
@@ -79,16 +93,24 @@ pub struct BackTop {
     bottom: f32,
     right: f32,
     on_press: Option<Rc<dyn Fn(&mut Acts)>>,
+    scroll_to: Option<String>,
 }
 
 impl BackTop {
     pub fn new(key: impl Into<String>) -> Self {
-        Self { key: key.into(), visible: false, label: None, bottom: 24.0, right: 24.0, on_press: None }
+        Self { key: key.into(), visible: false, label: None, bottom: 24.0, right: 24.0, on_press: None, scroll_to: None }
     }
 
-    /// Shows the button (the app tracks the scroll offset).
+    /// Shows the button (flip it from a `ScrollArea::on_scroll` observer or app state).
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
+        self
+    }
+
+    /// Pressing the button glides the scroll viewport keyed `key` back to the top
+    /// (`Tx::scroll_to`). Ignored when [`BackTop::on_press`] is also set.
+    pub fn scroll_to(mut self, key: impl Into<String>) -> Self {
+        self.scroll_to = Some(key.into());
         self
     }
 
@@ -123,6 +145,8 @@ impl BackTop {
         let mut acts = Acts::new();
         if let Some(press) = &self.on_press {
             press(&mut acts);
+        } else if let Some(key) = self.scroll_to.clone() {
+            acts.press_tx_any(move |tx: &mut Tx| tx.scroll_to(key.clone(), 0.0, 0.0));
         }
         let button = row()
             .key(self.key.clone())

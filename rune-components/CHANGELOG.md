@@ -4,16 +4,33 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+路线图 v0.3「后续增强」收口：滚动条交互与动效打磨、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线与 tooltip、Upload 系统文件选择器、BackTop 滚动观察，并接入 GitHub Actions CI。
+
 ### Added
 
-- **滚动条**：`ScrollArea` 与全部内置滚动视口（`AppShell`、`Sidebar`、`Tabs`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`Gantt`、`TimelineEditor`、`NodeGraph`，以及 `Select / MultiSelect / Combobox / Cascader / TreeSelect / Mentions` 下拉、`Transfer`、`TimePicker`、`CommandPalette`）新增自研 overlay 滚动条：内容溢出时显示 4pt 圆角滑块并随滚动 / 尺寸变化同帧跟随（`Live` + `on_scroll_offset`），支持拖动滑块、点击轨道居中跳转、滚轮在滚动条上仍滚动所属视口；纵向、横向与双轴各自独立。
+- **滚动条**：`ScrollArea` 与全部内置滚动视口（`AppShell`、`Sidebar`、`Tabs`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`Gantt`、`TimelineEditor`、`NodeGraph`，以及 `Select / MultiSelect / Combobox / Cascader / TreeSelect / Mentions` 下拉、`Transfer`、`TimePicker`、`CommandPalette`）新增自研 overlay 滚动条：内容溢出时显示 4pt 圆角滑块并随滚动 / 尺寸变化同帧跟随（`Live` + `on_scroll_offset`），悬停或按住时以 0.14s ease-out 加宽为 8pt 高亮胶囊并提亮；支持拖动滑块、点击轨道居中跳转、滚轮在滚动条上仍滚动所属视口；纵向、横向与双轴各自独立。
 - `ScrollArea::key(...)`：设置滚动视口 key（默认 `scroll-area`），外壳与滚动条按 `{key}-area`、`{key}-scrollbar`、`{key}-scrollbar-x` 派生。
+- `ScrollArea::on_scroll(|s, pos, tx| ...)`：首次布局、滚动与尺寸变化时回调（可读取 `ScrollPos` 并提交状态或调用 `Tx::live_only()`），与滚动条观察共存。
+- **BackTop**：新增 `scroll_to(key)`，按下通过 `Tx::scroll_to` 平滑回到所属滚动视口顶部；Gallery 用 `ScrollArea::on_scroll` 在滚动超过 280pt 时显示、回顶后隐藏。
+- **DataGrid**：列宽拖拽（`.resizable(true)` + `.on_column_resize(...)`：悬停显示分隔线、拖动实时显示强调色指示线、松手提交、双击复位）；列设置面板（`.on_column_settings(...)` 与 `DataGridColumnAction::{ToggleVisible, SetMenuOpen}`，`Collapse` 高度弹簧展开 / 收起，复选框隐藏列并保证至少保留一列）；内联编辑（`DataGridColumn::editable(true)` + `.editing(lens, on_commit)`：点击或 Enter 进入并全选原值，Enter / 失焦提交、Esc 取消、Tab / Shift+Tab 提交并移动到同页相邻可编辑单元格）。`DataGridState` 新增 `column_width / set_column_width / reset_column_width / reset_column_widths`、`columns_open / set_columns_open / toggle_columns_open`、`editing / is_editing / begin_edit / cancel_edit / edit / edit_mut`。
+- **CodeEditor**：自动缩进与编辑增强——Enter 继承当前行缩进（在 `{}` / `()` / `[]` 之间展开为三行缩进块）、Tab 插入缩进或缩进选中行、Shift+Tab 反缩进、`(` `[` `{` `"` 自动配对（有选区时包裹选区），输入闭合符号时跳过已配对字符；新增 `.indent(spaces)`（默认 4，限制 1–8）。
+- **RichTextEditor**：改为基于 Rune 富文本 `TextEdit` 模型（marks / blocks）的所见即所得编辑器——粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 无序列表 / 有序列表直接作用于选区与段落，不再在文本中插入 Markdown 标记；工具栏高亮光标处已激活的格式；`RichStyle` 随主题着色（行内代码、代码块、链接、引用条）。
+- **Charts**：`LineChart / AreaChart` 悬停显示最近类别的垂直十字线、各系列带描边圆点与浮层 tooltip（类目名 + 各系列数值）；`BarChart` 悬停高亮所在类别带并显示 tooltip；全部通过 `Live` 同帧更新，不重建视图。
+- **Upload**：新增 `.pick()`，浏览按钮直接打开系统文件对话框（`Tx::open_files` / `open_file`，按 `multiple` 与 `accept` 过滤），所选路径与拖拽共用 `on_drop`；`on_browse` 仍可接管自定义逻辑。
+- **Labels**：新增 `columns` 与 `pick_files` 文案。
+- **CI**：新增 `.github/workflows/ci.yml`，在 Windows 上运行 `scripts/check.sh` 全量门禁（push / pull request 触发）。
+- **Gallery**：新增 `data-grid.json` 交互脚本（列设置开关与隐藏列、Enter / Tab / Esc 内联编辑、拖拽调宽 + 双击复位 + 再次拖拽）；DataGrid 演示改为可编辑数据；RichTextEditor 演示使用 `TextEdit::from_html` 富文本内容；Upload 演示使用 `.pick()`；页面滚动超过阈值显示 BackTop。
+- **测试**：`ScrollArea` 悬停高亮 / 拖动 / `on_scroll` 阈值；CodeEditor 缩进与配对；RichTextEditor marks / blocks 与 HTML 往返；Charts 悬停；DataGrid 列设置 / 列宽拖拽 / 内联编辑；Upload 系统选择器回调；Gallery 滚动条测试覆盖 BackTop 回顶。
 
 ### Fixed
 
 - 滚动视口方向：垂直滚动容器改为纵向布局（`ScrollArea`、`AppShell`、`Sidebar`、`VirtualList / VirtualGrid`、`CodeBlock`、`CodeEditor`、`DiffView`、`AnsiLog`、`NodeGraph`），修复 Flex Row 拉伸唯一子项导致内容高度被限制在视口内、Gallery 各页面无法滚动的问题；横向滚动容器（`Tabs`、`Gantt`、`TimelineEditor`）改为显式行布局。
 - `VirtualList` / `VirtualGrid` 的虚拟行容器由 `el()`（横向 Row）改为 `col()`，行按纵向排列并按视口高度挂载可见窗口；新增 `virtual_list_stacks_rows_vertically_and_scrolls` 回归测试。
 - Gallery 新增滚轮滚动回归测试（`gallery_pages_scroll_with_the_wheel`）与滚动条联动测试（`gallery_scroll_bar_follows_wheel_and_drag`），并将 `navigation.json` 的滚轮方向修正为覆盖「滚动到表格行 → 回到标签栏」的完整路径；`ScrollArea` 新增纵向 / 横向拖动与轨道跳转单测。
+- DataGrid 表头 / 行 / 页脚单元格统一加 key，隐藏列时不再触发未加 key 兄弟节点位移告警。
+- 移除 RichTextEditor 旧的 Markdown 标记插入与 `markdown_inline_spans` 预览路径。
 
 ## [0.2.0] - 2026-12-28
 

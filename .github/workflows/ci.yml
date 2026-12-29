@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rune-components/**'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    paths:
+      - 'rune-components/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Quality gate (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rune-components
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rune-components -> target
+      - name: Run scripts/check.sh
+        run: bash scripts/check.sh

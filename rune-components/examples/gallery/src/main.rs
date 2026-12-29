@@ -139,6 +139,7 @@ mod tests {
         let mut state = State::default();
         state.page = Page::DisplayExtra;
         let mut rt = Runtime::new(state, view::view, (1280.0, 860.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
         rt.frame(0.0);
         rt.frame(1.0 / 60.0);
         let (track, opacity) = rt.presented("gallery-scroll-scrollbar").expect("scroll bar track is drawn");
@@ -173,5 +174,17 @@ mod tests {
         rt.frame(43.0 / 60.0);
         let after_drag = rt.presented("account").expect("still drawn after drag").0;
         assert!(after_drag[1] < after_wheel[1] - 100.0, "thumb drag scrolls the page: {after_wheel:?} -> {after_drag:?}");
+        assert!(rt.state.back_top, "scrolling past the threshold reveals BackTop");
+        assert!(rt.presented("back-top").is_some(), "the BackTop button is drawn in the overlay layer");
+
+        // BackTop glides the gallery viewport back to the top and hides itself.
+        rt.click("back-top");
+        for i in 44..=140 {
+            rt.frame(i as f64 / 60.0);
+        }
+        assert!(!rt.state.back_top, "reaching the top hides BackTop again");
+        assert!(rt.presented("back-top").is_none(), "BackTop leaves the overlay layer at the top");
+        let at_top = rt.presented("account").expect("account").0;
+        assert!((at_top[1] - before[1]).abs() < 2.0, "the page glides back to the top: {before:?} -> {at_top:?}");
     }
 }

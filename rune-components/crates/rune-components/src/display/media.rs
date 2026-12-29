@@ -744,12 +744,6 @@ fn render_table(t: &Theme, header: &[String], rows: &[Vec<String>]) -> El {
     table
 }
 
-/// Byte spans for inline Markdown in `source`: `code`, **bold**, *italic* and [links](url).
-pub fn markdown_inline_spans(source: &str, t: &Theme) -> Vec<Span> {
-    let (_, _, spans) = parse_inline(source, t);
-    spans
-}
-
 /// Splits inline Markdown into plain text (markers stripped) and its styled spans.
 fn parse_inline(source: &str, t: &Theme) -> (String, usize, Vec<Span>) {
     let c = &t.colors;

@@ -1,6 +1,6 @@
 # Rune Components 维护文档计划
 
-> 版本：v2（对应组件库 v0.2.0 / P0–P3 全部组件行）
+> 版本：v3（对应组件库 v0.3.0 / P0–P3 全部组件行 + v0.3 后续增强）
 > 适用仓库：`rune-demo/rune-components`（workspace：`rune-tokens`、`rune-icons`、`rune-components`、`examples/gallery`、`website`）
 > 关联文档：[组件库设计文档](../../docs/component-library-design.md)、[组件库 README](../README.md)
 
@@ -102,7 +102,7 @@
 1. **同步 rev**：更新 `rune-components/Cargo.toml` 的 `[workspace.dependencies]` 中 `rune`、`rune-headless`、`rune-kit-core` 的 `rev`（与 `rune-demo/Cargo.toml` 保持一致）；
 2. **编译**：`cargo check --workspace --all-targets`，处理适配层（`rune-tokens/src/theme.rs` 的 `from_kit`、`primitives`、`overlay` 下的 headless 调用点）；
 3. **测试**：`cargo test --workspace`、`cargo check -p rune-tokens --features kit`；
-4. **回归**：重新构建 Gallery，运行 `node examples/gallery/check.mjs`（14 条脚本断言），刷新 `target/snaps/` 并与上一版快照对比，差异需逐张确认；
+4. **回归**：重新构建 Gallery，运行 `node examples/gallery/check.mjs`（15 条脚本断言），刷新 `target/snaps/` 并与上一版快照对比，差异需逐张确认；
 5. **文档**：CHANGELOG `### Changed` 记录 rev 变化与行为差异；如有 API 变化更新 README / 官网；
 6. **官网**：`node website/sync-assets.mjs` + `node website/check.mjs`。
 
@@ -118,7 +118,7 @@
 | 2. kit 互操作 | `cargo check -p rune-tokens --features kit` | 无错误 |
 | 3. 全目标检查 | `cargo check --workspace --all-targets` | 无 error（警告应在提交前清零） |
 | 4. 构建 Gallery | `cargo build -p rune-gallery` | 成功 |
-| 5. 交互回归 | `node examples/gallery/check.mjs` | 14 条脚本全部通过，断言全部成立 |
+| 5. 交互回归 | `node examples/gallery/check.mjs` | 15 条脚本全部通过，断言全部成立 |
 | 6. 官网校验 | `node website/check.mjs` | 链接、锚点、资产、组件清单一致 |
 
 补充检查（周常 / 发布前人工执行）：
@@ -173,8 +173,9 @@
 |---|---|---|
 | ✅ v0.1.0 | P0 全部组件行 + Gallery + 官网 + 本文档 | 已完成 |
 | ✅ v0.2.0 | P0 细节补齐（复制 / 计数 / 刻度 / 分组 / 虚拟滚动 / 子菜单 / 拖拽重排 / 计时进度 / Table 进阶）+ P1–P3 全部组件 + 动效对齐 + DataGrid | 已完成（2026-12-28） |
-| ⏭ 后续增强 | DataGrid 列宽拖拽 / 列设置 / 内联编辑、RichTextEditor 所见即所得、CodeEditor 折叠与自动缩进、Charts 悬停十字线、系统文件选择器接入、BackTop 滚动观察 | v0.3 |
-| ⏭ 工程化 | GitHub Actions 跑 `scripts/check.sh`、快照 diff、`cargo doc` 发布、i18n 语言包、主题包 | 随 v0.3 |
+| ✅ v0.3.0 | 滚动条交互与动效、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线、Upload 系统文件选择器、BackTop 滚动观察、GitHub Actions CI 接入 | 已完成（2026-12-29） |
+| ⏭ 后续增强 | DataGrid 列重排 / 冻结列 / 导出 / 服务端管线、CodeEditor 代码折叠、RichTextEditor 表格与嵌入块、Charts 缩放与其余图表悬停、快照 diff | v0.4 |
+| ⏭ 工程化 | Ubuntu CI 矩阵与系统依赖、`cargo doc` 发布、i18n 语言包、主题包 | 随 v0.4 |
 
 每项进入开发前需回到设计文档 §5 核对范围，并遵守 §4 流程。
 
@@ -201,8 +202,8 @@
 
 ## 11. 下一步（未来 4 周）
 
-1. 补齐暂缓细节中成本最低的三项：TextInput copy 按钮、TextArea 计数、Slider 刻度（各附脚本 / 单测）；
-2. 把 `scripts/check.sh` 接入 CI（GitHub Actions，Windows + Ubuntu 矩阵，缓存 cargo）；
-3. 启动 M1：Transfer 先行（demo 中已有实现可迁移）、随后 CommandPalette 与 Pagination；
+1. 为 CI 补充 Ubuntu 矩阵（安装 X11 / Wayland / fontconfig 等构建依赖）并接入 cargo 缓存；
+2. 启动 v0.4 增强：DataGrid 列重排 / 冻结列 / 导出、CodeEditor 代码折叠、RichTextEditor 表格与嵌入块；
+3. 快照 diff：将 `target/snaps/` 白名单快照与上一版对比，纳入发布检查单；
 4. 官网增加版本化更新记录页（由 CHANGELOG 同步生成），并接入静态托管预览地址；
 5. 月度复盘本计划，更新 §8 路线图与 §2 文档表。

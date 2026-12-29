@@ -3,14 +3,14 @@
 
 use rune::{El, col, el, row, text};
 use rune_components::{
-    Avatar, AvatarGroup, AvatarShape, Carousel, CodeBlock, DataGrid, DataGridColumn, DataGridSelection, Descriptions,
+    Avatar, AvatarGroup, AvatarShape, Carousel, CodeBlock, DataGrid, DataGridColumn, DataGridColumnAction, DataGridSelection, Descriptions,
     Kbd, Markdown, QRCode, Result, ResultStatus, Statistic, TableAggregate, TableAlign, Theme, Timeline, TimelineItem,
     Trend, Tree, TreeNode, TreeTable, TreeTableColumn, TreeTableRow, VirtualList, Watermark,
 };
 use rune_icons as ic;
 use rune_tokens::Tone;
 
-use crate::state::{MEMBERS, State};
+use crate::state::{GridMember, State};
 use crate::ui::{columns, page, panel};
 
 fn tree_nodes() -> Vec<TreeNode> {
@@ -142,25 +142,48 @@ pub fn view(s: &State, t: &Theme) -> El {
             ),
             panel(t, "DataGrid", vec![{
                 let theme = t.clone();
-                DataGrid::new("members-grid", &x.grid, &MEMBERS)
+                DataGrid::new("members-grid", &x.grid, &x.grid_rows)
                     .columns([
-                        DataGridColumn::new("name", "Member", |m: &crate::state::MemberRow| m.name.to_owned()).width(180.0),
-                        DataGridColumn::new("role", "Role", |m: &crate::state::MemberRow| m.role.to_owned()).width(180.0),
-                        DataGridColumn::new("team", "Team", |m: &crate::state::MemberRow| m.team.to_owned()),
-                        DataGridColumn::new("status", "Status", |m: &crate::state::MemberRow| m.status.to_owned()).width(96.0).cell(move |m: &crate::state::MemberRow| {
-                            let tone = match m.status { "Active" => Tone::Success, "Away" => Tone::Warning, _ => Tone::Neutral };
-                            rune_components::Badge::new(m.status).tone(tone).build(&theme)
+                        DataGridColumn::new("name", "Member", |m: &GridMember| m.name.clone()).width(180.0).editable(true),
+                        DataGridColumn::new("role", "Role", |m: &GridMember| m.role.clone()).width(180.0).editable(true),
+                        DataGridColumn::new("team", "Team", |m: &GridMember| m.team.clone()).editable(true),
+                        DataGridColumn::new("status", "Status", |m: &GridMember| m.status.clone()).width(96.0).cell(move |m: &GridMember| {
+                            let tone = match m.status.as_str() { "Active" => Tone::Success, "Away" => Tone::Warning, _ => Tone::Neutral };
+                            rune_components::Badge::new(m.status.clone()).tone(tone).build(&theme)
                         }),
-                        DataGridColumn::new("commits", "Commits", |m: &crate::state::MemberRow| m.commits.to_string()).align(TableAlign::End).width(100.0).footer(TableAggregate::Sum),
+                        DataGridColumn::new("commits", "Commits", |m: &GridMember| m.commits.to_string()).align(TableAlign::End).width(100.0).footer(TableAggregate::Sum),
                     ])
-                    .row_key(|m: &crate::state::MemberRow| m.id.to_owned())
+                    .row_key(|m: &GridMember| m.id.clone())
                     .search(&x.grid_search)
                     .on_search_edit(|s: &mut State| &mut s.extra.grid_search)
                     .selection(DataGridSelection::Multi)
                     .on_sort(|s: &mut State, column, _, _| { s.extra.grid.toggle_sort(column); })
                     .on_select(|s: &mut State, id, on, _| s.extra.grid.set_row(id, on))
-                    .on_select_all(|s: &mut State, on, _| { let keys: Vec<String> = MEMBERS.iter().map(|m| m.id.to_owned()).collect(); s.extra.grid.select_all(&keys, on); })
+                    .on_select_all(|s: &mut State, on, _| { let keys: Vec<String> = s.extra.grid_rows.iter().map(|m| m.id.clone()).collect(); s.extra.grid.select_all(&keys, on); })
                     .on_page(|s: &mut State, page, _| s.extra.grid.set_page(page))
+                    .resizable(true)
+                    .on_column_resize(|s: &mut State, column, width, _| match width {
+                        Some(w) => s.extra.grid.set_column_width(column, w),
+                        None => s.extra.grid.reset_column_width(column),
+                    })
+                    .on_column_settings(|s: &mut State, action, _| match action {
+                        DataGridColumnAction::ToggleVisible(column) => s.extra.grid.toggle_column(&column),
+                        DataGridColumnAction::SetMenuOpen(open) => s.extra.grid.set_columns_open(open),
+                    })
+                    .editing(
+                        |s: &mut State| &mut s.extra.grid,
+                        |s, row, column, value, tx| {
+                            if let Some(member) = s.extra.grid_rows.iter_mut().find(|m| m.id == row) {
+                                match column {
+                                    "name" => member.name = value.to_owned(),
+                                    "role" => member.role = value.to_owned(),
+                                    "team" => member.team = value.to_owned(),
+                                    _ => {}
+                                }
+                                tx.instant();
+                            }
+                        },
+                    )
                     .build(t)
             }]),
         ],

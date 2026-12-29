@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use rune::{Color, Cx, El, Tx, col, el, icon, row, text};
 use rune_components::{
-    Badge, IconButton, IconButtonVariant, ListRow, OverlayHost, ScrollArea, Theme, Toast, ToastRegion,
+    BackTop, Badge, IconButton, IconButtonVariant, ListRow, OverlayHost, ScrollArea, Theme, Toast, ToastRegion,
 };
 use rune_icons as ic;
 use rune_tokens::Tone;
@@ -42,6 +42,14 @@ pub fn view(s: &State, _cx: &mut Cx<State>) -> El {
     let scroller = ScrollArea::vertical()
         .key("gallery-scroll")
         .edge_fade(20.0)
+        .on_scroll(|s: &mut State, pos, tx| {
+            let show = pos.offset[1] > 280.0;
+            if s.back_top != show {
+                s.back_top = show;
+            } else {
+                tx.live_only();
+            }
+        })
         .child(
             col()
                 .key("content-column")
@@ -79,6 +87,7 @@ pub fn view(s: &State, _cx: &mut Cx<State>) -> El {
     if let Some(kind) = s.toast {
         layer.push(ToastRegion::new().toast(toast(t, kind)).build());
     }
+    BackTop::new("back-top").visible(s.back_top).scroll_to("gallery-scroll").build(t, &mut layer);
     OverlayHost::new(frame).overlays(layer).build()
 }
 

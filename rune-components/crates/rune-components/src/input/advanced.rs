@@ -1014,6 +1014,7 @@ pub struct Upload<'a> {
     multiple: bool,
     disabled: bool,
     dragging: bool,
+    pick: bool,
     height: f32,
     on_drop: Option<FilesFn>,
     on_hover: Option<HoverFn>,
@@ -1033,6 +1034,7 @@ impl<'a> Upload<'a> {
             multiple: true,
             disabled: false,
             dragging: false,
+            pick: false,
             height: 140.0,
             on_drop: None,
             on_hover: None,
@@ -1099,6 +1101,14 @@ impl<'a> Upload<'a> {
         self
     }
 
+    /// Shows the browse button and opens the system file dialog on press (single or multiple
+    /// selection per [`Upload::multiple`], filtered by [`Upload::accept`]); chosen paths are
+    /// delivered to [`Upload::on_drop`]. [`Upload::on_browse`] overrides this with a custom handler.
+    pub fn pick(mut self) -> Self {
+        self.pick = true;
+        self
+    }
+
     /// Called when the browse button is pressed (open a file picker in the app).
     pub fn on_browse<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
         let f = Rc::new(f);
@@ -1162,10 +1172,39 @@ impl<'a> Upload<'a> {
         if let Some(hint) = &self.hint {
             zone = zone.child(text(hint.clone()).font(t.typography.caption).color(c.text_subtle));
         }
-        if let Some(browse) = &self.on_browse {
+        if self.on_browse.is_some() || self.pick {
             let mut acts = Acts::new();
             if !self.disabled {
-                browse("", &mut acts);
+                if let Some(browse) = &self.on_browse {
+                    browse("", &mut acts);
+                } else {
+                    let drop_factory = self.on_drop.clone();
+                    let multiple = self.multiple;
+                    let mut options = rune::FileDialogOptions::default();
+                    options.title = t.labels.pick_files.clone();
+                    if let Some(accept) = &self.accept {
+                        let label = accept.iter().map(|e| e.to_uppercase()).collect::<Vec<_>>().join(", ");
+                        options.filters = vec![(label, accept.clone())];
+                    }
+                    acts.press_tx_any(move |tx: &mut Tx| {
+                        let drop_factory = drop_factory.clone();
+                        if multiple {
+                            let options = options.clone();
+                            tx.open_files_erased(options, move |state, result, tx| {
+                                if let Ok(Some(paths)) = result && let Some(f) = &drop_factory {
+                                    f(paths).call(state, tx);
+                                }
+                            });
+                        } else {
+                            let options = options.clone();
+                            tx.open_file_erased(options, move |state, result, tx| {
+                                if let Ok(Some(path)) = result && let Some(f) = &drop_factory {
+                                    f(vec![path]).call(state, tx);
+                                }
+                            });
+                        }
+                    });
+                }
             }
             let button = row()
                 .key(format!("{}-browse", self.key))
@@ -1292,3 +1331,42 @@ impl<'a> Upload<'a> {
     }
 }
 
+
+#[cfg(test)]
+mod upload_tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+    use rune_tokens::Theme;
+
+    struct UploadState {
+        files: Vec<UploadFile>,
+        picked: Vec<PathBuf>,
+    }
+
+    fn upload_view(s: &UploadState, _: &mut Cx<UploadState>) -> El {
+        let t = Theme::dark();
+        Upload::new("attachments", &s.files)
+            .title("Drop files")
+            .accept(["png", "pdf"])
+            .pick()
+            .on_drop(|s: &mut UploadState, paths, _| s.picked.extend(paths.iter().cloned()))
+            .build(&t)
+    }
+
+    #[test]
+    fn upload_native_picker_feeds_chosen_files_to_on_drop() {
+        let mut rt = Runtime::new(
+            UploadState { files: Vec::new(), picked: Vec::new() },
+            upload_view,
+            (600.0, 260.0),
+            Env::new(true, 1.0),
+        );
+        rt.frame(0.0);
+        rt.click("attachments-browse");
+        rt.frame(1.0 / 60.0);
+        rt.resolve_file_dialog_files(Some(vec![PathBuf::from("a.png"), PathBuf::from("b.pdf")]))
+            .expect("the picker opened a multi-file dialog");
+        rt.frame(2.0 / 60.0);
+        assert_eq!(rt.state.picked, vec![PathBuf::from("a.png"), PathBuf::from("b.pdf")], "chosen paths flow into on_drop");
+    }
+}

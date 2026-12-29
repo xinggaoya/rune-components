@@ -23,7 +23,7 @@ pub use card::Card;
 pub use divider::{Divider, DividerOrientation};
 pub use empty::Empty;
 pub use list::{List, ListItem, ListRow};
-pub use media::{Carousel, CodeBlock, Markdown, MarkdownOptions, TokenKind, Watermark, highlight_spans, markdown_inline_spans};
+pub use media::{Carousel, CodeBlock, Markdown, MarkdownOptions, TokenKind, Watermark, highlight_spans};
 pub use qr::{QRCode, QrMatrix, encode_qr};
 pub use misc::{
     Avatar, AvatarGroup, AvatarShape, Descriptions, Image, ImageState, Kbd, Result, ResultStatus, Statistic, Timeline,
@@ -36,4 +36,4 @@ pub use table::{
     TableState,
 };
 pub use tree::{Tree, TreeNode, TreeState, TreeTable, TreeTableColumn, TreeTableRow};
-pub use data_grid::{DataGrid, DataGridColumn, DataGridSelection, DataGridState};
+pub use data_grid::{DataGrid, DataGridColumn, DataGridColumnAction, DataGridSelection, DataGridState};

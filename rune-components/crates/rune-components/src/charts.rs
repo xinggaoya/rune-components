@@ -1,11 +1,13 @@
 //! Vector charts drawn with `Shape` geometry: line/area, bar, pie/donut, scatter, radar, heatmap,
 //! gauge and sparkline.
 
+use std::cell::Cell;
 use std::f32::consts::PI;
+use std::rc::Rc;
 
 use rune::shape::Shape;
-use rune::{Color, El, TextStyle, col, el, row, text};
-use rune_tokens::{Radius, Theme, Tone};
+use rune::{Color, El, Live, TextStyle, col, el, row, text};
+use rune_tokens::{ElevationLevel, Radius, Theme, Tone};
 
 use crate::style::glyph;
 
@@ -79,6 +81,178 @@ fn legend_row(t: &Theme, entries: &[(String, Color)]) -> El {
                 .child(el().size(8.0, 8.0).radius(Radius::FULL).fill(*color).a11y_hidden())
                 .child(text(name.clone()).font(t.typography.caption).color(t.colors.text_muted))
         }))
+}
+
+fn chart_num(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-9 {
+        format!("{}", v.round() as i64)
+    } else {
+        let s = format!("{v:.2}");
+        s.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
+}
+
+const TIP_W: f32 = 156.0;
+const TIP_BASE_H: f32 = 48.0;
+const TIP_ROW_H: f32 = 17.0;
+
+/// One hover tooltip card per category, shown and positioned through `Live` values so moving
+/// across the plot never rebuilds the view.
+struct ChartTips {
+    rects: Vec<Live<[f32; 4]>>,
+    ops: Vec<Live<f32>>,
+    last: Rc<Cell<usize>>,
+    height: f32,
+}
+
+impl ChartTips {
+    fn new(count: usize, rows: usize) -> Self {
+        let height = TIP_BASE_H + TIP_ROW_H * rows as f32;
+        Self {
+            rects: (0..count).map(|_| Live::new([0.0, 0.0, TIP_W, height])).collect(),
+            ops: (0..count).map(|_| Live::new(0.0)).collect(),
+            last: Rc::new(Cell::new(usize::MAX)),
+            height,
+        }
+    }
+
+    fn cards(&self, t: &Theme, key: &str, labels: &[String], rows: &[(String, Color, Vec<f64>)]) -> Vec<El> {
+        let c = &t.colors;
+        let mut out = Vec::with_capacity(self.rects.len());
+        for i in 0..self.rects.len() {
+            let title = labels.get(i).cloned().unwrap_or_else(|| format!("#{}", i + 1));
+            let mut card = col()
+                .key(format!("{key}-tip-{i}"))
+                .absolute(0.0, 0.0)
+                .live_rect(&self.rects[i])
+                .live_opacity(&self.ops[i])
+                .w(TIP_W)
+                .padding(8.0)
+                .gap(2.0)
+                .radius(t.radius.sm)
+                .fill(c.overlay)
+                .border(1.0, c.border_subtle)
+                .a11y_hidden()
+                .child(text(title).font(t.typography.caption).color(c.text_muted).truncate());
+            for (name, color, values) in rows {
+                let value = values.get(i).copied().filter(|v| v.is_finite()).map(chart_num).unwrap_or_else(|| "–".to_owned());
+                card = card.child(
+                    row()
+                        .w_full()
+                        .gap(6.0)
+                        .items_center()
+                        .child(el().size(6.0, 6.0).radius(Radius::FULL).fill(*color).a11y_hidden())
+                        .child(text(name.clone()).font(t.typography.caption).color(c.text_muted).grow(1.0).min_w(0.0).truncate())
+                        .child(text(value).font(t.typography.caption).color(c.text)),
+                );
+            }
+            out.push(t.elevate(card, ElevationLevel::Floating));
+        }
+        out
+    }
+
+    fn show(&self, at: usize, anchor_x: f32, width: f32) {
+        let last = self.last.get();
+        if last != at && last < self.ops.len() {
+            self.ops[last].set(0.0);
+        }
+        self.last.set(at);
+        if at < self.rects.len() {
+            let right = anchor_x + 14.0 + TIP_W;
+            let left = anchor_x - 14.0 - TIP_W;
+            let x = if right > width - 4.0 { left.max(4.0) } else { right };
+            let x = x.min((width - TIP_W - 4.0).max(4.0));
+            self.rects[at].set([x, 12.0, TIP_W, self.height]);
+            self.ops[at].set(1.0);
+        }
+    }
+
+    fn hide(&self) {
+        let last = self.last.replace(usize::MAX);
+        if last < self.ops.len() {
+            self.ops[last].set(0.0);
+        }
+    }
+}
+
+/// Hover state of a [`LineChart`]: a vertical crosshair through the nearest category, a ringed
+/// marker on every series at that category and a tooltip card for it.
+struct LineHover {
+    count: usize,
+    series: Vec<(String, Color, Vec<f64>)>,
+    lo: f64,
+    hi: f64,
+    cross_rect: Live<[f32; 4]>,
+    cross_op: Live<f32>,
+    markers: Vec<(Live<[f32; 4]>, Live<f32>)>,
+    tips: ChartTips,
+}
+
+impl LineHover {
+    fn hover(&self, x: f32, w: f32, h: f32) {
+        let (left, right, top, bottom) = (10.0, 10.0, 10.0, 10.0);
+        let pw = (w - left - right).max(1.0);
+        let ph = (h - top - bottom).max(1.0);
+        let count = self.count.max(1);
+        let ix = if count <= 1 { 0 } else { (((x - left) / pw).clamp(0.0, 1.0) * (count - 1) as f32).round() as usize };
+        let px = left + if count <= 1 { pw * 0.5 } else { pw * ix as f32 / (count - 1) as f32 };
+        self.cross_rect.set([px - 0.5, top, 1.0, ph]);
+        self.cross_op.set(1.0);
+        for (si, (_, _, values)) in self.series.iter().enumerate() {
+            let (rect, op) = &self.markers[si];
+            match values.get(ix).copied().filter(|v| v.is_finite()) {
+                Some(v) => {
+                    let ny = top + (1.0 - ((v - self.lo) / (self.hi - self.lo)).clamp(0.0, 1.0)) as f32 * ph;
+                    rect.set([px - 5.0, ny - 5.0, 10.0, 10.0]);
+                    op.set(1.0);
+                }
+                None => {
+                    op.set(0.0);
+                }
+            }
+        }
+        self.tips.show(ix, px, w);
+    }
+
+    fn hide(&self) {
+        self.cross_op.set(0.0);
+        for (_, op) in &self.markers {
+            op.set(0.0);
+        }
+        self.tips.hide();
+    }
+}
+
+/// Hover state of a [`BarChart`]: the hovered category band and its tooltip card.
+struct BarHover {
+    count: usize,
+    band_rect: Live<[f32; 4]>,
+    band_op: Live<f32>,
+    tips: ChartTips,
+}
+
+impl BarHover {
+    fn hover(&self, x: f32, w: f32, h: f32) {
+        let (left, right, top, bottom) = (10.0, 10.0, 10.0, 10.0);
+        let pw = (w - left - right).max(1.0);
+        let ph = (h - top - bottom).max(1.0);
+        let count = self.count.max(1);
+        let band = pw / count as f32;
+        let raw = (x - left) / band;
+        if !(0.0..count as f32).contains(&raw) {
+            self.hide();
+            return;
+        }
+        let ix = raw.floor() as usize;
+        self.band_rect.set([left + ix as f32 * band, top, band, ph]);
+        self.band_op.set(1.0);
+        self.tips.show(ix, left + (ix as f32 + 0.5) * band, w);
+    }
+
+    fn hide(&self) {
+        self.band_op.set(0.0);
+        self.tips.hide();
+    }
 }
 
 // ============================================================================================
@@ -225,7 +399,62 @@ impl LineChart {
                 }
                 shape
             });
-        let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(chart);
+        let hover_rows: Vec<(String, Color, Vec<f64>)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, (name, color))| (name.clone(), *color, self.series.get(i).map(|s| s.values.clone()).unwrap_or_default()))
+            .collect();
+        let hover = Rc::new(LineHover {
+            count,
+            series: hover_rows.clone(),
+            lo,
+            hi,
+            cross_rect: Live::new([0.0, 10.0, 1.0, (self.height - 20.0).max(1.0)]),
+            cross_op: Live::new(0.0),
+            markers: (0..hover_rows.len()).map(|_| (Live::new([0.0, 0.0, 10.0, 10.0]), Live::new(0.0))).collect(),
+            tips: ChartTips::new(count, hover_rows.len()),
+        });
+        let mut plot = el().key(format!("{}-plot", self.key)).w_full().h(self.height).child(chart);
+        plot = plot.child(
+            el().key(format!("{}-crosshair", self.key))
+                .absolute(0.0, 0.0)
+                .live_rect(&hover.cross_rect)
+                .live_opacity(&hover.cross_op)
+                .fill(c.border_strong.alpha(0.45))
+                .a11y_hidden(),
+        );
+        for (si, (rect, op)) in hover.markers.iter().enumerate() {
+            let color = hover_rows.get(si).map(|r| r.1).unwrap_or(c.accent);
+            plot = plot.child(
+                el().key(format!("{}-marker-{si}", self.key))
+                    .absolute(0.0, 0.0)
+                    .live_rect(rect)
+                    .live_opacity(op)
+                    .radius(Radius::FULL)
+                    .fill(c.surface)
+                    .border(2.0, color)
+                    .a11y_hidden(),
+            );
+        }
+        for card in hover.tips.cards(t, &self.key, &self.labels, &hover_rows) {
+            plot = plot.child(card);
+        }
+        let (move_hover, leave_hover) = (hover.clone(), hover);
+        plot = plot.child(
+            el().key(format!("{}-hover", self.key))
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .on_pointer_move_any(move |p, tx| {
+                    tx.live_only();
+                    move_hover.hover(p.x, p.w, p.h);
+                })
+                .on_hover_change_any(move |inside, tx| {
+                    tx.live_only();
+                    if !inside {
+                        leave_hover.hide();
+                    }
+                }),
+        );
+        let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(plot);
         if !self.labels.is_empty() {
             let mut axis = row().w_full().justify_between().px(10.0);
             for label in &self.labels {
@@ -344,7 +573,45 @@ impl BarChart {
                 }
                 shape
             });
-        let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(chart);
+        let hover_rows: Vec<(String, Color, Vec<f64>)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, (name, color))| (name.clone(), *color, self.series.get(i).map(|s| s.values.clone()).unwrap_or_default()))
+            .collect();
+        let hover = Rc::new(BarHover {
+            count: labels_count,
+            band_rect: Live::new([10.0, 10.0, 10.0, (self.height - 20.0).max(1.0)]),
+            band_op: Live::new(0.0),
+            tips: ChartTips::new(labels_count, hover_rows.len()),
+        });
+        let mut plot = el().key(format!("{}-plot", self.key)).w_full().h(self.height).child(chart);
+        plot = plot.child(
+            el().key(format!("{}-band", self.key))
+                .absolute(0.0, 0.0)
+                .live_rect(&hover.band_rect)
+                .live_opacity(&hover.band_op)
+                .fill(c.hover)
+                .a11y_hidden(),
+        );
+        for card in hover.tips.cards(t, &self.key, &self.labels, &hover_rows) {
+            plot = plot.child(card);
+        }
+        let (move_hover, leave_hover) = (hover.clone(), hover);
+        plot = plot.child(
+            el().key(format!("{}-hover", self.key))
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .on_pointer_move_any(move |p, tx| {
+                    tx.live_only();
+                    move_hover.hover(p.x, p.w, p.h);
+                })
+                .on_hover_change_any(move |inside, tx| {
+                    tx.live_only();
+                    if !inside {
+                        leave_hover.hide();
+                    }
+                }),
+        );
+        let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(plot);
         if !self.labels.is_empty() {
             let mut axis = row().w_full().px(10.0).gap(0.0);
             for label in &self.labels {
@@ -897,4 +1164,106 @@ impl Sparkline {
 #[allow(dead_code)]
 fn _unused(icon: &'static rune::Icon) {
     let _ = glyph(icon, 1.0, Color::BLACK);
+}
+
+#[cfg(test)]
+mod hover_tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    fn line_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        LineChart::new(
+            "traffic",
+            ["Mon", "Tue", "Wed"],
+            [Series::new("Visits", [10.0, 30.0, 20.0]), Series::new("Signups", [5.0, 15.0, 10.0])],
+        )
+        .height(200.0)
+        .build(&t)
+    }
+
+    fn bar_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        BarChart::new(
+            "revenue",
+            ["Q1", "Q2", "Q3", "Q4"],
+            [Series::new("New", [42.0, 58.0, 64.0, 81.0]), Series::new("Renewals", [30.0, 36.0, 41.0, 48.0])],
+        )
+        .height(200.0)
+        .build(&t)
+    }
+
+    fn step(rt: &mut Runtime<()>, t: &mut f64, n: usize) {
+        for _ in 0..n {
+            *t += 1.0 / 60.0;
+            rt.frame(*t);
+        }
+    }
+
+    #[test]
+    fn line_chart_hover_shows_crosshair_markers_and_tooltip() {
+        let mut rt = Runtime::new((), line_view, (400.0, 260.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let canvas = rt.presented("traffic-canvas").expect("canvas").0;
+        let x = canvas[0] + canvas[2] * 0.5;
+        let y = canvas[1] + canvas[3] * 0.5;
+        rt.pointer_move(x, y);
+        step(&mut rt, &mut t, 6);
+        let (cross, cross_op) = rt.presented("traffic-crosshair").expect("crosshair");
+        assert!(cross_op > 0.9, "crosshair shows on hover: {cross_op}");
+        let expect_x = canvas[0] + 10.0 + (canvas[2] - 20.0) * 0.5;
+        assert!((cross[0] + cross[2] * 0.5 - expect_x).abs() < 2.0, "crosshair sits on the middle category: {cross:?}");
+        let (tip, tip_op) = rt.presented("traffic-tip-1").expect("tooltip");
+        assert!(tip_op > 0.9, "tooltip for the hovered category shows: {tip_op}");
+        assert!(tip[2] > 100.0 && tip[3] > 40.0, "tooltip has a card rect: {tip:?}");
+        let (_, other) = rt.presented("traffic-tip-0").expect("tooltip 0");
+        assert!(other < 0.05, "other tooltips stay hidden: {other}");
+        let (marker, marker_op) = rt.presented("traffic-marker-0").expect("marker");
+        assert!(marker_op > 0.9, "series marker shows at the hovered point: {marker_op}");
+        assert!(marker[1] >= canvas[1] + 5.0 && marker[1] <= canvas[1] + canvas[3], "marker lies in the plot: {marker:?}");
+
+        rt.pointer_move(canvas[0] + canvas[2] - 12.0, y);
+        step(&mut rt, &mut t, 2);
+        let (_, tip_last) = rt.presented("traffic-tip-2").expect("tooltip 2");
+        assert!(tip_last > 0.9, "the last category's tooltip shows near the right edge: {tip_last}");
+        let (tip_rect, tip_prev) = rt.presented("traffic-tip-1").expect("tooltip 1");
+        assert!(tip_prev < 0.05, "the previous tooltip hides: {tip_prev}");
+        let last_rect = rt.presented("traffic-tip-2").expect("tooltip 2").0;
+        assert!(last_rect[0] + last_rect[2] <= canvas[0] + canvas[2], "the last tooltip stays inside the chart: {last_rect:?}");
+        let _ = tip_rect;
+
+        rt.pointer_move(390.0, 250.0);
+        step(&mut rt, &mut t, 2);
+        assert!(rt.presented("traffic-crosshair").expect("crosshair").1 < 0.05, "crosshair hides on leave");
+        assert!(rt.presented("traffic-tip-2").expect("tooltip 2").1 < 0.05, "tooltip hides on leave");
+        assert!(rt.presented("traffic-marker-0").expect("marker 0").1 < 0.05, "markers hide on leave");
+    }
+
+    #[test]
+    fn bar_chart_hover_highlights_the_band_and_shows_a_tooltip() {
+        let mut rt = Runtime::new((), bar_view, (400.0, 260.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let canvas = rt.presented("revenue-canvas").expect("canvas").0;
+        let band = (canvas[2] - 20.0) / 4.0;
+        rt.pointer_move(canvas[0] + 10.0 + band * 1.5, canvas[1] + canvas[3] * 0.5);
+        step(&mut rt, &mut t, 6);
+        let (band_rect, band_op) = rt.presented("revenue-band").expect("band");
+        assert!(band_op > 0.9, "hover band shows: {band_op}");
+        assert!((band_rect[0] - (canvas[0] + 10.0 + band)).abs() < 1.0, "band covers the Q2 column: {band_rect:?}");
+        assert!((band_rect[2] - band).abs() < 1.0, "band width matches the category: {band_rect:?}");
+        let (_, tip_op) = rt.presented("revenue-tip-1").expect("tooltip");
+        assert!(tip_op > 0.9, "Q2 tooltip shows: {tip_op}");
+        let (_, other) = rt.presented("revenue-tip-0").expect("tooltip 0");
+        assert!(other < 0.05, "other tooltips stay hidden: {other}");
+        rt.pointer_move(390.0, 250.0);
+        step(&mut rt, &mut t, 2);
+        let (_, gone) = rt.presented("revenue-band").expect("band");
+        assert!(gone < 0.05, "band hides when the pointer leaves: {gone}");
+    }
 }
