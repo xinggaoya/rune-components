@@ -906,6 +906,8 @@ impl<'a> Mentions<'a> {
         let placeholder = self.placeholder.clone().unwrap_or_default();
         let raw = text_input(self.edit, style)
             .key("input")
+            .w_full()
+            .min_h(self.rows as f32 * line_h)
             .color(c.text)
             .placeholder(placeholder.clone(), c.text_subtle)
             .caret(c.text, c.selection)
@@ -926,7 +928,7 @@ impl<'a> Mentions<'a> {
             .radius(t.radius.lg)
             .fill(c.surface)
             .border(1.0, c.border)
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus)
+            .focus_within_ring(1.0, -1.0, c.border_focus)
             .hover_border(c.border_strong)
             .child(field)
             .role("combobox")

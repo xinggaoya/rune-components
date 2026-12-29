@@ -1,5 +1,7 @@
 //! Single-line and multi-line text fields.
 
+use std::any::Any;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use rune::{El, Icon, TextEdit, TextStyle, Tx, TxHandler, col, el, row, text, text_input};
@@ -7,6 +9,24 @@ use rune_headless::{Acts, EditActs, TextField};
 use rune_tokens::{ControlSize, Theme};
 
 use crate::style::{copy_button, glyph, icon_gap};
+
+type ChangeList<S> = Rc<RefCell<Vec<Rc<dyn Fn(&mut S, &mut Tx)>>>>;
+
+fn listener_list<S: 'static>(slot: &Option<Rc<dyn Any>>) -> ChangeList<S> {
+    match slot {
+        Some(slot) => slot.downcast_ref::<ChangeList<S>>().cloned().unwrap_or_else(|| Rc::new(RefCell::new(Vec::new()))),
+        None => Rc::new(RefCell::new(Vec::new())),
+    }
+}
+
+fn register_change<S: 'static>(slot: &mut Option<Rc<dyn Any>>, f: Rc<dyn Fn(&mut S, &mut Tx)>) {
+    if slot.is_none() {
+        *slot = Some(Rc::new(RefCell::new(Vec::<Rc<dyn Fn(&mut S, &mut Tx)>>::new())));
+    }
+    if let Some(list) = slot.as_ref().and_then(|slot| slot.downcast_ref::<ChangeList<S>>()) {
+        list.borrow_mut().push(f);
+    }
+}
 
 enum Leading {
     Icon(&'static Icon),
@@ -58,8 +78,10 @@ pub struct TextInput<'a> {
     secure: bool,
     style: Option<TextStyle>,
     key: Option<String>,
+    root_key: Rc<RefCell<String>>,
     edits: EditActs,
     clear_act: Option<TxHandler>,
+    change_list: Option<Rc<dyn Any>>,
 }
 
 impl<'a> TextInput<'a> {
@@ -88,8 +110,10 @@ impl<'a> TextInput<'a> {
             secure: false,
             style: None,
             key: None,
+            root_key: Rc::new(RefCell::new("text-input".to_owned())),
             edits: EditActs::new(),
             clear_act: None,
+            change_list: None,
         }
     }
 
@@ -225,7 +249,9 @@ impl<'a> TextInput<'a> {
     }
 
     pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.key = Some(key.into());
+        let key = key.into();
+        *self.root_key.borrow_mut() = key.clone();
+        self.key = Some(key);
         self
     }
 
@@ -235,8 +261,16 @@ impl<'a> TextInput<'a> {
         let lens = f.clone();
         self.edits.edit(move |s: &mut S| lens(s));
         let clear = f.clone();
+        let changes = listener_list::<S>(&self.change_list);
+        self.change_list = Some(changes.clone());
+        let root_key = self.root_key.clone();
         self.clear_act = Some(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
             clear(s).clear();
+            let scope = root_key.borrow().clone();
+            tx.focus_in(scope, "input", false);
+            for listener in changes.borrow().clone() {
+                listener(s, tx);
+            }
             tx.instant();
         }));
         self
@@ -248,9 +282,11 @@ impl<'a> TextInput<'a> {
         self
     }
 
-    /// Called after every edit.
+    /// Called after every edit (including clearing through the clear button).
     pub fn on_change<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
-        self.edits.change(f);
+        let listener: Rc<dyn Fn(&mut S, &mut Tx)> = Rc::new(f);
+        register_change(&mut self.change_list, listener.clone());
+        self.edits.change(move |s: &mut S, tx: &mut Tx| listener(s, tx));
         self
     }
 
@@ -268,6 +304,7 @@ impl<'a> TextInput<'a> {
 
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
+        *self.root_key.borrow_mut() = self.key.clone().unwrap_or_else(|| "text-input".to_owned());
         let height = t.field_height(self.size);
         let radius = t.control_radius(self.size);
         let px = t.field_padding_x(self.size);
@@ -325,7 +362,7 @@ impl<'a> TextInput<'a> {
             .radius(radius)
             .fill(t.colors.surface)
             .border(1.0, if lit { c.danger.solid } else if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, ring_color);
+            .focus_within_ring(1.0, -1.0, ring_color);
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }
@@ -394,9 +431,12 @@ impl<'a> TextInput<'a> {
         } else if over_limit {
             root = root.child(
                 text(format!("{} / {}", self.edit.text.chars().count(), self.max_len.unwrap_or(0)))
+                    .key("over-limit")
                     .font(t.typography.caption)
                     .color(c.danger.fg)
-                    .pt(4.0),
+                    .w_full()
+                    .pt(4.0)
+                    .live_region(rune::LiveRegion::Polite),
             );
         }
         if self.disabled {
@@ -598,6 +638,7 @@ impl<'a> TextArea<'a> {
 
         let mut raw = text_input(self.edit, style)
             .key("input")
+            .w_full()
             .color(ink)
             .placeholder(self.placeholder.clone(), hint)
             .caret(ink, c.selection)
@@ -619,7 +660,7 @@ impl<'a> TextArea<'a> {
         .with_edits(self.edits)
         .build();
 
-        let mut area = col()
+        let mut area = TextField::textbox_container(col())
             .key("field")
             .w_full()
             .px(px)
@@ -628,7 +669,7 @@ impl<'a> TextArea<'a> {
             .radius(t.radius.lg)
             .fill(t.colors.surface)
             .border(1.0, if lit { c.danger.solid } else if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, if lit { c.danger.fg } else { c.border_focus });
+            .focus_within_ring(1.0, -1.0, if lit { c.danger.fg } else { c.border_focus });
         if !self.disabled && !lit {
             area = area.hover_border(c.border_strong);
         }
@@ -637,7 +678,7 @@ impl<'a> TextArea<'a> {
             area = area.max_h(max_h).scroll(rune::ScrollSpec { stick_bottom: false });
         }
         area = area.child(field);
-        if self.copyable && !self.disabled && !self.read_only && !self.edit.text.is_empty() {
+        if self.copyable && !self.disabled && !self.edit.text.is_empty() {
             let label = self.copy_label.clone().unwrap_or_else(|| t.labels.copy.clone());
             let button = copy_button(t, self.edit.text.clone(), label, 22.0, 12.0, self.on_copy.clone()).key("copy");
             area = area.child(el().pin(None, Some(6.0), Some(6.0), None).child(button));
@@ -895,7 +936,7 @@ impl<'a> PasswordInput<'a> {
             if let Some(toggle) = &self.toggle_act {
                 acts.press_handler(toggle.clone());
             }
-            acts.apply(button.focusable(true).press_on_return(), true).key("toggle")
+            acts.apply(button.focusable(self.toggle_act.is_some()).press_on_return(), self.toggle_act.is_some()).key("toggle")
         } else {
             el()
         };
@@ -923,8 +964,10 @@ impl<'a> PasswordInput<'a> {
             secure: !self.visible,
             style: None,
             key: None,
+            root_key: Rc::new(RefCell::new("password-input".to_owned())),
             edits: self.edits,
             clear_act: self.clear_act,
+            change_list: None,
         };
         let field = input.build(t);
         if !self.show_strength {
@@ -1002,8 +1045,10 @@ pub struct SearchInput<'a> {
     disabled: bool,
     read_only: bool,
     key: Option<String>,
+    root_key: Rc<RefCell<String>>,
     edits: EditActs,
     clear_act: Option<TxHandler>,
+    change_list: Option<Rc<dyn Any>>,
 }
 
 impl<'a> SearchInput<'a> {
@@ -1019,8 +1064,10 @@ impl<'a> SearchInput<'a> {
             disabled: false,
             read_only: false,
             key: None,
+            root_key: Rc::new(RefCell::new("search-input".to_owned())),
             edits: EditActs::new(),
             clear_act: None,
+            change_list: None,
         }
     }
 
@@ -1067,7 +1114,9 @@ impl<'a> SearchInput<'a> {
     }
 
     pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.key = Some(key.into());
+        let key = key.into();
+        *self.root_key.borrow_mut() = key.clone();
+        self.key = Some(key);
         self
     }
 
@@ -1075,8 +1124,16 @@ impl<'a> SearchInput<'a> {
         let f: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut TextEdit> = Rc::new(f);
         let lens = f.clone();
         self.edits.edit(move |s: &mut S| lens(s));
+        let changes = listener_list::<S>(&self.change_list);
+        self.change_list = Some(changes.clone());
+        let root_key = self.root_key.clone();
         self.clear_act = Some(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
             f(s).clear();
+            let scope = root_key.borrow().clone();
+            tx.focus_in(scope, "input", false);
+            for listener in changes.borrow().clone() {
+                listener(s, tx);
+            }
             tx.instant();
         }));
         self
@@ -1089,7 +1146,9 @@ impl<'a> SearchInput<'a> {
     }
 
     pub fn on_change<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
-        self.edits.change(f);
+        let listener: Rc<dyn Fn(&mut S, &mut Tx)> = Rc::new(f);
+        register_change(&mut self.change_list, listener.clone());
+        self.edits.change(move |s: &mut S, tx: &mut Tx| listener(s, tx));
         self
     }
 
@@ -1144,8 +1203,10 @@ impl<'a> SearchInput<'a> {
             secure: false,
             style: None,
             key: None,
+            root_key: Rc::new(RefCell::new(key.clone())),
             edits: self.edits,
             clear_act: self.clear_act,
+            change_list: None,
         };
         input.build(t).key(key)
     }

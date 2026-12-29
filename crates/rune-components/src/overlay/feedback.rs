@@ -10,6 +10,7 @@ use rune_tokens::{ControlSize, ElevationLevel, Radius, Theme, Tone};
 use crate::button::{Button, ButtonVariant, IconButton, IconButtonVariant};
 use crate::display::Spinner;
 use crate::overlay::dialog::{Dialog, DialogRole};
+use crate::primitives::ScrollArea;
 use crate::style::{glyph, key_slug};
 
 type CloseFactory = Rc<dyn Fn() -> TxHandler>;
@@ -158,6 +159,8 @@ impl HoverCard {
             .placement(self.placement)
             .gap(self.gap)
             .wrap_trigger(false)
+            .modal(false)
+            .focus_return(false)
             .label(self.title.clone().unwrap_or_else(|| "Preview".to_owned()))
             .transition(Transition::scale(0.97))
             .content(panel);
@@ -294,11 +297,11 @@ impl ConfirmDialog {
         let confirm_button = Button::new(confirm_label)
             .variant(if self.danger { ButtonVariant::Danger } else { ButtonVariant::Primary })
             .loading(self.loading)
-            .disabled(self.open && self.on_confirm.is_none())
+            .disabled(self.loading)
             .with_acts(confirm_acts)
             .build(t);
         let confirm_button = match (&self.on_confirm, &close) {
-            (Some(_), Some(close)) if !self.loading => confirm_button.chain_on_press(close.clone()),
+            (_, Some(close)) if !self.loading => confirm_button.chain_on_press(close.clone()),
             _ => confirm_button,
         }
         .key(format!("{}-confirm", self.key));
@@ -316,7 +319,7 @@ impl ConfirmDialog {
         for child in self.body {
             dialog = dialog.child(child);
         }
-        if let Some(close) = self.on_close.as_ref() {
+        if let Some(close) = self.on_close.as_ref().filter(|_| !self.loading) {
             dialog = dialog.on_close_factory(close.clone());
         }
         dialog.footer(footer).build(t, layer)
@@ -505,11 +508,18 @@ impl Drawer {
             panel = panel.child(header);
         }
         let body = if self.padded {
-            col().key("body").w_full().grow(1.0).min_h(0.0).px(20.0).pb(18.0).gap(12.0)
+            col().key("body").w_full().px(20.0).pb(18.0).gap(12.0)
         } else {
-            col().key("body").w_full().grow(1.0).min_h(0.0).gap(0.0)
+            col().key("body").w_full().gap(0.0)
         };
-        panel = panel.child(body.children(self.children));
+        let body = ScrollArea::vertical()
+            .key(format!("{}-body-scroll", self.key))
+            .child(body.children(self.children))
+            .build(t)
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0);
+        panel = panel.child(body);
         if let Some(footer) = self.footer {
             panel = panel
                 .child(el().key("footer-rule").w_full().h(1.0).fill(c.border_subtle))
@@ -526,8 +536,8 @@ impl Drawer {
             .open(self.open)
             .modal(self.modal)
             .role("dialog")
-            .click_outside(true)
-            .escape_dismiss(true)
+            .click_outside(self.closable && self.modal)
+            .escape_dismiss(self.closable)
             .close_disabled(false)
             .label(self.title.clone().unwrap_or_else(|| "Drawer".to_owned()))
             .scrim(el().fill(c.scrim).transition(Transition::opacity()))
@@ -756,6 +766,7 @@ impl Popconfirm {
         let cancel = Button::new(self.cancel_label.clone().unwrap_or_else(|| t.labels.cancel.clone()))
             .variant(ButtonVariant::Secondary)
             .size(ControlSize::Small)
+            .disabled(close.is_none())
             .with_acts(cancel_acts)
             .build(t);
         let mut confirm_acts = Acts::new();
@@ -765,6 +776,7 @@ impl Popconfirm {
         let mut confirm = Button::new(self.confirm_label.clone().unwrap_or_else(|| t.labels.confirm.clone()))
             .variant(if self.danger { ButtonVariant::Danger } else { ButtonVariant::Primary })
             .size(ControlSize::Small)
+            .disabled(self.on_confirm.is_none())
             .with_acts(confirm_acts)
             .build(t);
         if let (Some(_), Some(close)) = (&self.on_confirm, &close) {
@@ -1146,12 +1158,11 @@ impl Tour {
         let scrim_key = format!("{}-scrim", self.key);
         let mut scrim = el().key(scrim_key.clone()).fill(c.scrim.alpha(0.35)).transition(Transition::opacity());
         if let Some(skip) = skip.clone() {
-            scrim = scrim.on_press(skip.clone());
-            layer.push(scrim.absolute(0.0, 0.0).w_full().h_full());
-            layer.push(el().key(format!("{}-scrim-hit", self.key)).absolute(0.0, 0.0).w_full().h_full().on_press(skip));
+            scrim = scrim.on_press(skip.clone()).on_escape_handler(skip);
         } else {
-            layer.push(scrim.absolute(0.0, 0.0).w_full().h_full().on_press(|_: &mut ()| {}));
+            scrim = scrim.on_press(TxHandler::any(|_| {}));
         }
+        layer.push(scrim.absolute(0.0, 0.0).w_full().h_full());
 
         let mut card = col().key("panel").w(self.width).gap(8.0).padding(14.0);
         card = card
@@ -1225,6 +1236,9 @@ impl Tour {
                 .key(format!("{}-next", self.key)),
         );
         card = card.child(actions);
+        if let Some(skip) = &skip {
+            card = card.on_escape_handler(skip.clone());
+        }
         let card = t.elevate(
             card.fill(c.overlay).border(1.0, c.border).radius(t.radius.lg).clip_rounded(t.radius.lg),
             ElevationLevel::Overlay,
@@ -1306,6 +1320,9 @@ impl LoadingOverlay {
             .busy(true)
             .live_region(rune::LiveRegion::Polite)
             .transition(Transition::opacity());
+        if self.delay_ms > 0 {
+            scrim = scrim.enter_delay(self.delay_ms as f32 / 1000.0);
+        }
         if self.blur {
             scrim = scrim.backdrop_blur(6.0);
         }

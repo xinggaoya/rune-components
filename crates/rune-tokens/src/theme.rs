@@ -125,7 +125,7 @@ impl Theme {
         use rune_kit_core::StateColors;
         let kc = &kit.c;
         let dark = kit.dark;
-        let accent = kc.bg_contrast;
+        let accent = kc.bg_accent;
         let surface = kc.bg_base;
         let status = |s: StateColors| StatusPalette {
             fg: s.fg,
@@ -150,7 +150,7 @@ impl Theme {
             text_muted: kc.text_muted,
             text_subtle: kc.text_faint,
             text_disabled: kc.text_faint,
-            text_on_accent: kc.text_contrast,
+            text_on_accent: crate::color::on_color(accent),
             text_accent: kc.text_accent,
             border_subtle: kc.border_weak,
             border: kc.border_base,
@@ -277,5 +277,21 @@ impl Theme {
 impl Default for Theme {
     fn default() -> Self {
         Theme::light()
+    }
+}
+
+#[cfg(all(test, feature = "kit"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_kit_maps_brand_accent_and_keeps_contrast() {
+        for dark in [false, true] {
+            let kit = rune_kit_core::Kit::neutral(dark);
+            let theme = Theme::from_kit(&kit);
+            assert_eq!(theme.colors.accent, kit.c.bg_accent);
+            assert!(theme.colors.text.contrast(theme.colors.surface) >= 4.4);
+            assert!(theme.colors.text_on_accent.contrast(theme.colors.accent) >= 4.4);
+        }
     }
 }

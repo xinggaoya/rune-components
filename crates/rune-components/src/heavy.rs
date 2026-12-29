@@ -1,6 +1,7 @@
 //! Heavy and editor components: code editor, rich text editor, kanban, event calendar, gantt,
 //! node graph, timeline editor, media viewer, diff view and ANSI log.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use rune::shape::Shape;
@@ -14,7 +15,7 @@ use crate::style::{glyph, key_slug};
 use crate::{CalendarState, Date, TimeValue, encode_qr};
 
 fn tone_color(t: &Theme, tone: Tone) -> Color {
-    if tone == Tone::Neutral { t.colors.accent } else { t.tone(tone).solid }
+    t.tone(tone).solid
 }
 
 // ============================================================================================
@@ -64,6 +65,7 @@ impl DiffView {
         let mut body = col().key("lines").w_full().gap(0.0);
         let mut old_no = 0usize;
         let mut new_no = 0usize;
+        let mut in_hunk = false;
         for (index, line) in self.diff.lines().enumerate() {
             let (kind, old_label, new_label) = if line.starts_with("@@") {
                 // Parse `@@ -a,b +c,d @@`.
@@ -76,12 +78,16 @@ impl DiffView {
                         new_start = rest.split(',').next().and_then(|v| v.parse().ok()).unwrap_or(0);
                     }
                 }
-                if old_start > 0 {
-                    old_no = old_start - 1;
-                    new_no = new_start.saturating_sub(1);
-                }
+                old_no = old_start.saturating_sub(1);
+                new_no = new_start.saturating_sub(1);
+                in_hunk = true;
                 ('h', String::new(), String::new())
-            } else if line.starts_with("+++") || line.starts_with("---") || line.starts_with("diff ") || line.starts_with("index ") {
+            } else if !in_hunk
+                && (line.starts_with("+++ ")
+                    || line.starts_with("--- ")
+                    || line.starts_with("diff ")
+                    || line.starts_with("index "))
+            {
                 ('m', String::new(), String::new())
             } else if line.strip_prefix('+').is_some() {
                 new_no += 1;
@@ -202,26 +208,37 @@ pub fn ansi_spans(line: &str, t: &Theme) -> (String, Vec<Span>) {
         if ch == '\u{1b}' && chars.peek() == Some(&'[') {
             chars.next();
             let mut params = String::new();
+            let mut terminator = None;
             for c in chars.by_ref() {
-                if c == 'm' {
+                if c.is_ascii_alphabetic() {
+                    terminator = Some(c);
                     break;
                 }
                 params.push(c);
             }
-            close(&mut open, out.len(), &mut spans);
-            let code = params.trim_matches(';').trim().parse::<u32>().unwrap_or(0);
-            match code {
-                0 => style = Style { bold: false, color: None },
-                1 => style.bold = true,
-                22 => style.bold = false,
-                39 => style.color = None,
-                other => {
-                    if let Some(color) = ansi(other) {
-                        style.color = Some(color);
+            if terminator == Some('m') {
+                close(&mut open, out.len(), &mut spans);
+                let parts: Vec<&str> = params.split(';').collect();
+                if params.trim().is_empty() {
+                    style = Style { bold: false, color: None };
+                } else {
+                    for part in parts {
+                        let code = part.trim().parse::<u32>().unwrap_or(0);
+                        match code {
+                            0 => style = Style { bold: false, color: None },
+                            1 => style.bold = true,
+                            22 => style.bold = false,
+                            39 => style.color = None,
+                            other => {
+                                if let Some(color) = ansi(other) {
+                                    style.color = Some(color);
+                                }
+                            }
+                        }
                     }
                 }
+                open = Some((out.len(), style));
             }
-            open = Some((out.len(), style));
             continue;
         }
         out.push(ch);
@@ -345,13 +362,23 @@ pub struct CodeEditor<'a> {
     line_numbers: bool,
     read_only: bool,
     label: Option<String>,
-    indent: usize,
+    indent: Rc<Cell<usize>>,
     edits: EditActs,
 }
 
 impl<'a> CodeEditor<'a> {
     pub fn new(key: impl Into<String>, edit: &'a TextEdit, language: impl Into<String>) -> Self {
-        Self { key: key.into(), edit, language: Some(language.into()), height: 260.0, line_numbers: true, read_only: false, label: None, indent: 4, edits: EditActs::new() }
+        Self {
+            key: key.into(),
+            edit,
+            language: Some(language.into()),
+            height: 260.0,
+            line_numbers: true,
+            read_only: false,
+            label: None,
+            indent: Rc::new(Cell::new(4)),
+            edits: EditActs::new(),
+        }
     }
 
     pub fn height(mut self, height: f32) -> Self {
@@ -365,8 +392,8 @@ impl<'a> CodeEditor<'a> {
     }
 
     /// Spaces per indent level used by Enter, Tab and Shift+Tab (default 4, clamped to 1–8).
-    pub fn indent(mut self, spaces: usize) -> Self {
-        self.indent = spaces.clamp(1, 8);
+    pub fn indent(self, spaces: usize) -> Self {
+        self.indent.set(spaces.clamp(1, 8));
         self
     }
 
@@ -384,8 +411,8 @@ impl<'a> CodeEditor<'a> {
         let lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut TextEdit> = Rc::new(f);
         let lens_edit = lens.clone();
         self.edits.edit(move |s: &mut S| lens_edit(s));
-        let indent = self.indent;
-        self.edits.key(move |s: &mut S, key: &KeyEvent, _tx: &mut Tx| code_key(lens(s), key, indent));
+        let indent = self.indent.clone();
+        self.edits.key(move |s: &mut S, key: &KeyEvent, _tx: &mut Tx| code_key(lens(s), key, indent.get()));
         self
     }
 
@@ -403,7 +430,7 @@ impl<'a> CodeEditor<'a> {
         let c = &t.colors;
         let code = self.edit.text.clone();
         let spans = highlight_spans(&code, self.language.as_deref(), t);
-        let line_count = code.lines().count().max(1);
+        let line_count = code.split('\n').count().max(1);
         let style = t.typography.mono;
         let line_h = style.line_px();
         let mut gutter = col().key("gutter").w(42.0).py(12.0).pr(8.0).items_end().gap(0.0).fill(c.surface_sunken).a11y_hidden();
@@ -440,7 +467,7 @@ impl<'a> CodeEditor<'a> {
             .fill(c.surface)
             .border(1.0, c.border)
             .clip_rounded(t.radius.lg)
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus)
+            .focus_within_ring(1.0, -1.0, c.border_focus)
             .child(body)
             .h(self.height)
             .overflow_hidden_or_clip()
@@ -792,7 +819,7 @@ impl<'a> RichTextEditor<'a> {
             .fill(c.surface)
             .border(1.0, c.border)
             .clip_rounded(t.radius.lg)
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus);
+            .focus_within_ring(1.0, -1.0, c.border_focus);
         if self.toolbar && !self.read_only {
             let actions = [
                 RichTextAction::Bold,
@@ -828,11 +855,14 @@ impl<'a> RichTextEditor<'a> {
                     .child(glyph(action.icon(), 14.0, if active { c.text_accent } else { c.text_muted }))
                     .help(action.label());
                 // Toolbar buttons act on press without stealing focus from the editor.
-                let mut button = button.preserve_focus_on_press(true).focusable(true).press_on_return();
+                let mut button = button.key(format!("{}-{}", self.key, key_slug(action.label())));
                 if let Some(apply) = &self.apply {
-                    button = button.chain_on_press(apply(action));
+                    button = button.preserve_focus_on_press(true).focusable(true).press_on_return().chain_on_press(apply(action));
+                    button = t.focus(button);
+                } else {
+                    button = button.disabled(true).opacity(0.45);
                 }
-                bar = bar.child(t.focus(button.key(format!("{}-{}", self.key, key_slug(action.label())))));
+                bar = bar.child(button);
             }
             root = root.child(bar);
         }
@@ -1065,14 +1095,10 @@ impl<'a> Kanban<'a> {
                         let prev_col = &self.columns[col_index - 1].id;
                         let mut acts = Acts::new();
                         if let Some(on_move) = &self.on_move {
-                            let handler = on_move(&card.id, prev_col, None);
-                            let preview = col_index > 0;
-                            let _ = preview;
-                            acts.press_handler(handler.clone());
-                            let _ = handler;
+                            acts.press_handler(on_move(&card.id, prev_col, None));
                         }
                         let button = row()
-                            .key(format!("{}-prev", key_slug(&card.id)))
+                            .key(format!("{}-{}-prev", self.key, key_slug(&card.id)))
                             .role("button")
                             .label(format!("Move {} left", card.title))
                             .size(22.0, 22.0)
@@ -1091,7 +1117,7 @@ impl<'a> Kanban<'a> {
                             acts.press_handler(on_move(&card.id, next_col, None));
                         }
                         let button = row()
-                            .key(format!("{}-next", key_slug(&card.id)))
+                            .key(format!("{}-{}-next", self.key, key_slug(&card.id)))
                             .role("button")
                             .label(format!("Move {} right", card.title))
                             .size(22.0, 22.0)
@@ -1274,7 +1300,8 @@ impl<'a> EventCalendar<'a> {
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
         let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        let title = format!("{} {}", months[(self.state.view_month - 1) as usize], self.state.view_year);
+        let view_month = self.state.view_month.clamp(1, 12);
+        let title = format!("{} {}", months[(view_month - 1) as usize], self.state.view_year);
         let nav = |icon: &'static Icon, label: String, act: Option<&MonthAction>, suffix: &str| -> El {
             let mut acts = Acts::new();
             if let Some(act) = act {
@@ -1311,12 +1338,12 @@ impl<'a> EventCalendar<'a> {
             let mut week_row = row().key(format!("week-{week}")).gap(4.0).w_full();
             for day in 0..7 {
                 let date = grid_start.add_days(week * 7 + day);
-                let outside = date.month != self.state.view_month;
+                let outside = date.month != view_month;
                 let is_today = date == self.today;
                 let selected = self.state.selected() == Some(date);
                 let day_events: Vec<&CalendarEvent> = self.events.iter().filter(|e| e.date == date).collect();
                 let mut cell = col()
-                    .key(format!("{}-day-{}", self.key, date.iso()))
+                    .key(format!("{}-daycell-{}", self.key, date.iso()))
                     .grow(1.0)
                     .min_w(0.0)
                     .min_h(96.0)
@@ -1336,8 +1363,9 @@ impl<'a> EventCalendar<'a> {
                         Some(time) => format!("{time} {}", event.title),
                         None => event.title.clone(),
                     };
+                    let event_key = format!("event-{}-{}", key_slug(&event.id), date.iso());
                     let chip = row()
-                        .key(format!("event-{}", key_slug(&event.id)))
+                        .key(format!("chip-{event_key}"))
                         .w_full()
                         .h(18.0)
                         .px(5.0)
@@ -1349,7 +1377,7 @@ impl<'a> EventCalendar<'a> {
                         .child(text(label).font(t.typography.caption).color(tone.mix(c.text, 0.35)).truncate());
                     if let Some(on_event) = &self.on_event {
                         let button = rune_headless::Button::new(chip).label(event.title.clone()).build();
-                        cell = cell.child(t.focus(button.chain_on_press(on_event(&event.id))).key(format!("event-{}", key_slug(&event.id))));
+                        cell = cell.child(t.focus(button.chain_on_press(on_event(&event.id))).key(event_key));
                     } else {
                         cell = cell.child(chip);
                     }
@@ -1470,7 +1498,9 @@ impl Gantt {
             let today_color = c.danger.solid;
             let grid = c.border_subtle;
             let start = task.start.max(0);
-            let span = (task.end - task.start + 1).max(1);
+            let clipped_end = task.end;
+            let visible = clipped_end >= start;
+            let span = (clipped_end - start + 1).max(0);
             let progress = task.progress;
             let timeline = el()
                 .key(format!("bar-{}", key_slug(&task.id)))
@@ -1481,14 +1511,16 @@ impl Gantt {
                     for d in 0..=days {
                         shape = shape.rect([d as f32 * day_w, 0.0, 1.0, h], grid);
                     }
-                    let x = start as f32 * day_w + 3.0;
-                    let bw = span as f32 * day_w - 6.0;
-                    let y = (h - bar_h) * 0.5;
-                    shape = shape.rounded_rect([x, y, bw, bar_h], bar_h * 0.5, track);
-                    if progress > 0.0 {
-                        shape = shape.rounded_rect([x, y, (bw * progress).max(bar_h), bar_h], bar_h * 0.5, color);
-                    } else {
-                        shape = shape.rounded_rect([x, y, bw, bar_h], bar_h * 0.5, color.alpha(0.22));
+                    if visible {
+                        let x = start as f32 * day_w + 3.0;
+                        let bw = span as f32 * day_w - 6.0;
+                        let y = (h - bar_h) * 0.5;
+                        shape = shape.rounded_rect([x, y, bw, bar_h], bar_h * 0.5, track);
+                        if progress > 0.0 {
+                            shape = shape.rounded_rect([x, y, (bw * progress).max(bar_h), bar_h], bar_h * 0.5, color);
+                        } else {
+                            shape = shape.rounded_rect([x, y, bw, bar_h], bar_h * 0.5, color.alpha(0.22));
+                        }
                     }
                     if let Some(today) = today {
                         let tx = today as f32 * day_w + day_w * 0.5;
@@ -2055,6 +2087,7 @@ impl MediaViewer {
     pub fn zoom_range(mut self, min: f32, max: f32) -> Self {
         self.min_zoom = min.clamp(0.1, 1.0);
         self.max_zoom = max.max(self.min_zoom);
+        self.zoom = self.zoom.clamp(self.min_zoom, self.max_zoom);
         self
     }
 
@@ -2120,7 +2153,7 @@ impl MediaViewer {
         if let Some(on_pan) = self.on_pan.clone() {
             let start = self.pan;
             let drag = DragHandler::from_erased(move |state: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
-                if d.phase == Phase::Up {
+                if d.phase != Phase::Move || (d.dx == 0.0 && d.dy == 0.0) {
                     return;
                 }
                 let nx = start[0] + d.dx;
@@ -2141,6 +2174,7 @@ impl MediaViewer {
         if self.controls {
             let mut bar = row().key("controls").gap(6.0).items_center();
             let zoom_btn = |icon: &'static Icon, label: String, next: f32, enabled: bool| -> El {
+                let enabled = enabled && self.on_zoom.is_some();
                 let mut acts = Acts::new();
                 if enabled {
                     if let Some(on_zoom) = &self.on_zoom {

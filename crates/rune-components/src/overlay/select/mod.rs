@@ -373,7 +373,7 @@ fn search_field(t: &Theme, key: &str, edit: &TextEdit, edits: EditActs) -> El {
         .radius(t.radius.sm)
         .fill(t.colors.surface)
         .border(1.0, t.colors.border)
-        .focus_within_ring(t.metrics.focus_ring_width, 1.0, t.colors.border_focus)
+        .focus_within_ring(1.0, -1.0, t.colors.border_focus)
         .child(glyph(&rune_icons::SEARCH, 13.0, t.colors.text_subtle))
         .child(field)
         .key(format!("{key}-search"))

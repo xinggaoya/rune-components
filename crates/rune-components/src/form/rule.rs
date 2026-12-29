@@ -282,10 +282,8 @@ impl Rule {
                 _ => Ok(()),
             },
             RuleKind::SameAs(other) => {
-                if let Some(expected) = values.get(other) {
-                    if expected != value {
-                        return fail(default_message);
-                    }
+                if values.get(other) != Some(value) {
+                    return fail(default_message);
                 }
                 Ok(())
             }
@@ -393,6 +391,7 @@ mod tests {
         form.insert("password".to_owned(), FieldValue::text("secret123"));
         assert!(Rule::same_as("password").validate(&FieldValue::text("secret123"), &form, &l).is_ok());
         assert!(Rule::same_as("password").validate(&FieldValue::text("other"), &form, &l).is_err());
+        assert!(Rule::same_as("missing").validate(&FieldValue::text("secret123"), &form, &l).is_err());
 
         let custom = Rule::custom("even", |v, _| v.as_number().is_some_and(|n| n % 2.0 == 0.0)).message("Must be even.");
         assert_eq!(custom.validate(&FieldValue::number(3.0), &values, &l).unwrap_err().message, "Must be even.");

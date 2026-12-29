@@ -275,7 +275,7 @@ impl<'a> MaskedInput<'a> {
             .radius(t.control_radius(self.size))
             .fill(c.surface)
             .border(1.0, if lit { c.danger.solid } else if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, ring_color);
+            .focus_within_ring(1.0, -1.0, ring_color);
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }

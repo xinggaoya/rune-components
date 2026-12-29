@@ -47,11 +47,17 @@ fn fraction(value: f32, range: &RangeInclusive<f32>) -> f32 {
 
 fn format_value(value: f32, step: Option<f32>) -> String {
     let decimals = match step {
-        Some(s) if s >= 1.0 => 0,
-        Some(s) if s >= 0.1 => 1,
-        Some(_) => 2,
-        None if value.fract().abs() < 0.005 => 0,
-        None => 2,
+        Some(s) if s > 0.0 && s.is_finite() => {
+            let mut decimals = 0usize;
+            let mut scaled = s;
+            while decimals < 6 && (scaled - scaled.round()).abs() > 1e-6 {
+                scaled *= 10.0;
+                decimals += 1;
+            }
+            decimals
+        }
+        _ if value.fract().abs() < 0.005 => 0,
+        _ => 2,
     };
     format!("{value:.decimals$}")
 }
@@ -88,7 +94,7 @@ fn tick_values(range: &RangeInclusive<f32>, step: Option<f32>) -> Vec<f32> {
         return Vec::new();
     }
     if let Some(step) = step.filter(|s| *s > 0.0) {
-        let steps = ((max - min) / step).round() as usize;
+        let steps = ((max - min) / step).floor() as usize;
         if steps >= 1 && steps <= 24 {
             return (0..=steps).map(|i| min + i as f32 * step).collect();
         }
@@ -379,8 +385,6 @@ pub struct RangeSlider {
     inner: HeadlessRangeSlider,
     range: RangeInclusive<f32>,
     step: Option<f32>,
-    low: f32,
-    high: f32,
     label: Option<String>,
     show_value: bool,
     width: Option<f32>,
@@ -395,8 +399,6 @@ impl RangeSlider {
             inner: HeadlessRangeSlider::new(key, low, high),
             range: 0.0..=1.0,
             step: None,
-            low,
-            high,
             label: None,
             show_value: false,
             width: None,
@@ -499,8 +501,8 @@ impl RangeSlider {
         let knob_y = (hit_h - knob_d) * 0.5;
         let disabled = self.disabled;
 
-        let fl = fraction(self.low, &self.range);
-        let fh = fraction(self.high, &self.range);
+        let fl = fraction(spec.low, &self.range);
+        let fh = fraction(spec.high, &self.range);
         let mid = 0.5 * (fl + fh);
         let (lo_before, lo_after) = if mid > 0.0 {
             ((fl / mid) * 2.0, ((mid - fl).max(0.0) / mid) * 2.0)
@@ -676,5 +678,15 @@ mod tests {
         rt.pointer_up(cx - 40.0, cy);
         frames(&mut rt, &mut t, 2);
         assert!(rt.state.value < 0.4, "dragging left reduces the value: {}", rt.state.value);
+    }
+
+    #[test]
+    fn labels_format_step_precision_and_ticks_stay_in_range() {
+        assert_eq!(format_value(1.25, Some(0.25)), "1.25");
+        assert_eq!(format_value(0.05, Some(0.05)), "0.05");
+        assert_eq!(format_value(1.0, Some(1.0)), "1");
+        let ticks = tick_values(&(0.0..=10.0), Some(4.0));
+        assert_eq!(ticks, vec![0.0, 4.0, 8.0]);
+        assert!(ticks.iter().all(|v| (0.0..=10.0).contains(v)));
     }
 }

@@ -29,7 +29,7 @@ impl FormItem {
             required: false,
             help: None,
             rules: Vec::new(),
-            value: FieldValue::Bool(true),
+            value: FieldValue::Text(String::new()),
             control: None,
         }
     }
@@ -96,7 +96,7 @@ impl FormActions {
         }
     }
 
-    /// Adds a ghost cancel button; pressing it also enables it.
+    /// Adds a ghost cancel button wired to `f`.
     pub fn cancel<S: 'static>(mut self, label: impl Into<String>, f: impl Fn(&mut S) + 'static) -> Self {
         let f = Rc::new(f);
         self.cancel_label = Some(label.into());
@@ -284,7 +284,9 @@ impl<'a, S: 'static> Form<'a, S> {
 
         match self.footer {
             Some(FormFooter::Custom(footer)) => children.push(footer),
-            Some(FormFooter::Actions(actions)) => children.push(render_actions(t, &form_key, actions, submit_acts)),
+            Some(FormFooter::Actions(actions)) => {
+                children.push(render_actions(t, &form_key, actions, submit_acts, state.submitting))
+            }
             None => {}
         }
 
@@ -308,17 +310,21 @@ impl From<FormActions> for FormFooter {
     }
 }
 
-fn render_actions(t: &Theme, form_key: &str, actions: FormActions, submit_acts: Acts) -> El {
+fn render_actions(t: &Theme, form_key: &str, actions: FormActions, submit_acts: Acts, submitting: bool) -> El {
+    let locked = actions.disabled || actions.loading || submitting;
     let mut bar = row().key("form-actions").w_full().gap(8.0).items_center().justify_end();
     if let Some(label) = actions.cancel_label {
         let mut acts = Acts::new();
-        if let Some(on_cancel) = &actions.on_cancel {
-            on_cancel(&mut acts);
+        if !locked {
+            if let Some(on_cancel) = &actions.on_cancel {
+                on_cancel(&mut acts);
+            }
         }
         let key = actions.cancel_key.unwrap_or_else(|| format!("{form_key}-cancel"));
         bar = bar.child(
             Button::new(label)
                 .variant(ButtonVariant::Ghost)
+                .disabled(locked)
                 .with_acts(acts)
                 .build(t)
                 .key(key),
@@ -328,8 +334,8 @@ fn render_actions(t: &Theme, form_key: &str, actions: FormActions, submit_acts: 
     bar = bar.child(
         Button::new(actions.submit_label)
             .variant(ButtonVariant::Primary)
-            .disabled(actions.disabled)
-            .loading(actions.loading)
+            .disabled(actions.disabled || submitting)
+            .loading(actions.loading || submitting)
             .with_acts(submit_acts)
             .build(t)
             .key(key),
@@ -376,6 +382,7 @@ pub struct FormList<'a> {
     name: String,
     label: Option<String>,
     state: &'a FormState,
+    min_rows: usize,
     rows: Vec<El>,
     add_label: Option<String>,
     remove_label: Option<String>,
@@ -390,6 +397,7 @@ impl<'a> FormList<'a> {
             name: name.into(),
             label: None,
             state,
+            min_rows: 1,
             rows: Vec::new(),
             add_label: None,
             remove_label: None,
@@ -401,6 +409,12 @@ impl<'a> FormList<'a> {
 
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Minimum number of rows kept before remove buttons disappear (default 1).
+    pub fn min_rows(mut self, min_rows: usize) -> Self {
+        self.min_rows = min_rows.max(1);
         self
     }
 
@@ -425,7 +439,7 @@ impl<'a> FormList<'a> {
         self
     }
 
-    /// Shows a remove button on each row (except when only one row remains if `min_rows` is 1).
+    /// Shows a remove button on each row while more than [`FormList::min_rows`] rows remain.
     pub fn on_remove<S: 'static>(mut self, f: impl Fn(&mut S, usize) + 'static) -> Self {
         let f = Rc::new(f);
         self.on_remove = Some(Rc::new(move |index: usize, acts: &mut Acts| {
@@ -455,13 +469,16 @@ impl<'a> FormList<'a> {
         let name = self.name.clone();
         let mut list = col().key(self.key.unwrap_or_else(|| format!("{name}-list"))).w_full().gap(8.0);
         if let Some(label) = &self.label {
-            list = list.child(text(label.clone()).font(t.typography.label).color(c.text));
+            list = list
+                .child(text(label.clone()).font(t.typography.label).color(c.text))
+                .role("group")
+                .label(label.clone());
         }
         let row_count = self.rows.len();
         for (i, row_el) in self.rows.into_iter().enumerate() {
             let mut line = row().key(format!("{name}-row-{i}")).w_full().gap(8.0).items_center().child(row_el.grow(1.0));
             if let Some(on_remove) = &self.on_remove {
-                if row_count > 1 {
+                if row_count > self.min_rows {
                     let mut acts = Acts::new();
                     on_remove(i, &mut acts);
                     let label = self.remove_label.clone().unwrap_or_else(|| t.labels.remove.clone());

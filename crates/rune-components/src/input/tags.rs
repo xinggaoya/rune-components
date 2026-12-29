@@ -8,7 +8,7 @@ use rune::{El, Icon, Key, KeyEvent, TextEdit, Tx, TxHandler, col, el, row, text,
 use rune_headless::{Acts, EditActs, TextField};
 use rune_tokens::{ControlSize, Theme};
 
-use crate::style::{glyph, icon_gap};
+use crate::style::{glyph, icon_gap, key_slug};
 
 type AddList<S> = Rc<RefCell<Vec<Rc<dyn Fn(&mut S, &str, &mut Tx)>>>>;
 type RemoveList<S> = Rc<RefCell<Vec<Rc<dyn Fn(&mut S, &str, &mut Tx)>>>>;
@@ -157,10 +157,11 @@ impl<'a> TagsInput<'a> {
                     listener(s, &text, tx);
                 }
             };
+            let at_max = max.is_some_and(|max| tags_snapshot.len() >= max);
             match &ev.key {
                 Key::Enter => {
                     let draft = lens_key(s).text.trim().to_owned();
-                    if draft.is_empty() {
+                    if draft.is_empty() || at_max {
                         return false;
                     }
                     lens_key(s).clear();
@@ -170,7 +171,7 @@ impl<'a> TagsInput<'a> {
                 }
                 Key::Text(t) if t == "," => {
                     let draft = lens_key(s).text.trim().to_owned();
-                    if draft.is_empty() {
+                    if draft.is_empty() || at_max {
                         return true;
                     }
                     lens_key(s).clear();
@@ -186,10 +187,7 @@ impl<'a> TagsInput<'a> {
                     }
                     true
                 }
-                _ => {
-                    let _ = max;
-                    false
-                }
+                _ => false,
             }
         });
         self
@@ -237,7 +235,6 @@ impl<'a> TagsInput<'a> {
         let px = t.field_padding_x(self.size);
         let lit = self.invalid && !self.disabled;
         let full = self.max.is_some_and(|max| self.tags.len() >= max);
-        let editable = !self.disabled && !self.read_only && !full;
         let style = match self.size {
             ControlSize::Mini | ControlSize::Small => t.typography.small,
             _ => t.typography.ui,
@@ -260,7 +257,7 @@ impl<'a> TagsInput<'a> {
             .error_opt(self.error.clone())
             .invalid(self.invalid)
             .read_only(self.read_only)
-            .disabled(!editable)
+            .disabled(self.disabled || full)
             .with_edits(self.edits)
             .build();
 
@@ -276,14 +273,19 @@ impl<'a> TagsInput<'a> {
             .radius(t.control_radius(self.size))
             .fill(c.surface)
             .border(1.0, if lit { c.danger.solid } else if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, if lit { c.danger.fg } else { c.border_focus });
+            .focus_within_ring(1.0, -1.0, if lit { c.danger.fg } else { c.border_focus });
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }
 
-        for (index, tag) in self.tags.iter().enumerate() {
+        let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for tag in self.tags.iter() {
+            let count = seen.entry(tag.as_str()).or_insert(0);
+            let slug = key_slug(tag);
+            let suffix = if *count == 0 { slug } else { format!("{slug}-{}", *count) };
+            *count += 1;
             let mut chip = row()
-                .key(format!("{}-tag-{}", self.key, index))
+                .key(format!("{}-tag-{suffix}", self.key))
                 .h((height - 10.0).max(18.0))
                 .pl(8.0)
                 .pr(if self.on_remove_factory.is_some() && !self.disabled { 3.0 } else { 8.0 })
@@ -299,7 +301,7 @@ impl<'a> TagsInput<'a> {
                     let side = 16.0;
                     let x: &'static Icon = &rune_icons::X;
                     let button = row()
-                        .key(format!("{}-remove-{}", self.key, index))
+                        .key(format!("{}-remove-{suffix}", self.key))
                         .role("button")
                         .label(format!("{} {tag}", t.labels.remove))
                         .size(side, side)

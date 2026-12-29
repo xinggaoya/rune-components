@@ -214,7 +214,7 @@ impl<'a> Combobox<'a> {
             .radius(t.control_radius(ControlSize::Regular))
             .fill(c.surface)
             .border(1.0, if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus);
+            .focus_within_ring(1.0, -1.0, c.border_focus);
         if !self.disabled {
             box_el = box_el.hover_border(c.border_strong);
         }

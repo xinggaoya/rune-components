@@ -3,9 +3,12 @@
 
 use rune::shape::Shape;
 use rune::{Color, El, el, text};
-use rune_tokens::{Radius, Theme};
+use rune_tokens::Theme;
 
-/// Encoded QR matrix (true = dark module), with a quiet zone of 2 modules around it.
+/// Modules of quiet zone on each side of the code.
+const QUIET_ZONE: usize = 4;
+
+/// Encoded QR matrix (true = dark module), with a standard 4-module quiet zone on every side.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QrMatrix {
     size: usize,
@@ -13,14 +16,14 @@ pub struct QrMatrix {
 }
 
 impl QrMatrix {
-    /// Side length in modules, including the 4-module quiet zone.
+    /// Side length in modules, including the 4-module quiet zone on each side.
     pub fn size(&self) -> usize {
-        self.size + 4
+        self.size + QUIET_ZONE * 2
     }
 
     /// Whether the module at `(x, y)` is dark (`x`/`y` include the quiet zone).
     pub fn is_dark(&self, x: usize, y: usize) -> bool {
-        let (qx, qy) = (x as isize - 2, y as isize - 2);
+        let (qx, qy) = (x as isize - QUIET_ZONE as isize, y as isize - QUIET_ZONE as isize);
         if qx < 0 || qy < 0 || qx >= self.size as isize || qy >= self.size as isize {
             return false;
         }
@@ -151,6 +154,30 @@ pub fn encode_qr(text: &str) -> Option<QrMatrix> {
         }
     }
 
+    // ---- format information: ECC L (01), mask 0 (000) ----
+    // Written before data placement so both copies are reserved and never overwritten by data.
+    let data_format = (0b01 << 3) | 0b000;
+    let mut rem = data_format << 10;
+    for i in (10..=14).rev() {
+        if (rem >> i) & 1 == 1 {
+            rem ^= 0b10100110111 << (i - 10);
+        }
+    }
+    let format_bits = ((data_format << 10) | rem) ^ 0b101010000010010;
+    for i in 0..15usize {
+        let bit = (format_bits >> i) & 1 == 1;
+        let (x1, y1) = match i {
+            0..=5 => (8, i),
+            6 => (8, 7),
+            7 => (8, 8),
+            8 => (7, 8),
+            _ => (14 - i, 8),
+        };
+        grid[y1 * size + x1] = Some(bit);
+        let (x2, y2) = if i < 8 { (size - 1 - i, 8) } else { (8, size - 15 + i) };
+        grid[y2 * size + x2] = Some(bit);
+    }
+
     // ---- data placement with mask 0 ((row + col) % 2 == 0) ----
     let mut bit_index = 0usize;
     let total_bits = codewords.len() * 8;
@@ -181,30 +208,6 @@ pub fn encode_qr(text: &str) -> Option<QrMatrix> {
         upward = !upward;
         col -= 2;
     }
-
-    // ---- format information: ECC L (01), mask 0 (000) ----
-    let data_format = (0b01 << 3) | 0b000;
-    let mut rem = data_format << 10;
-    for i in (10..=14).rev() {
-        if (rem >> i) & 1 == 1 {
-            rem ^= 0b10100110111 << (i - 10);
-        }
-    }
-    let format_bits = ((data_format << 10) | rem) ^ 0b101010000010010;
-    for i in 0..15usize {
-        let bit = (format_bits >> i) & 1 == 1;
-        let (x1, y1) = match i {
-            0..=5 => (8, i),
-            6 => (8, 7),
-            7 => (8, 8),
-            8 => (7, 8),
-            _ => (14 - i, 8),
-        };
-        grid[y1 * size + x1] = Some(bit);
-        let (x2, y2) = if i < 8 { (size - 1 - i, 8) } else { (8, size - 15 + i) };
-        grid[y2 * size + x2] = Some(bit);
-    }
-    grid[8 * size + 8] = Some(true);
 
     let modules: Vec<bool> = grid.into_iter().map(|m| m.unwrap_or(false)).collect();
     Some(QrMatrix { size, modules })
@@ -302,25 +305,26 @@ impl QRCode {
         self
     }
 
-    pub fn build(self, _t: &Theme) -> El {
+    pub fn build(self, t: &Theme) -> El {
         let Some(matrix) = encode_qr(&self.data) else {
             return el()
                 .key(self.key.unwrap_or_else(|| "qrcode".to_owned()))
                 .size(self.size, self.size)
                 .center()
-                .radius(Radius::FULL)
-                .fill(Color::WHITE)
-                .border(1.0, Color::BLACK.alpha(0.2))
-                .child(text("QR data too long").font(rune::TextStyle::new(11.0, 500.0)).color(Color::BLACK.alpha(0.6)));
+                .radius(t.radius.md)
+                .fill(t.colors.surface)
+                .border(1.0, t.colors.border)
+                .child(text("QR data too long").font(t.typography.caption).color(t.colors.text_muted));
         };
         let ink = self.color.map(|c| c.alpha(1.0)).unwrap_or_else(|| rune::hex("#0d0f17").unwrap_or(Color::BLACK));
         let n = matrix.size();
         let radius = if self.rounded { self.size * 0.08 } else { 0.0 };
-        let inner = self.size - self.padding * 2.0;
+        let padding = self.padding.min((self.size - 8.0).max(0.0) * 0.5);
+        let inner = (self.size - padding * 2.0).max(1.0);
         let el = el()
             .key(self.key.unwrap_or_else(|| "qrcode".to_owned()))
             .size(self.size, self.size)
-            .padding(self.padding)
+            .padding(padding)
             .radius(radius)
             .fill(Color::WHITE)
             .role("img")
@@ -354,16 +358,53 @@ mod tests {
     #[test]
     fn encodes_short_text_with_finder_patterns() {
         let m = encode_qr("hello").expect("fits version 1");
-        assert_eq!(m.size(), 21 + 4);
-        // Top-left finder corner (dark) and its inner ring (light).
-        assert!(m.is_dark(2 + 0, 2 + 0));
-        assert!(m.is_dark(2 + 3, 2 + 3));
-        assert!(!m.is_dark(2 + 1, 2 + 1));
-        // Quiet zone is always light.
+        assert_eq!(m.size(), 21 + 8);
+        // Top-left finder corner (dark) and its inner ring (light), offset by the quiet zone.
+        assert!(m.is_dark(4, 4));
+        assert!(m.is_dark(7, 7));
+        assert!(!m.is_dark(5, 5));
+        // 4-module quiet zone is always light.
         assert!(!m.is_dark(0, 0));
+        assert!(!m.is_dark(3, 3));
+        assert!(!m.is_dark(m.size() - 1, m.size() - 1));
         // Medium text escalates to a larger version.
         let big = encode_qr(&"a".repeat(60)).unwrap();
-        assert_eq!(big.size(), 33 + 4);
+        assert_eq!(big.size(), 33 + 8);
         assert!(encode_qr(&"a".repeat(200)).is_none());
+    }
+
+    #[test]
+    fn format_information_copies_match_and_leave_room_for_all_data_modules() {
+        let m = encode_qr("hello").unwrap();
+        let n = m.size; // module grid without the quiet zone
+        let at = |x: usize, y: usize| m.is_dark(x + 4, y + 4);
+        let mut format_cells = std::collections::HashSet::new();
+        // Both 15-bit format copies must carry identical bits.
+        for i in 0..15usize {
+            let (x1, y1) = match i {
+                0..=5 => (8, i),
+                6 => (8, 7),
+                7 => (8, 8),
+                8 => (7, 8),
+                _ => (14 - i, 8),
+            };
+            let (x2, y2) = if i < 8 { (n - 1 - i, 8) } else { (8, n - 15 + i) };
+            assert_eq!(at(x1, y1), at(x2, y2), "format bit {i} differs between copies");
+            format_cells.insert((x1, y1));
+            format_cells.insert((x2, y2));
+        }
+        // Function modules + format + dark module leave exactly 208 data modules for version 1-L
+        // (26 codewords): no data bit may be overwritten by the format copies.
+        let mut data_modules = 0usize;
+        for y in 0..n {
+            for x in 0..n {
+                let finder = (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+                if finder || x == 6 || y == 6 || format_cells.contains(&(x, y)) || (x == 8 && y == n - 8) {
+                    continue;
+                }
+                data_modules += 1;
+            }
+        }
+        assert_eq!(data_modules, 208);
     }
 }

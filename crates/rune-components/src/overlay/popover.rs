@@ -30,6 +30,8 @@ pub struct Popover {
     gap: f32,
     width: Option<f32>,
     padded: bool,
+    modal: bool,
+    focus_return: bool,
     on_close: Option<Rc<dyn Fn() -> TxHandler>>,
 }
 
@@ -46,8 +48,22 @@ impl Popover {
             gap: 6.0,
             width: None,
             padded: true,
+            modal: false,
+            focus_return: false,
             on_close: None,
         }
+    }
+
+    /// Traps focus and dismisses outside presses modal-style (default `false`).
+    pub fn modal(mut self, modal: bool) -> Self {
+        self.modal = modal;
+        self
+    }
+
+    /// Returns focus to the trigger when the popover closes (default `false`).
+    pub fn focus_return(mut self, focus_return: bool) -> Self {
+        self.focus_return = focus_return;
+        self
     }
 
     /// Trigger element rendered in place; it receives `aria-expanded` / `aria-controls`.
@@ -141,6 +157,8 @@ impl Popover {
         let mut pop = HeadlessPopover::new(&self.key)
             .role("dialog")
             .open(self.open)
+            .modal(self.modal)
+            .focus_return(self.focus_return)
             .placement(self.placement)
             .gap(self.gap)
             .wrap_trigger(false)

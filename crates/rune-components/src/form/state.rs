@@ -85,11 +85,13 @@ impl FormState {
         self.touched.insert(name.to_owned());
     }
 
-    /// Stores errors for `name` directly (for async or server-side validation).
+    /// Stores errors for `name` directly (for async or server-side validation). Stored errors
+    /// become visible immediately even when the field was not blurred or the form not submitted.
     pub fn set_errors(&mut self, name: &str, errors: Vec<FieldError>) {
         if errors.is_empty() {
             self.errors.remove(name);
         } else {
+            self.touched.insert(name.to_owned());
             self.errors.insert(name.to_owned(), errors);
         }
     }
@@ -143,7 +145,11 @@ impl FormState {
     }
 
     /// Validates one field, marks it touched and stores the result. Returns `true` when valid.
+    /// Under [`ValidateOn::Submit`] the field stays silent until the first submit attempt.
     pub fn validate_field(&mut self, name: &str, value: FieldValue, rules: &[Rule], labels: &Labels) -> bool {
+        if self.validate_on == ValidateOn::Submit && self.submit_count == 0 {
+            return validate_rules(rules, &value, &FormValues::new(), labels).is_none();
+        }
         self.touch(name);
         self.run(name, &value, rules, &FormValues::new(), labels)
     }
@@ -157,17 +163,53 @@ impl FormState {
         values: &FormValues,
         labels: &Labels,
     ) -> bool {
+        if self.validate_on == ValidateOn::Submit && self.submit_count == 0 {
+            return validate_rules(rules, &value, values, labels).is_none();
+        }
         self.touch(name);
         self.run(name, &value, rules, values, labels)
     }
 
-    /// Revalidates a field on change: only runs when the field was blurred, already shows an
-    /// error, or the form has been submitted (validate-on-change-after-first-error).
+    /// Revalidates a field on change according to [`ValidateOn`] (default: only once the field
+    /// was blurred, already shows an error, or the form has been submitted).
     pub fn revalidate_field(&mut self, name: &str, value: FieldValue, rules: &[Rule], labels: &Labels) -> bool {
-        if !self.touched.contains(name) && self.submit_count == 0 && !self.has_error(name) {
-            return true;
+        self.revalidate(name, &value, rules, &FormValues::new(), labels)
+    }
+
+    /// Like [`FormState::revalidate_field`] with the other form values available to `SameAs` rules.
+    pub fn revalidate_field_in(
+        &mut self,
+        name: &str,
+        value: FieldValue,
+        rules: &[Rule],
+        values: &FormValues,
+        labels: &Labels,
+    ) -> bool {
+        self.revalidate(name, &value, rules, values, labels)
+    }
+
+    fn revalidate(
+        &mut self,
+        name: &str,
+        value: &FieldValue,
+        rules: &[Rule],
+        values: &FormValues,
+        labels: &Labels,
+    ) -> bool {
+        match self.validate_on {
+            ValidateOn::Change => {
+                self.touch(name);
+                return self.run(name, value, rules, values, labels);
+            }
+            ValidateOn::Submit if self.submit_count == 0 => return true,
+            ValidateOn::Submit => {}
+            ValidateOn::Blur => {
+                if !self.touched.contains(name) && self.submit_count == 0 && !self.has_error(name) {
+                    return true;
+                }
+            }
         }
-        self.run(name, &value, rules, &FormValues::new(), labels)
+        self.run(name, value, rules, values, labels)
     }
 
     /// Validates a batch of fields as one form (values are shared across rules). Returns `true`
@@ -254,5 +296,25 @@ mod tests {
         form.finish_submit();
         assert!(!form.submitting);
         assert_eq!(form.submit_count, 1);
+    }
+
+    #[test]
+    fn async_errors_are_visible_and_validate_on_modes_are_honored() {
+        let l = labels();
+        let mut form = FormState::new();
+        form.set_error("username", Some(FieldError::new("taken", "Already taken.")));
+        assert!(form.shows_error("username"));
+        assert_eq!(form.visible_error("username"), Some("Already taken."));
+
+        let rules = [Rule::min_len(3)];
+        let mut change = FormState::new().validate_on(ValidateOn::Change);
+        assert!(!change.revalidate_field("name", FieldValue::text("a"), &rules, &l));
+        assert!(change.shows_error("name"));
+
+        let mut submit = FormState::new().validate_on(ValidateOn::Submit);
+        assert!(!submit.validate_field("name", FieldValue::text("a"), &rules, &l));
+        assert!(!submit.has_error("name"), "submit mode stays silent before the first submit");
+        assert!(submit.revalidate_field("name", FieldValue::text("a"), &rules, &l));
+        assert!(!submit.has_error("name"));
     }
 }

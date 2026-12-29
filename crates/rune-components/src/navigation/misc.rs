@@ -43,30 +43,31 @@ pub struct Breadcrumb {
     crumbs: Vec<Crumb>,
     separator: Option<String>,
     max_items: Option<usize>,
+    pending_icon: Option<&'static Icon>,
 }
 
 impl Breadcrumb {
     pub fn new() -> Self {
-        Self { key: None, crumbs: Vec::new(), separator: None, max_items: None }
+        Self { key: None, crumbs: Vec::new(), separator: None, max_items: None, pending_icon: None }
     }
 
     /// A navigable earlier page.
     pub fn link<S: 'static>(mut self, label: impl Into<String>, f: impl Fn(&mut S) + 'static) -> Self {
-        self.crumbs.push(Crumb { label: label.into(), icon: None, act: Some(press_action(f)), current: false });
+        let icon = self.pending_icon.take();
+        self.crumbs.push(Crumb { label: label.into(), icon, act: Some(press_action(f)), current: false });
         self
     }
 
     /// Leading icon for the next added crumb (call before `link`/`current`).
     pub fn icon(mut self, icon: &'static Icon) -> Self {
-        if let Some(last) = self.crumbs.last_mut() {
-            last.icon = Some(icon);
-        }
+        self.pending_icon = Some(icon);
         self
     }
 
     /// The current, non-navigable page.
     pub fn current(mut self, label: impl Into<String>) -> Self {
-        self.crumbs.push(Crumb { label: label.into(), icon: None, act: None, current: true });
+        let icon = self.pending_icon.take();
+        self.crumbs.push(Crumb { label: label.into(), icon, act: None, current: true });
         self
     }
 
@@ -97,34 +98,42 @@ impl Breadcrumb {
                 // Keep the first crumb, an ellipsis, and the trailing crumbs.
                 let tail = max - 1;
                 let keep_from = crumbs.len() - tail;
-                let hidden = keep_from - 1;
                 crumbs.drain(1..keep_from);
                 ellipsis_at = Some(1);
-                let _ = hidden;
             }
         }
-        let mut trail = row().key(self.key.unwrap_or_else(|| "breadcrumb".to_owned())).role("navigation").label("Breadcrumb").items_center().gap(6.0);
+        let root_key = self.key.unwrap_or_else(|| "breadcrumb".to_owned());
+        let mut trail =
+            row().key(root_key.clone()).role("navigation").label("Breadcrumb").items_center().gap(6.0);
         let total = crumbs.len();
         for (index, crumb) in crumbs.into_iter().enumerate() {
             if index > 0 {
                 trail = trail.child(
                     text(separator.clone())
-                        .key(format!("sep-{index}"))
+                        .key(format!("{root_key}-sep-{index}"))
                         .font(t.typography.small)
                         .color(c.text_subtle)
                         .a11y_hidden(),
                 );
             }
             if ellipsis_at == Some(index) {
-                trail = trail.child(
-                    el()
-                        .key("ellipsis")
-                        .h(24.0)
-                        .px(6.0)
-                        .center()
-                        .radius(t.radius.sm)
-                        .child(text("…").font(t.typography.small).color(c.text_subtle)),
-                );
+                trail = trail
+                    .child(
+                        el()
+                            .key(format!("{root_key}-ellipsis"))
+                            .h(24.0)
+                            .px(6.0)
+                            .center()
+                            .radius(t.radius.sm)
+                            .child(text("…").font(t.typography.small).color(c.text_subtle)),
+                    )
+                    .child(
+                        text(separator.clone())
+                            .key(format!("{root_key}-sep-{index}-after"))
+                            .font(t.typography.small)
+                            .color(c.text_subtle)
+                            .a11y_hidden(),
+                    );
             }
             let mut inner = row().items_center().gap(4.0);
             if let Some(icon) = crumb.icon {
@@ -149,14 +158,14 @@ impl Breadcrumb {
                 .label(crumb.label.clone())
                 .with_acts(acts)
                 .build()
-                .key(format!("crumb-{}", key_slug(&crumb.label)));
+                .key(format!("{root_key}-crumb-{}", key_slug(&crumb.label)));
                 trail = trail.child(t.focus(button));
             } else {
                 let mut item: El = inner.h(24.0).px(4.0);
                 if crumb.current || index + 1 == total {
                     item = item.current(rune::Current::Location);
                 }
-                trail = trail.child(item.key(format!("crumb-{}", key_slug(&crumb.label))));
+                trail = trail.child(item.key(format!("{root_key}-crumb-{}", key_slug(&crumb.label))));
             }
         }
         trail

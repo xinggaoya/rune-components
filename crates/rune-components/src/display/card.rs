@@ -100,7 +100,7 @@ impl Card {
 
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
-        let has_header = self.title.is_some() || self.icon.is_some() || !self.actions.is_empty();
+        let has_header = self.title.is_some() || self.description.is_some() || self.icon.is_some() || !self.actions.is_empty();
         let pad: f32 = if self.padded { 16.0 } else { 0.0 };
 
         let mut card = col().key("card").w_full().fill(c.surface).border(1.0, c.border_subtle).radius(t.radius.xl).clip_rounded(t.radius.xl);

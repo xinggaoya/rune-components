@@ -553,11 +553,13 @@ impl<'a, T: 'static> DataGrid<'a, T> {
                 let commit_key = commit.clone();
                 let neighbors_key = neighbors.clone();
                 let focus_key = format!("{grid_key}-cell-edit");
+                let back_key = format!("{grid_key}-edit-{row_key}-{}", key_slug(col_key));
                 let (row_own, col_own) = (row_key.to_owned(), col_key.to_owned());
                 acts.key(move |s: &mut S, key: &KeyEvent, tx: &mut Tx| -> bool {
                     match &key.key {
                         Key::Escape => {
                             lens_key(s).cancel_edit();
+                            tx.focus(back_key.clone(), tx.by_keys());
                             true
                         }
                         Key::Enter if !key.mods.shift && !key.mods.cmd && !key.mods.alt => {
@@ -565,6 +567,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
                             if let Some(value) = taken {
                                 commit_key(s, &row_own, &col_own, &value, tx);
                             }
+                            tx.focus(back_key.clone(), tx.by_keys());
                             true
                         }
                         Key::Tab => {
@@ -579,6 +582,8 @@ impl<'a, T: 'static> DataGrid<'a, T> {
                             if let Some(next) = neighbor {
                                 lens_key(s).begin_edit(&next.row, &next.column, &next.value);
                                 tx.focus(focus_key.clone(), tx.by_keys());
+                            } else {
+                                tx.focus(back_key.clone(), tx.by_keys());
                             }
                             true
                         }
@@ -619,13 +624,23 @@ impl<'a, T: 'static> DataGrid<'a, T> {
         let c = &t.colors;
         let state = self.state;
         let query = self.search.map(|e| e.text.trim().to_lowercase()).unwrap_or_default();
+        let column_hidden = |col: &DataGridColumn<T>| {
+            // `.hidden(true)` sets the resting state; toggling through `DataGridState` flips it
+            // so an initially hidden column can be shown again from the settings panel.
+            if col.hidden { !state.is_column_hidden(&col.key) } else { state.is_column_hidden(&col.key) }
+        };
         let visible: Vec<(usize, &DataGridColumn<T>)> = self
             .columns
             .iter()
             .enumerate()
-            .filter(|(_, col)| !col.hidden && !state.is_column_hidden(&col.key))
+            .filter(|(_, col)| !column_hidden(col))
             .collect();
-        let key_of = |row: &T| self.row_key.as_ref().map(|f| f(row)).unwrap_or_default();
+        let row_keys: Vec<String> = self
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| self.row_key.as_ref().map(|f| f(row)).unwrap_or_else(|| format!("row-{index}")))
+            .collect();
 
         // ---- pipeline: filter ----
         let mut indices: Vec<usize> = (0..self.rows.len())
@@ -639,12 +654,20 @@ impl<'a, T: 'static> DataGrid<'a, T> {
         // ---- sort ----
         if let Some(sort) = &state.sort {
             if let Some((_, col)) = visible.iter().find(|(_, c)| c.key == sort.column) {
+                let numeric = !indices.is_empty()
+                    && indices.iter().all(|&i| {
+                        (col.value)(&self.rows[i]).trim().parse::<f64>().ok().is_some_and(|value| value.is_finite())
+                    });
                 indices.sort_by(|a, b| {
                     let va = (col.value)(&self.rows[*a]);
                     let vb = (col.value)(&self.rows[*b]);
-                    let ord = match (va.trim().parse::<f64>(), vb.trim().parse::<f64>()) {
-                        (Ok(x), Ok(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
-                        _ => va.to_lowercase().cmp(&vb.to_lowercase()),
+                    let ord = if numeric {
+                        match (va.trim().parse::<f64>(), vb.trim().parse::<f64>()) {
+                            (Ok(x), Ok(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
+                            _ => std::cmp::Ordering::Equal,
+                        }
+                    } else {
+                        va.to_lowercase().cmp(&vb.to_lowercase())
                     };
                     if sort.direction == SortDirection::Descending { ord.reverse() } else { ord }
                 });
@@ -704,7 +727,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
                 .radius(t.radius.sm)
                 .fill(c.surface)
                 .border(1.0, c.border)
-                .focus_within_ring(t.metrics.focus_ring_width, 1.0, c.border_focus)
+                .focus_within_ring(1.0, -1.0, c.border_focus)
                 .hover_border(c.border_strong)
                 .child(glyph(&rune_icons::SEARCH, 13.0, c.text_subtle))
                 .child(field.build());
@@ -735,7 +758,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
             root = root.child(bar);
         }
         if settings_enabled {
-            let toggleable: Vec<&DataGridColumn<T>> = self.columns.iter().filter(|col| !col.hidden).collect();
+            let toggleable: Vec<&DataGridColumn<T>> = self.columns.iter().collect();
             let visible_count = visible.len();
             let mut panel = row()
                 .key(format!("{}-columns-panel", self.key))
@@ -749,7 +772,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
                 .fill(c.surface_sunken)
                 .border(1.0, c.border_subtle);
             for col in toggleable {
-                let checked = !state.is_column_hidden(&col.key);
+                let checked = !column_hidden(col);
                 let last_visible = checked && visible_count <= 1;
                 let mut acts = Acts::new();
                 if let Some(cb) = &self.on_column_settings {
@@ -781,7 +804,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
             .fill(c.surface_sunken)
             .border_sides([0.0, 0.0, 1.0, 0.0], c.border_subtle);
         let selectable = self.selection == DataGridSelection::Multi;
-        let page_keys: Vec<String> = page_indices.iter().map(|i| key_of(&self.rows[*i])).collect();
+        let page_keys: Vec<String> = page_indices.iter().map(|i| row_keys[*i].clone()).collect();
         let selected_on_page = page_keys.iter().filter(|k| state.is_selected(k)).count();
         let all_selected = !page_keys.is_empty() && selected_on_page == page_keys.len();
         let partial = selected_on_page > 0 && selected_on_page < page_keys.len();
@@ -845,7 +868,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
                 let mut cells: Vec<EditNeighbor> = Vec::new();
                 for index in &page_indices {
                     let data = &self.rows[*index];
-                    let rkey = key_of(data);
+                    let rkey = row_keys[*index].clone();
                     for (_, col) in &visible {
                         if col.editable {
                             cells.push(EditNeighbor { row: rkey.clone(), column: col.key.clone(), value: (col.value)(data) });
@@ -872,7 +895,7 @@ impl<'a, T: 'static> DataGrid<'a, T> {
         let total_cells = page_indices.len();
         for (row_pos, index) in page_indices.iter().enumerate() {
             let data = &self.rows[*index];
-            let rkey = key_of(data);
+            let rkey = row_keys[*index].clone();
             let selected = state.is_selected(&rkey);
             let mut row_el = row()
                 .key(format!("{}-row-{}", self.key, rkey))
@@ -1057,7 +1080,6 @@ impl<'a, T: 'static> DataGrid<'a, T> {
             grid = grid.child(pager);
         }
         root = root.child(grid);
-        let _ = key_slug("");
         root
     }
 }

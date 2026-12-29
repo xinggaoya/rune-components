@@ -309,12 +309,12 @@ impl<'a> Transfer<'a> {
         let left_items: Vec<&TransferItem> = self
             .items
             .iter()
-            .filter(|i| !self.state.is_assigned(&i.id) && i.matches(&self.state.query_left.text))
+            .filter(|i| (!self.state.is_assigned(&i.id) || i.disabled) && i.matches(&self.state.query_left.text))
             .collect();
         let right_items: Vec<&TransferItem> = self
             .items
             .iter()
-            .filter(|i| self.state.is_assigned(&i.id) && i.matches(&self.state.query_right.text))
+            .filter(|i| !i.disabled && self.state.is_assigned(&i.id) && i.matches(&self.state.query_right.text))
             .collect();
         let left_checked = self.state.checked_ids(TransferSide::Left);
         let right_checked = self.state.checked_ids(TransferSide::Right);
@@ -366,7 +366,13 @@ impl<'a> Transfer<'a> {
                     .hide_label()
                     .disabled(disabled || enabled_ids.is_empty());
                 toggle_all = toggle_all.with_acts(acts);
-                head = head.child(toggle_all.build(t).key(format!("{}-{}-all", self.key, side_name(side))));
+                let mut toggle_all = toggle_all.build(t).key(format!("{}-{}-all", self.key, side_name(side)));
+                if let Some(change) = &self.on_change {
+                    if !disabled && !enabled_ids.is_empty() {
+                        toggle_all = toggle_all.chain_on_press(change());
+                    }
+                }
+                head = head.child(toggle_all);
             }
             panel = panel.child(head);
 
@@ -442,11 +448,15 @@ impl<'a> Transfer<'a> {
                     .hide_label()
                     .disabled(item_disabled);
                 checkbox = checkbox.with_acts(acts);
-                row_el = row_el.child(
-                    checkbox
-                        .build(t)
-                        .key(format!("{}-{}-check-{}", self.key, side_name(side), key_slug(&item.id))),
-                );
+                let mut checkbox = checkbox
+                    .build(t)
+                    .key(format!("{}-{}-check-{}", self.key, side_name(side), key_slug(&item.id)));
+                if let Some(change) = &self.on_change {
+                    if !item_disabled {
+                        checkbox = checkbox.chain_on_press(change());
+                    }
+                }
+                row_el = row_el.child(checkbox);
                 let mut copy = col().key("copy").grow(1.0).min_w(0.0).gap(0.0);
                 copy = copy.child(
                     text(item.title.clone())

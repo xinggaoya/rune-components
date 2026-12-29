@@ -605,13 +605,14 @@ impl Markdown {
             // Table.
             if self.options.tables && trimmed.starts_with('|') && i + 1 < lines.len() && is_table_separator(lines[i + 1].trim()) {
                 let header = split_table_row(trimmed);
+                let table_start = i;
                 i += 2;
                 let mut rows: Vec<Vec<String>> = Vec::new();
                 while i < lines.len() && lines[i].trim().starts_with('|') {
                     rows.push(split_table_row(lines[i].trim()));
                     i += 1;
                 }
-                root = root.child(render_table(t, &header, &rows));
+                root = root.child(render_table(t, &format!("md-table-{table_start}"), &header, &rows));
                 continue;
             }
             // Blockquote.
@@ -674,14 +675,21 @@ impl Markdown {
             let mut para = String::new();
             while i < lines.len() {
                 let current = lines[i].trim();
-                if current.is_empty()
+                let boundary = current.is_empty()
                     || current.starts_with("```")
                     || current.starts_with('#')
                     || current.starts_with('>')
                     || current.starts_with('|')
                     || matches!(current, "---" | "***" | "___")
-                    || list_marker(current).is_some()
-                {
+                    || list_marker(current).is_some();
+                if boundary {
+                    if !para.is_empty() {
+                        break;
+                    }
+                    // A marker-like line that no block branch consumed (for example `#hashtag`
+                    // or a piped line without a separator row) is plain paragraph text.
+                    para.push_str(current);
+                    i += 1;
                     break;
                 }
                 if !para.is_empty() {
@@ -690,7 +698,9 @@ impl Markdown {
                 para.push_str(current);
                 i += 1;
             }
-            root = root.child(inline_text(&para, t.typography.body, t).color(t.colors.text).wrap().w_full());
+            if !para.is_empty() {
+                root = root.child(inline_text(&para, t.typography.body, t).color(t.colors.text).wrap().w_full());
+            }
         }
         root
     }
@@ -727,10 +737,10 @@ fn split_table_row(line: &str) -> Vec<String> {
     line.trim().trim_matches('|').split('|').map(|cell| cell.trim().to_owned()).collect()
 }
 
-fn render_table(t: &Theme, header: &[String], rows: &[Vec<String>]) -> El {
+fn render_table(t: &Theme, key: &str, header: &[String], rows: &[Vec<String>]) -> El {
     let c = &t.colors;
     let table = crate::display::Table::new(
-        "md-table",
+        key,
         header.iter().map(|title| crate::display::TableColumn::new(title.clone(), title.clone())),
         rows.iter().enumerate().map(|(index, row)| {
             crate::display::TableRow::new(
@@ -819,6 +829,14 @@ mod tests {
         assert_eq!(list_marker("12. item"), Some((true, "item")));
         assert!(is_table_separator("| --- | :---: |"));
         assert_eq!(split_table_row("| a | b |"), vec!["a".to_owned(), "b".to_owned()]);
+    }
+
+    #[test]
+    fn markdown_build_terminates_on_unrecognized_marker_lines() {
+        let t = Theme::dark();
+        let _ = Markdown::new("#hashtag\n\n| raw | pipe |\n\n###\n\nplain paragraph").build(&t);
+        let options = MarkdownOptions { headings: false, code_blocks: true, tables: false };
+        let _ = Markdown::new("# heading\n| cell |\nplain paragraph").options(options).build(&t);
     }
 }
 

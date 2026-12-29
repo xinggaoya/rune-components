@@ -642,8 +642,26 @@ impl<'a> Table<'a> {
         }
         let filtered_total = rows.len();
 
+        let group_index = self.group_by.as_deref().and_then(|key| self.columns.iter().position(|c| c.key == key));
+        let group_totals: HashMap<String, usize> = if let Some(gi) = group_index {
+            let mut totals: HashMap<String, usize> = HashMap::new();
+            for row in &rows {
+                let label = row
+                    .cells
+                    .get(gi)
+                    .and_then(|c| c.as_text())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| t.labels.no_data.clone());
+                *totals.entry(label).or_insert(0) += 1;
+            }
+            totals
+        } else {
+            HashMap::new()
+        };
+
         // ---- footer aggregates over filtered rows ----
-        let footer_cells: Vec<Option<String>> = if self.footer {
+        let has_aggregate = self.columns.iter().any(|c| c.aggregate != TableAggregate::None);
+        let footer_cells: Vec<Option<String>> = if self.footer || has_aggregate {
             self.columns
                 .iter()
                 .enumerate()
@@ -772,7 +790,6 @@ impl<'a> Table<'a> {
             body = body.child(empty);
         }
 
-        let group_index = self.group_by.as_deref().and_then(|key| self.columns.iter().position(|c| c.key == key));
         let items: Vec<BodyItem> = if let Some(gi) = group_index {
             let mut grouped: Vec<(String, Vec<TableRow>)> = Vec::new();
             for row in page_rows {
@@ -790,7 +807,8 @@ impl<'a> Table<'a> {
             let mut items = Vec::new();
             for (label, rows) in grouped {
                 let collapsed = state.is_some_and(|s| s.is_group_collapsed(&label));
-                items.push(BodyItem::Group(label, rows.len(), collapsed));
+                let count = group_totals.get(&label).copied().unwrap_or(rows.len());
+                items.push(BodyItem::Group(label, count, collapsed));
                 if !collapsed {
                     items.extend(rows.into_iter().map(BodyItem::Row));
                 }
@@ -1013,7 +1031,7 @@ fn filter_field(t: &Theme, filter: &TableFilter<'_>, edits: Option<&FilterLensFa
         .radius(t.radius.sm)
         .fill(c.surface)
         .border(1.0, c.border)
-        .focus_within_ring(t.metrics.focus_ring_width, 1.0, c.border_focus)
+        .focus_within_ring(1.0, -1.0, c.border_focus)
         .hover_border(c.border_strong)
         .child(glyph(&rune_icons::FILTER, 12.0, c.text_subtle))
         .child(field)

@@ -493,8 +493,8 @@ impl<'a> TreeTable<'a> {
         let total = flat.len();
         for (index, (node, depth, has_children, expanded)) in flat.into_iter().enumerate() {
             let selected = self.state.selected() == Some(node.id.as_str());
+            let row_key = format!("{}-row-{}", self.key, key_slug(&node.id));
             let mut row_el = row()
-                .key(format!("{}-row-{}", self.key, key_slug(&node.id)))
                 .w_full()
                 .min_h(40.0)
                 .px(12.0)
@@ -549,12 +549,14 @@ impl<'a> TreeTable<'a> {
                 }
                 row_el = row_el.child(align_tree_cell(cell, column.align));
             }
-            let mut acts = Acts::new();
             if let Some(select) = &self.on_select {
+                let mut acts = Acts::new();
                 select(&node.id, &mut acts);
+                let button = HeadlessButton::new(row_el).label(node.id.clone()).with_acts(acts).build();
+                body = body.child(t.focus(button).key(row_key));
+            } else {
+                body = body.child(row_el.key(row_key));
             }
-            let _ = acts;
-            body = body.child(row_el);
         }
         col()
             .key(self.key.clone())

@@ -91,15 +91,41 @@ pub(crate) fn copy_button(
     }
 }
 
-/// Lowercase ASCII key fragment from arbitrary text (`"Product design"` -> `"product-design"`).
+/// Lowercase key fragment from arbitrary text (`"Product design"` -> `"product-design"`).
+/// Non-ASCII letters are kept, and symbol-only input falls back to a deterministic hash so
+/// distinct labels never collapse to the same empty slug.
 pub(crate) fn key_slug(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch.to_ascii_lowercase());
+        if ch.is_alphanumeric() {
+            for lower in ch.to_lowercase() {
+                out.push(lower);
+            }
         } else if !out.ends_with('-') && !out.is_empty() {
             out.push('-');
         }
     }
-    out.trim_end_matches('-').to_owned()
+    let trimmed = out.trim_end_matches('-');
+    if trimmed.is_empty() && !s.is_empty() {
+        let mut hash: u32 = 0x811c_9dc5;
+        for byte in s.as_bytes() {
+            hash ^= *byte as u32;
+            hash = hash.wrapping_mul(0x0100_0193);
+        }
+        return format!("{hash:08x}");
+    }
+    trimmed.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key_slug;
+
+    #[test]
+    fn key_slug_keeps_ascii_and_distinguishes_unicode_labels() {
+        assert_eq!(key_slug("Product design"), "product-design");
+        assert_eq!(key_slug("设计"), "设计");
+        assert_ne!(key_slug("设计"), key_slug("研发"));
+        assert_ne!(key_slug("!!!"), key_slug("???"));
+    }
 }

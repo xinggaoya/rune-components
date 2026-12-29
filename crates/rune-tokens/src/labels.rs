@@ -60,6 +60,8 @@ pub struct Labels {
     pub filter_placeholder: String,
     pub today: String,
     pub back_to_top: String,
+    /// Accessible name of a split-view divider.
+    pub resize_panes: String,
     pub drop_files: String,
     pub browse: String,
     pub upload: String,
@@ -148,6 +150,7 @@ impl Default for Labels {
             filter_placeholder: s("Filter…"),
             today: s("Today"),
             back_to_top: s("Back to top"),
+            resize_panes: s("Resize panes"),
             drop_files: s("Drop files here"),
             browse: s("Browse"),
             upload: s("Upload"),

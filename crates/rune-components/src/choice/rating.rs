@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{Color, DragHandler, El, GridTrack, Phase, StateAccess, Tx, TxHandler, el, row, text};
+use rune::{Color, DragHandler, El, GridTrack, Key, KeyHandler, Phase, StateAccess, Tx, TxHandler, el, row, text};
 use rune_tokens::Theme;
 
 use crate::style::glyph;
@@ -153,13 +153,24 @@ impl Rating {
                     ),
             };
             let star_key = format!("{}-star-{}", self.key, index);
+            let star_visual = el()
+                .key(star_key)
+                .role("radio")
+                .label(format!("{index} {}", if index == 1 { "star" } else { "stars" }))
+                .checked(filled == Some(1.0))
+                .size(size, size)
+                .center()
+                .radius(t.radius.xs)
+                .child(body);
             if !interactive {
-                return el().key(star_key).size(size, size).center().a11y_hidden().child(body);
+                let star = star_visual.disabled(self.disabled);
+                return star;
             }
             // Both halves map to values through the pointer's local X inside the star.
             let allow_half = self.allow_half;
             let clearable = self.clearable;
             let current = value;
+            let max = self.max;
             let factory = self.on_change.clone();
             let drag = DragHandler::from_erased(move |state: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
                 if d.phase != Phase::Down {
@@ -171,26 +182,43 @@ impl Rating {
                     factory(next).call(state, tx);
                 }
             });
-            let star = el()
-                .key(star_key)
-                .role("radio")
-                .label(format!("{index} {}", if index == 1 { "star" } else { "stars" }))
-                .a11y_selected(filled == Some(1.0))
-                .checked(filled == Some(1.0))
-                .size(size, size)
-                .center()
-                .radius(t.radius.xs)
-                .child(body)
-                .focusable(true)
-                .hover_scale(1.08)
-                .press_scale(0.92);
-            t.focus(star.on_drag_handler(drag))
+            let key_factory = self.on_change.clone();
+            let key_handler = KeyHandler::from_erased(move |state: StateAccess<'_>, ev: &rune::KeyEvent, tx: &mut Tx| -> bool {
+                let step = if allow_half { 0.5 } else { 1.0 };
+                let next = match &ev.key {
+                    Key::Left | Key::Down => Some((current - step).max(0.0)),
+                    Key::Right | Key::Up => Some((current + step).min(max as f32)),
+                    Key::Home => Some(0.0),
+                    Key::End => Some(max as f32),
+                    Key::Enter => {
+                        let picked = if clearable && (current - threshold).abs() < 1e-6 { 0.0 } else { threshold };
+                        Some(picked)
+                    }
+                    Key::Text(text) if text == " " => {
+                        let picked = if clearable && (current - threshold).abs() < 1e-6 { 0.0 } else { threshold };
+                        Some(picked)
+                    }
+                    _ => None,
+                };
+                let Some(next) = next else { return false };
+                if let Some(factory) = &key_factory {
+                    factory(next).call(state, tx);
+                }
+                true
+            });
+            let star = star_visual.focusable(true).hover_scale(1.08).press_scale(0.92);
+            t.focus(star.on_drag_handler(drag).on_key_handler(key_handler))
         };
 
+        let group_label = self
+            .value_text
+            .clone()
+            .unwrap_or_else(|| format!("Rating, {} of {}", format_value(value), self.max));
         let mut group = row()
             .key(self.key.clone())
             .role("radiogroup")
-            .label(format!("Rating, {} of {}", format_value(value), self.max))
+            .label(group_label)
+            .disabled(self.disabled)
             .items_center()
             .gap(2.0);
         for i in 1..=self.max {

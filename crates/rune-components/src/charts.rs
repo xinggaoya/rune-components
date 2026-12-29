@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 use std::rc::Rc;
 
 use rune::shape::Shape;
-use rune::{Color, El, Live, TextStyle, col, el, row, text};
+use rune::{Color, El, Live, col, el, row, text};
 use rune_tokens::{ElevationLevel, Radius, Theme, Tone};
 
 use crate::style::glyph;
@@ -61,8 +61,15 @@ fn palette(t: &Theme) -> [Color; 6] {
 }
 
 fn nice_range(min: f64, max: f64) -> (f64, f64) {
-    if !(max > min) {
+    if !min.is_finite() || !max.is_finite() {
         return (0.0, 1.0);
+    }
+    if max < min {
+        return nice_range(max, min);
+    }
+    if (max - min).abs() < 1e-12 {
+        let pad = if min.abs() > 1e-9 { min.abs() * 0.1 } else { 1.0 };
+        return (min - pad, max + pad);
     }
     let pad = (max - min) * 0.08;
     (min.min(0.0) - if min < 0.0 { pad } else { 0.0 }, max + pad)
@@ -84,7 +91,10 @@ fn legend_row(t: &Theme, entries: &[(String, Color)]) -> El {
 }
 
 fn chart_num(v: f64) -> String {
-    if (v - v.round()).abs() < 1e-9 {
+    if !v.is_finite() {
+        return "–".to_owned();
+    }
+    if (v - v.round()).abs() < 1e-9 && v.abs() < 9.0e15 {
         format!("{}", v.round() as i64)
     } else {
         let s = format!("{v:.2}");
@@ -344,7 +354,10 @@ impl LineChart {
             lo = 0.0;
             hi = 1.0;
         }
-        let (lo, hi) = self.y_range.unwrap_or_else(|| nice_range(lo, hi));
+        let (lo, hi) = match self.y_range {
+            Some((min, max)) if min.is_finite() && max.is_finite() && max > min => (min, max),
+            _ => nice_range(lo, hi),
+        };
         let count = self.labels.len().max(self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).max(1);
         let series = self.series.clone();
         let show_area = self.area;
@@ -457,15 +470,15 @@ impl LineChart {
         let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(plot);
         if !self.labels.is_empty() {
             let mut axis = row().w_full().justify_between().px(10.0);
-            for label in &self.labels {
-                axis = axis.child(text(label.clone()).font(t.typography.caption).color(c.text_subtle));
+            for index in 0..count {
+                let label = self.labels.get(index).cloned().unwrap_or_default();
+                axis = axis.child(text(label).font(t.typography.caption).color(c.text_subtle));
             }
             root = root.child(axis);
         }
         if self.legend && legend_entries.len() > 1 {
             root = root.child(legend_row(t, &legend_entries));
         }
-        let _ = Tone::Neutral;
         root
     }
 }
@@ -524,12 +537,31 @@ impl BarChart {
         let colors = palette(t);
         let labels_count = self.labels.len().max(self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).max(1);
         let entries: Vec<(String, Color)> = self.series.iter().enumerate().map(|(i, s)| (s.name.clone(), s.color.unwrap_or(colors[i % colors.len()]))).collect();
-        let max_value = if self.stacked {
-            (0..labels_count).map(|i| self.series.iter().map(|s| s.values.get(i).copied().unwrap_or(0.0).max(0.0)).sum::<f64>()).fold(0.0, f64::max)
+        let max_pos = if self.stacked {
+            (0..labels_count)
+                .map(|i| self.series.iter().map(|s| s.values.get(i).copied().unwrap_or(0.0).max(0.0)).sum::<f64>())
+                .fold(0.0, f64::max)
         } else {
-            self.series.iter().flat_map(|s| s.values.iter()).cloned().fold(0.0, f64::max)
+            self.series
+                .iter()
+                .flat_map(|s| s.values.iter())
+                .cloned()
+                .filter(|v| v.is_finite())
+                .fold(0.0, f64::max)
         };
-        let top = if max_value > 0.0 { max_value * 1.1 } else { 1.0 };
+        let min_neg = if self.stacked {
+            0.0
+        } else {
+            self.series
+                .iter()
+                .flat_map(|s| s.values.iter())
+                .cloned()
+                .filter(|v| v.is_finite())
+                .fold(0.0, f64::min)
+        };
+        let top_val = if max_pos > 0.0 { max_pos * 1.1 } else { 1.0 };
+        let bottom_val = if min_neg < 0.0 { min_neg * 1.1 } else { 0.0 };
+        let span = top_val - bottom_val;
         let series = self.series.clone();
         let stacked = self.stacked;
         let show_grid = self.grid;
@@ -550,24 +582,28 @@ impl BarChart {
                         shape = shape.rect([left, y, pw, 1.0], grid_color);
                     }
                 }
-                let base = top_pad + ph;
+                let base = top_pad + ph * (top_val / span) as f32;
                 let n = series.len().max(1);
                 for (si, s) in series.iter().enumerate() {
                     let color = s.color.unwrap_or(colors[si % colors.len()]);
                     for i in 0..labels_count {
-                        let v = s.values.get(i).copied().unwrap_or(0.0).max(0.0);
-                        let bh = (v / top) as f32 * ph;
+                        let raw = s.values.get(i).copied().unwrap_or(0.0);
                         if stacked {
+                            let v = raw.max(0.0);
+                            let bh = (v / top_val) as f32 * ph;
                             let below: f64 = series[..si].iter().map(|prev| prev.values.get(i).copied().unwrap_or(0.0).max(0.0)).sum();
-                            let y = base - ((below + v) / top) as f32 * ph;
+                            let y = base - ((below + v) / top_val) as f32 * ph;
                             let bw = band * 0.56;
                             let x = left + band * i as f32 + (band - bw) * 0.5;
                             shape = shape.rounded_rect([x, y, bw, bh.max(0.0)], 3.0_f32.min(bw * 0.25), color);
                         } else {
+                            let v = if raw.is_finite() { raw } else { 0.0 };
+                            let bh = (v.abs() / span) as f32 * ph;
+                            let y = if v >= 0.0 { base - bh } else { base };
                             let group_w = band * 0.68;
                             let bw = group_w / n as f32;
                             let x = left + band * i as f32 + (band - group_w) * 0.5 + bw * si as f32;
-                            shape = shape.rounded_rect([x, base - bh, (bw - 2.0).max(1.0), bh], 2.0_f32.min(bw * 0.25), color);
+                            shape = shape.rounded_rect([x, y, (bw - 2.0).max(1.0), bh], 2.0_f32.min(bw * 0.25), color);
                         }
                     }
                 }
@@ -614,8 +650,9 @@ impl BarChart {
         let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(plot);
         if !self.labels.is_empty() {
             let mut axis = row().w_full().px(10.0).gap(0.0);
-            for label in &self.labels {
-                axis = axis.child(el().grow(1.0).justify_center().child(text(label.clone()).font(t.typography.caption).color(c.text_subtle)));
+            for index in 0..labels_count {
+                let label = self.labels.get(index).cloned().unwrap_or_default();
+                axis = axis.child(el().grow(1.0).justify_center().child(text(label).font(t.typography.caption).color(c.text_subtle)));
             }
             root = root.child(axis);
         }
@@ -678,7 +715,20 @@ impl PieChart {
                 let (cx, cy) = (w * 0.5, h * 0.5);
                 let r = w.min(h) * 0.5 - 2.0;
                 if total <= 0.0 {
-                    return shape.rect([cx - r, cy - r, r * 2.0, r * 2.0], empty_fill);
+                    let steps = 48usize;
+                    let circle = |radius: f32| -> Vec<[f32; 2]> {
+                        (0..steps)
+                            .map(|i| {
+                                let a = std::f32::consts::TAU * i as f32 / steps as f32;
+                                [cx + a.cos() * radius, cy + a.sin() * radius]
+                            })
+                            .collect()
+                    };
+                    let mut shape = shape.fill(circle(r), empty_fill);
+                    if hole > 0.0 {
+                        shape = shape.fill(circle(hole), hole_fill);
+                    }
+                    return shape;
                 }
                 let mut start = -PI / 2.0;
                 for (i, slice) in slices.iter().enumerate() {
@@ -902,8 +952,9 @@ impl RadarChart {
         let mut root = col().key(self.key.clone()).gap(6.0).items_center().child(chart);
         if !self.axes.is_empty() {
             let mut labels = row().w_full().gap(12.0).justify_center().flex_wrap();
-            for axis in &self.axes {
-                labels = labels.child(text(axis.clone()).font(t.typography.caption).color(c.text_muted));
+            for index in 0..axes {
+                let name = self.axes.get(index).cloned().unwrap_or_default();
+                labels = labels.child(text(name).font(t.typography.caption).color(c.text_muted));
             }
             root = root.child(labels);
         }
@@ -965,8 +1016,13 @@ impl Heatmap {
         let c = &t.colors;
         let low = self.low.unwrap_or_else(|| c.accent.mix(c.surface, 0.88));
         let high = self.high.unwrap_or(c.accent);
-        let max = self.values.iter().flatten().cloned().fold(f64::MIN, f64::max).max(1e-9);
-        let min = self.values.iter().flatten().cloned().fold(f64::MAX, f64::min).min(max);
+        let (mut data_min, mut data_max) = (f64::INFINITY, f64::NEG_INFINITY);
+        for value in self.values.iter().flatten().filter(|v| v.is_finite()) {
+            data_min = data_min.min(*value);
+            data_max = data_max.max(*value);
+        }
+        let (min, max) = if data_min.is_finite() && data_max.is_finite() { (data_min, data_max) } else { (0.0, 0.0) };
+        let span = max - min;
         let mut grid = col().key(format!("{}-heatmap", self.key)).gap(3.0);
         for (r, row_values) in self.values.iter().enumerate() {
             let mut row_el = row().gap(3.0).items_center();
@@ -974,21 +1030,24 @@ impl Heatmap {
                 row_el = row_el.child(text(label.clone()).font(t.typography.caption).color(c.text_muted).w(64.0).truncate());
             }
             for (ci, value) in row_values.iter().enumerate() {
-                let frac = ((value - min) / (max - min)).clamp(0.0, 1.0) as f32;
+                let frac = if !value.is_finite() {
+                    0.0
+                } else if span > 0.0 {
+                    ((value - min) / span).clamp(0.0, 1.0) as f32
+                } else {
+                    0.5
+                };
                 let fill = low.mix(high, frac);
+                let ink = if c.text.contrast(fill) >= c.text_on_accent.contrast(fill) { c.text } else { c.text_on_accent };
                 row_el = row_el.child(
                     el()
-                        .key(format!("cell-{r}-{ci}"))
+                        .key(format!("{}-cell-{r}-{ci}", self.key))
                         .size(self.cell, self.cell)
                         .center()
                         .radius(t.radius.xs)
                         .fill(fill)
                         .label(format!("{}: {value}", self.columns.get(ci).cloned().unwrap_or_default()))
-                        .child(
-                            text(format!("{value:.0}"))
-                                .font(t.typography.caption)
-                                .color(if frac > 0.55 { c.text_on_accent } else { c.text_muted }),
-                        ),
+                        .child(text(format!("{value:.0}")).font(t.typography.caption).color(ink)),
                 );
             }
             grid = grid.child(row_el);
@@ -1083,19 +1142,17 @@ impl Gauge {
             shape
         });
         let caption = self.value_text.clone().unwrap_or_else(|| format!("{:.0}%", value * 100.0));
-        let mut labels = col().items_center().gap(0.0).child(text(caption).font(TextStyle::new((self.size * 0.2).clamp(16.0, 34.0), 650.0)).color(c.text));
+        let caption_style = if self.size >= 140.0 { t.typography.title } else { t.typography.heading };
+        let mut labels = col().items_center().gap(0.0).child(text(caption).font(caption_style).color(c.text));
         if let Some(label) = &self.label {
             labels = labels.child(text(label.clone()).font(t.typography.caption).color(c.text_subtle));
         }
-        let root = el()
-            .key(self.key.clone())
+        el().key(self.key.clone())
             .size(self.size, self.size)
             .child(chart)
             .child(el().absolute(0.0, 0.0).w_full().h_full().center().pt(self.size * 0.12).child(labels))
             .role("meter")
-            .label(self.label.clone().unwrap_or_else(|| "Gauge".to_owned()));
-        let _ = t.labels.loading.is_empty();
-        root
+            .label(self.label.clone().unwrap_or_else(|| "Gauge".to_owned()))
     }
 }
 
@@ -1106,11 +1163,17 @@ pub struct Sparkline {
     height: f32,
     color: Option<Color>,
     fill: bool,
+    key: Option<String>,
 }
 
 impl Sparkline {
     pub fn new(values: impl IntoIterator<Item = f64>) -> Self {
-        Self { values: values.into_iter().collect(), width: 96.0, height: 28.0, color: None, fill: true }
+        Self { values: values.into_iter().collect(), width: 96.0, height: 28.0, color: None, fill: true, key: None }
+    }
+
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = Some(key.into());
+        self
     }
 
     pub fn size(mut self, width: f32, height: f32) -> Self {
@@ -1133,27 +1196,31 @@ impl Sparkline {
         let color = self.color.unwrap_or(t.colors.accent);
         let values = self.values.clone();
         let fill = self.fill;
-        el().key("sparkline").size(self.width, self.height).shape_with(move |[w, h], _| {
+        let key = self.key.unwrap_or_else(|| "sparkline".to_owned());
+        el().key(key).size(self.width, self.height).shape_with(move |[w, h], _| {
             let mut shape = Shape::new();
-            let finite: Vec<f64> = values.iter().cloned().filter(|v| v.is_finite()).collect();
-            if finite.len() < 2 {
+            let indexed: Vec<(usize, f64)> =
+                values.iter().enumerate().filter(|(_, v)| v.is_finite()).map(|(i, v)| (i, *v)).collect();
+            if indexed.len() < 2 {
                 return shape;
             }
-            let (lo, hi) = finite.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
-            let span = if hi > lo { hi - lo } else { 1.0 };
-            let pts: Vec<[f32; 2]> = finite
+            let (lo, hi) = indexed
                 .iter()
-                .enumerate()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), (_, v)| (l.min(*v), h.max(*v)));
+            let span = if hi > lo { hi - lo } else { 1.0 };
+            let denom = values.len().saturating_sub(1).max(1) as f32;
+            let pts: Vec<[f32; 2]> = indexed
+                .iter()
                 .map(|(i, v)| {
-                    let x = w * i as f32 / (finite.len() - 1) as f32;
-                    let y = 2.0 + (1.0 - ((v - lo) / span) as f32) * (h - 4.0);
+                    let x = w * *i as f32 / denom;
+                    let y = 2.0 + (1.0 - ((*v - lo) / span) as f32) * (h - 4.0);
                     [x, y]
                 })
                 .collect();
             if fill {
                 let mut poly = pts.clone();
-                poly.push([w, h]);
-                poly.push([0.0, h]);
+                poly.push([pts.last().map_or(w, |p| p[0]), h]);
+                poly.push([pts.first().map_or(0.0, |p| p[0]), h]);
                 shape = shape.fill(poly, color.alpha(0.14));
             }
             shape.stroke(pts, 1.75, color)
@@ -1198,6 +1265,22 @@ mod hover_tests {
             *t += 1.0 / 60.0;
             rt.frame(*t);
         }
+    }
+
+    #[test]
+    fn nice_range_centers_constant_series_and_charts_handle_edge_data() {
+        let (lo, hi) = nice_range(5.0, 5.0);
+        assert!(lo < 5.0 && hi > 5.0);
+        assert!(((lo + hi) * 0.5 - 5.0).abs() < 1e-9, "constant series sits centred: {lo}..{hi}");
+        assert_eq!(nice_range(f64::NAN, 1.0), (0.0, 1.0));
+        let swapped = nice_range(10.0, 2.0);
+        assert!(swapped.0 < swapped.1);
+
+        let t = Theme::dark();
+        let _ = Heatmap::new("h", ["r"], ["c"], vec![vec![5.0, 5.0]]).build(&t);
+        let _ = PieChart::new("p", Vec::<Slice>::new()).build(&t);
+        let _ = BarChart::new("b", ["A", "B"], [Series::new("s", [-4.0, 2.0])]).build(&t);
+        let _ = Sparkline::new([1.0, f64::NAN, 3.0]).key("s").build(&t);
     }
 
     #[test]

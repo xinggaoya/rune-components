@@ -99,7 +99,11 @@ impl Date {
 
     /// `"Dec 28, 2026"`.
     pub fn label(self) -> String {
-        format!("{} {}, {}", MONTHS_SHORT[(self.month - 1) as usize], self.day, self.year)
+        let month = MONTHS_SHORT
+            .get((self.month.clamp(1, 12) - 1) as usize)
+            .copied()
+            .unwrap_or("");
+        format!("{month} {}, {}", self.day, self.year)
     }
 }
 
@@ -374,6 +378,7 @@ impl<'a> Calendar<'a> {
             self.disabled.as_deref(),
             self.actions.as_ref(),
             self.on_select.as_ref(),
+            None,
             252.0,
         )
     }
@@ -391,6 +396,7 @@ fn calendar_view(
     disabled: Option<&dyn Fn(Date) -> bool>,
     actions: Option<&CalendarActions>,
     on_select: Option<&DateFactory>,
+    pick_close: Option<&CloseFactory>,
     width: f32,
 ) -> El {
     let c = &t.colors;
@@ -504,6 +510,9 @@ fn calendar_view(
                     .focus_selected(is_selected);
                 if let Some(factory) = on_select {
                     button = button.chain_on_press(factory(date));
+                }
+                if let Some(close) = pick_close {
+                    button = button.chain_on_press(close());
                 }
                 cell = t.focus(button);
             } else {
@@ -764,6 +773,7 @@ impl<'a> DatePicker<'a> {
                 None,
                 self.actions.as_ref(),
                 self.on_select.as_ref(),
+                self.on_close.as_ref(),
                 252.0,
             );
             let mut panel = col().key("panel").padding(10.0).gap(6.0).fill(c.overlay).border(1.0, c.border).radius(t.radius.lg);
@@ -954,6 +964,7 @@ impl<'a> DateRangePicker<'a> {
                 None,
                 self.actions.as_ref(),
                 self.on_select.as_ref(),
+                None,
                 252.0,
             );
             let mut panel = col().key("panel").padding(10.0).gap(6.0).fill(c.overlay).border(1.0, c.border).radius(t.radius.lg);
@@ -1416,6 +1427,7 @@ impl<'a> DateTimePicker<'a> {
                 None,
                 self.actions.as_ref(),
                 self.on_select.as_ref(),
+                None,
                 252.0,
             );
             let current = self.time.unwrap_or(TimeValue::new(12, 0));

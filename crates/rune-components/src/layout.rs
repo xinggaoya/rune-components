@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use rune::{Align, DragHandler, El, HasPopup, Phase, Side, StateAccess, Transition, Tx, TxHandler, col, el, row, text};
+use rune::{Align, DragHandler, El, HasPopup, Key, KeyHandler, Phase, Side, StateAccess, Transition, Tx, TxHandler, col, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton, Dismiss};
 use rune_tokens::{ElevationLevel, Theme};
 
@@ -160,7 +160,6 @@ impl BackTop {
             .hover_fill(c.surface_hover)
             .press_fill(c.surface_active)
             .press_scale(0.94)
-            .a11y_hidden()
             .child(glyph(&rune_icons::ARROW_UP, 16.0, c.text))
             .help(label);
         let button = t.focus(acts.apply(button, true));
@@ -548,7 +547,12 @@ impl SplitView {
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
         let horizontal = self.orientation == SplitOrientation::Horizontal;
-        let ratio = self.ratio.clamp(self.min_ratio, self.max_ratio);
+        let (min_ratio, max_ratio) = if self.min_ratio <= self.max_ratio {
+            (self.min_ratio, self.max_ratio)
+        } else {
+            (self.max_ratio, self.min_ratio)
+        };
+        let ratio = self.ratio.clamp(min_ratio, max_ratio);
         let handle = self.handle_size.max(6.0);
         let first_share = ratio * 2.0;
         let second_share = (1.0 - ratio) * 2.0;
@@ -576,7 +580,7 @@ impl SplitView {
         let mut divider = divider_el
             .key(format!("{}-divider", self.key))
             .role("separator")
-            .label("Resize panes")
+            .label(t.labels.resize_panes.clone())
             .w_full()
             .h_full()
             .center();
@@ -588,8 +592,6 @@ impl SplitView {
                 .transition(Transition::opacity()),
         );
         if self.resizable && self.on_ratio.is_some() {
-            let min_ratio = self.min_ratio;
-            let max_ratio = self.max_ratio;
             let factory = self.on_ratio.clone();
             let handler = DragHandler::from_erased(move |state: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
                 if d.phase == Phase::Up {
@@ -601,14 +603,38 @@ impl SplitView {
                     return;
                 }
                 if d.phase == Phase::Down {
-                    d.data_rect[0] = ((if horizontal { d.start_x } else { d.start_y }) / span).clamp(min_ratio, max_ratio);
+                    d.data_rect[0] = ratio;
                 }
                 let next = (d.data_rect[0] + travel / span).clamp(min_ratio, max_ratio);
                 if let Some(factory) = &factory {
                     factory(next).call(state, tx);
                 }
             });
-            divider = divider.on_drag_handler(handler).claims_drag_axis(horizontal).touch_drag_axis(horizontal).hover_fill(c.surface_hover);
+            let key_factory = self.on_ratio.clone();
+            let key_handler = KeyHandler::from_erased(move |state: StateAccess<'_>, ev: &rune::KeyEvent, tx: &mut Tx| -> bool {
+                let step = 0.02;
+                let next = match ev.key {
+                    Key::Left if horizontal => (ratio - step).clamp(min_ratio, max_ratio),
+                    Key::Right if horizontal => (ratio + step).clamp(min_ratio, max_ratio),
+                    Key::Up if !horizontal => (ratio - step).clamp(min_ratio, max_ratio),
+                    Key::Down if !horizontal => (ratio + step).clamp(min_ratio, max_ratio),
+                    Key::Home => min_ratio,
+                    Key::End => max_ratio,
+                    _ => return false,
+                };
+                if let Some(factory) = &key_factory {
+                    factory(next).call(state, tx);
+                }
+                true
+            });
+            divider = divider
+                .focusable(true)
+                .on_key_handler(key_handler)
+                .on_drag_handler(handler)
+                .claims_drag_axis(horizontal)
+                .touch_drag_axis(horizontal)
+                .hover_fill(c.surface_hover);
+            divider = t.focus(divider);
         }
         root.child(first_el).child(divider).child(second_el)
     }

@@ -252,7 +252,10 @@ impl<'a> NumberInput<'a> {
         }));
 
         // Drag-to-scrub: the gesture is created here because it needs the concrete state type `S`.
-        let listeners: ListenerList<S> = Rc::new(RefCell::new(Vec::new()));
+        let listeners: ListenerList<S> = match &self.value_listeners {
+            Some(slot) => slot.downcast_ref::<ListenerList<S>>().cloned().unwrap_or_else(|| Rc::new(RefCell::new(Vec::new()))),
+            None => Rc::new(RefCell::new(Vec::new())),
+        };
         self.value_listeners = Some(listeners.clone());
         let cfg = self.scrub_cfg.clone();
         let scrub_f = f.clone();
@@ -297,6 +300,9 @@ impl<'a> NumberInput<'a> {
     /// Called with the new numeric value when a stepper is pressed or the value is scrubbed.
     pub fn on_value<S: 'static>(mut self, f: impl Fn(&mut S, f64, &mut Tx) + 'static) -> Self {
         let f: Rc<dyn Fn(&mut S, f64, &mut Tx)> = Rc::new(f);
+        if self.value_listeners.is_none() {
+            self.value_listeners = Some(Rc::new(RefCell::new(Vec::<ValueListener<S>>::new())));
+        }
         if let Some(slot) = &self.value_listeners {
             if let Some(list) = slot.downcast_ref::<ListenerList<S>>() {
                 list.borrow_mut().push(f.clone());
@@ -405,14 +411,14 @@ impl<'a> NumberInput<'a> {
                     button = button.chain_on_press(handler);
                 }
             } else {
-                button = button.focusable(false);
+                button = button.focusable(false).disabled(true);
             }
             button
         };
         let inc = stepper(self.step, interactive && !at_max, true, "inc");
         let dec = stepper(-self.step, interactive && !at_min, false, "dec");
         let mut steppers = col().key("steppers").gap(1.0).child(inc).child(dec);
-        if self.scrub {
+        if self.scrub && !self.disabled && !self.read_only {
             if let Some(drag) = self.scrub_act {
                 steppers = steppers.on_drag_handler(drag).claims_drag_axis(false).touch_drag_axis(false);
             }
@@ -436,7 +442,7 @@ impl<'a> NumberInput<'a> {
             .radius(radius)
             .fill(t.colors.surface)
             .border(1.0, if lit { c.danger.solid } else if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, ring_color);
+            .focus_within_ring(1.0, -1.0, ring_color);
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }

@@ -166,7 +166,7 @@ impl Toast {
         }
 
         let mut toast = row()
-            .key("body")
+            .key("toast-body")
             .w_full()
             .gap(10.0)
             .items_start()

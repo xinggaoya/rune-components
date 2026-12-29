@@ -217,6 +217,41 @@ pub static ALL: &[&Icon] = &[
     &COMMAND,
     &LAYOUT_GRID,
     &SPARKLES,
+    &IMAGE,
+    &PLAY,
+    &PAUSE,
+    &SKIP_BACK,
+    &SKIP_FORWARD,
+    &VOLUME,
+    &VOLUME_OFF,
+    &ZOOM_IN,
+    &ZOOM_OUT,
+    &BOLD,
+    &ITALIC,
+    &UNDERLINE,
+    &CODE,
+    &QUOTE,
+    &TABLE,
+    &GLOBE,
+    &MAP_PIN,
+    &SHIELD,
+    &ZAP,
+    &HEART,
+    &FLAG,
+    &BOOKMARK,
+    &SEND,
+    &PAPERCLIP,
+    &SAVE,
+    &FOLDER_OPEN,
+    &FILE_TEXT,
+    &BAR_CHART,
+    &PIE_CHART,
+    &ACTIVITY,
+    &GIT_BRANCH,
+    &TERMINAL,
+    &UNDO,
+    &REDO,
+    &MAXIMIZE,
 ];
 
 /// Looks up an icon by its slug (e.g. `"check"`).
@@ -257,5 +292,13 @@ mod tests {
         }
         assert!(by_name("check").is_some());
         assert!(by_name("missing").is_none());
+    }
+
+    #[test]
+    fn all_declared_icons_are_registered_by_name() {
+        assert_eq!(ALL.len(), 101);
+        for name in ["check", "image", "terminal", "bar-chart", "maximize", "sparkles"] {
+            assert!(by_name(name).is_some(), "icon {name} missing from ALL");
+        }
     }
 }

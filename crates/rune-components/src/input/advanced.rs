@@ -1,7 +1,7 @@
 //! Advanced inputs: OTP, month/year pickers, shortcut recorder, find bar and upload.
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -32,7 +32,7 @@ pub struct OTPInput<'a> {
     label: Option<String>,
     description: Option<String>,
     error: Option<String>,
-    numeric: bool,
+    numeric: Rc<Cell<bool>>,
     masked: bool,
     size: f32,
     disabled: bool,
@@ -52,7 +52,7 @@ impl<'a> OTPInput<'a> {
             label: None,
             description: None,
             error: None,
-            numeric: true,
+            numeric: Rc::new(Cell::new(true)),
             masked: false,
             size: 44.0,
             disabled: false,
@@ -83,8 +83,8 @@ impl<'a> OTPInput<'a> {
     }
 
     /// Accept digits only (default `true`); `false` accepts letters and digits.
-    pub fn numeric(mut self, numeric: bool) -> Self {
-        self.numeric = numeric;
+    pub fn numeric(self, numeric: bool) -> Self {
+        self.numeric.set(numeric);
         self
     }
 
@@ -116,7 +116,7 @@ impl<'a> OTPInput<'a> {
         let format: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut TextEdit> = Rc::new(f);
         let lens = format.clone();
         self.edits.edit(move |s: &mut S| lens(s));
-        let numeric = self.numeric;
+        let numeric = self.numeric.clone();
         let length = self.length;
         let changes: ChangeList<S> = Rc::new(RefCell::new(Vec::new()));
         let completes: CompleteList<S> = Rc::new(RefCell::new(Vec::new()));
@@ -126,7 +126,7 @@ impl<'a> OTPInput<'a> {
             let raw = format(s).text.clone();
             let cleaned: String = raw
                 .chars()
-                .filter(|ch| if numeric { ch.is_ascii_digit() } else { ch.is_ascii_alphanumeric() })
+                .filter(|ch| if numeric.get() { ch.is_ascii_digit() } else { ch.is_ascii_alphanumeric() })
                 .take(length)
                 .collect();
             if cleaned != raw {
@@ -184,6 +184,7 @@ impl<'a> OTPInput<'a> {
             .error_opt(self.error.clone())
             .invalid(self.invalid)
             .disabled(self.disabled)
+            .with_edits(self.edits)
             .build();
         let mut boxes = row().key(format!("{}-boxes", self.key)).gap(8.0).items_center().justify_center();
         for i in 0..self.length {
@@ -385,21 +386,24 @@ impl<'a> MonthPicker<'a> {
             if unavailable {
                 cell = cell.opacity(0.5);
             }
-            if let (Some(actions), Some(on_select)) = (&self.actions, &self.on_select) {
+            if let Some(actions) = &self.actions {
                 if !unavailable {
                     let mut acts = Acts::new();
                     (actions.2)(self.state.year, month, &mut acts);
-                    let button = rune_headless::Button::new(cell)
+                    let mut button = rune_headless::Button::new(cell)
                         .label(format!("{} {}", MONTH_NAMES[(month - 1) as usize], self.state.year))
                         .with_acts(acts)
                         .build()
                         .a11y_selected(selected)
                         .focus_selected(selected);
-                    grid = grid.child(t.focus(button.chain_on_press(on_select(self.state.year, month))));
+                    if let Some(on_select) = &self.on_select {
+                        button = button.chain_on_press(on_select(self.state.year, month));
+                    }
+                    grid = grid.child(t.focus(button));
                     continue;
                 }
             }
-            grid = grid.child(cell.a11y_hidden());
+            grid = grid.child(if unavailable { cell.disabled(true) } else { cell });
         }
         col().key(format!("{}-month-picker", self.key)).w(268.0).gap(8.0).child(header).child(grid)
     }
@@ -543,16 +547,20 @@ impl<'a> YearPicker<'a> {
             if unavailable {
                 cell = cell.opacity(0.5);
             }
-            if let (Some(actions), Some(on_select)) = (&self.actions, &self.on_select) {
+            if let Some(actions) = &self.actions {
                 if !unavailable {
                     let mut acts = Acts::new();
                     (actions.2)(year, 0, &mut acts);
-                    let button = rune_headless::Button::new(cell).label(year.to_string()).with_acts(acts).build().a11y_selected(selected).focus_selected(selected);
-                    grid = grid.child(t.focus(button.chain_on_press(on_select(year))));
+                    let mut button =
+                        rune_headless::Button::new(cell).label(year.to_string()).with_acts(acts).build().a11y_selected(selected).focus_selected(selected);
+                    if let Some(on_select) = &self.on_select {
+                        button = button.chain_on_press(on_select(year));
+                    }
+                    grid = grid.child(t.focus(button));
                     continue;
                 }
             }
-            grid = grid.child(cell.a11y_hidden());
+            grid = grid.child(if unavailable { cell.disabled(true) } else { cell });
         }
         col().key(format!("{}-year-picker", self.key)).w(268.0).gap(8.0).child(header).child(grid)
     }
@@ -697,7 +705,7 @@ impl ShortcutRecorder {
             .radius(t.control_radius(ControlSize::Regular))
             .fill(if self.recording { c.accent_soft } else { c.surface })
             .border(1.0, if self.recording { c.border_focus } else if self.disabled { c.border_disabled } else { c.border })
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus)
+            .focus_within_ring(1.0, -1.0, c.border_focus)
             .role("button")
             .label("Record shortcut");
         if !self.disabled && !self.recording {
@@ -908,7 +916,7 @@ impl<'a> FindBar<'a> {
             .radius(t.radius.lg)
             .fill(c.overlay)
             .border(1.0, c.border)
-            .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus)
+            .focus_within_ring(1.0, -1.0, c.border_focus)
             .role("search");
         bar = bar.child(glyph(&rune_icons::SEARCH, 14.0, c.text_subtle)).child(field);
         if let Some((total, current)) = self.matches {
@@ -1153,7 +1161,7 @@ impl<'a> Upload<'a> {
             .fill(if self.dragging { c.accent_soft } else { c.surface })
             .border(1.5, accent)
             .border_dash(6.0, 4.0)
-            .role("button")
+            .role("group")
             .label(t.labels.upload.clone())
             .child(
                 el()
@@ -1206,7 +1214,7 @@ impl<'a> Upload<'a> {
                     });
                 }
             }
-            let button = row()
+            let mut button = row()
                 .key(format!("{}-browse", self.key))
                 .role("button")
                 .label(t.labels.browse.clone())
@@ -1216,8 +1224,10 @@ impl<'a> Upload<'a> {
                 .radius(t.radius.md)
                 .fill(c.surface)
                 .border(1.0, c.border)
-                .hover_fill(c.surface_hover)
                 .child(text(t.labels.browse.clone()).font(t.typography.small_strong).color(if self.disabled { c.text_disabled } else { c.text }));
+            if !self.disabled {
+                button = button.hover_fill(c.surface_hover);
+            }
             zone = zone.child(acts.apply(button.focusable(!self.disabled).press_on_return(), !self.disabled));
         }
         if !self.disabled {
@@ -1271,31 +1281,38 @@ impl<'a> Upload<'a> {
                         info = info.child(Progress::new(Some(progress.clamp(0.0, 1.0))).height(4.0).build(t));
                     }
                     UploadStatus::Error(message) => {
-                        info = info.child(
-                            row()
-                                .gap(6.0)
-                                .items_center()
-                                .child(text(message.clone()).font(t.typography.caption).color(c.danger.fg).grow(1.0).truncate())
+                        let mut error_row = row()
+                            .gap(6.0)
+                            .items_center()
+                            .child(text(message.clone()).font(t.typography.caption).color(c.danger.fg).grow(1.0).truncate());
+                        if let Some(retry) = &self.on_retry {
+                            let mut acts = Acts::new();
+                            if !self.disabled {
+                                retry(&file.id, &mut acts);
+                            }
+                            let mut button = row()
+                                .key(format!("{}-retry-{}", self.key, key_slug(&file.id)))
+                                .role("button")
+                                .label(t.labels.retry.clone())
+                                .h(22.0)
+                                .px(8.0)
+                                .center()
+                                .radius(t.radius.xs)
                                 .child(
-                                    {
-                                        let mut acts = Acts::new();
-                                        if let Some(retry) = &self.on_retry {
-                                            retry(&file.id, &mut acts);
-                                        }
-                                        let button = row()
-                                            .role("button")
-                                            .label(t.labels.retry.clone())
-                                            .h(22.0)
-                                            .px(8.0)
-                                            .center()
-                                            .radius(t.radius.xs)
-                                            .hover_fill(c.surface_hover)
-                                            .child(text(t.labels.retry.clone()).font(t.typography.caption).color(c.text_accent));
-                                        acts.apply(button.focusable(true).press_on_return(), true)
-                                    }
-                                    .key(format!("{}-retry-{}", self.key, key_slug(&file.id))),
-                                ),
-                        );
+                                    text(t.labels.retry.clone())
+                                        .font(t.typography.caption)
+                                        .color(if self.disabled { c.text_disabled } else { c.text_accent }),
+                                );
+                            if !self.disabled {
+                                button = button.hover_fill(c.surface_hover);
+                            }
+                            button = acts.apply(button.focusable(!self.disabled).press_on_return(), !self.disabled);
+                            if self.disabled {
+                                button = button.disabled(true);
+                            }
+                            error_row = error_row.child(button);
+                        }
+                        info = info.child(error_row);
                     }
                     UploadStatus::Done => {
                         info = info.child(
@@ -1313,11 +1330,14 @@ impl<'a> Upload<'a> {
                 row_el = row_el.child(info);
                 if let Some(remove) = &self.on_remove {
                     let mut acts = Acts::new();
-                    remove(&file.id, &mut acts);
+                    if !self.disabled {
+                        remove(&file.id, &mut acts);
+                    }
                     let button = IconButton::new(&rune_icons::X)
                         .label(format!("{} {}", t.labels.remove_file, file.name))
                         .variant(IconButtonVariant::Ghost)
                         .size(ControlSize::Small)
+                        .disabled(self.disabled)
                         .with_acts(acts)
                         .build(t)
                         .key(format!("{}-remove-{}", self.key, key_slug(&file.id)));

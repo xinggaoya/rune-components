@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{Color, El, Transition, Tx, col, el, row, text};
+use rune::{El, Transition, Tx, col, el, row, text};
 use rune_headless::{Acts, Checkbox as HeadlessCheckbox};
 use rune_tokens::Theme;
 
@@ -115,14 +115,14 @@ impl Checkbox {
         let size = t.metrics.checkbox_size;
         let fill = if on { c.accent } else { c.surface };
         let border = if on { c.accent } else if self.disabled { c.border_disabled } else { c.border_strong };
-        let mark = if self.disabled { Color::WHITE.alpha(0.85) } else { Color::WHITE };
+        let mark = if self.disabled { c.text_on_accent.alpha(0.85) } else { c.text_on_accent };
         let mut box_el = el()
             .key("box")
             .size(size, size)
             .center()
             .radius(t.radius.xs + 1.0)
             .fill(fill)
-            .border(if on { 1.5 } else { 1.5 }, border)
+            .border(1.5, border)
             .a11y_hidden();
         let mark_transition = Transition::scale(0.6).allow_small_scale();
         if self.indeterminate {

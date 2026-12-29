@@ -133,7 +133,7 @@ impl RadioGroup {
                     el().key("dot")
                         .size(8.0, 8.0)
                         .radius(Radius::FULL)
-                        .fill(rune::Color::WHITE)
+                        .fill(c.text_on_accent)
                         .a11y_hidden()
                         .transition(Transition::scale(0.5).allow_small_scale()),
                 );

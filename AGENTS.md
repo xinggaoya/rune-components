@@ -44,7 +44,6 @@
 
 ## PR & commit conventions
 
-- 从 `main` 分支开发，不要直接推 `main`；CI 在 push `main` 与 pull request 时运行 `bash scripts/check.sh`。
 - 提交信息沿用 Conventional Commits（`feat:` / `fix:` / `chore:` / `docs:` …，见 git 历史）。
 - 用户可见变更记录到 `CHANGELOG.md`（Keep a Changelog 风格）；破坏性变更在 0.x 阶段于 `### Changed` / `### Breaking` 显式列出。
 

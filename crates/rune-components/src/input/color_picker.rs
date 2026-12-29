@@ -1,9 +1,11 @@
 //! Colour picker: saturation/value area, hue and alpha sliders, hex input and presets.
 
+use std::any::Any;
+use std::cell::RefCell;
 use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
 
-use rune::{Color, DragHandler, El, Phase, StateAccess, TextEdit, Tx, TxHandler, col, el, row, text, text_input};
+use rune::{Color, DragHandler, El, Key, KeyEvent, KeyHandler, Phase, StateAccess, TextEdit, Tx, TxHandler, col, el, row, text, text_input};
 use rune_headless::{EditActs, TextField};
 use rune_tokens::{Radius, Theme};
 
@@ -119,6 +121,7 @@ impl ColorPickerState {
 type SetHsv = Rc<dyn Fn(f32, f32, f32) -> TxHandler>;
 type SetF32 = Rc<dyn Fn(f32) -> TxHandler>;
 type SetColor = Rc<dyn Fn(Color) -> TxHandler>;
+type NotifyAny = Rc<dyn Any>;
 
 struct Actions {
     set_hsv: SetHsv,
@@ -151,6 +154,7 @@ pub struct ColorPicker<'a> {
     width: Option<f32>,
     actions: Option<Actions>,
     on_change: Option<SetColor>,
+    notify_slot: Rc<RefCell<Option<NotifyAny>>>,
 }
 
 impl<'a> ColorPicker<'a> {
@@ -166,6 +170,7 @@ impl<'a> ColorPicker<'a> {
             width: None,
             actions: None,
             on_change: None,
+            notify_slot: Rc::new(RefCell::new(None)),
         }
     }
 
@@ -242,11 +247,13 @@ impl<'a> ColorPicker<'a> {
             })
         });
         let e = f.clone();
+        let notify_slot = self.notify_slot.clone();
         let edit_hex = Rc::new(move || {
             let mut edits = EditActs::new();
             let e = e.clone();
             edits.edit(move |st: &mut S| &mut e(st).hex);
             let e2 = f.clone();
+            let notify_slot = notify_slot.clone();
             edits.change(move |st: &mut S, tx: &mut Tx| {
                 let text = e2(st).hex.text.clone();
                 if let Some(color) = rune::hex(text.trim()) {
@@ -256,6 +263,13 @@ impl<'a> ColorPicker<'a> {
                     state.sat = s;
                     state.val = v;
                     state.alpha = a;
+                    let notify = notify_slot
+                        .borrow()
+                        .as_ref()
+                        .and_then(|slot| slot.downcast_ref::<Rc<dyn Fn(&mut S, Color, &mut Tx)>>().cloned());
+                    if let Some(notify) = notify {
+                        notify(st, color, tx);
+                    }
                     tx.instant();
                 }
             });
@@ -268,8 +282,10 @@ impl<'a> ColorPicker<'a> {
     /// Called with the new colour after every pointer or keyboard change.
     pub fn on_change<S: 'static>(mut self, f: impl Fn(&mut S, Color, &mut Tx) + 'static) -> Self {
         let f = Rc::new(f);
+        let typed: Rc<dyn Fn(&mut S, Color, &mut Tx)> = Rc::new(move |s: &mut S, color: Color, tx: &mut Tx| f(s, color, tx));
+        *self.notify_slot.borrow_mut() = Some(Rc::new(typed.clone()) as NotifyAny);
         self.on_change = Some(Rc::new(move |color: Color| {
-            let f = f.clone();
+            let f = typed.clone();
             TxHandler::new(move |s: &mut S, tx: &mut Tx| f(s, color, tx))
         }));
         self
@@ -336,6 +352,8 @@ impl<'a> ColorPicker<'a> {
             let hue = state.hue;
             let alpha = state.alpha;
             let notify_sv = notify.clone();
+            let key_set = set_hsv.clone();
+            let key_notify = notify_sv.clone();
             let drag = DragHandler::from_erased(move |mut st: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
                 if d.phase == Phase::Up {
                     return;
@@ -349,7 +367,39 @@ impl<'a> ColorPicker<'a> {
                     notify(hsv_to_color(hue, sat, val, alpha)).call(st, tx);
                 }
             });
-            sv = sv.on_drag_handler(drag).focusable(true).press_on_return().press_scale(0.99);
+            let (k_sat, k_val) = (state.sat, state.val);
+            let key_handler = KeyHandler::from_erased(move |mut st: StateAccess<'_>, ev: &KeyEvent, tx: &mut Tx| -> bool {
+                let step = 0.05;
+                let (mut sat, mut val) = (k_sat, k_val);
+                match ev.key {
+                    Key::Left => sat = (sat - step).max(0.0),
+                    Key::Right => sat = (sat + step).min(1.0),
+                    Key::Down => val = (val - step).max(0.0),
+                    Key::Up => val = (val + step).min(1.0),
+                    Key::Home => {
+                        sat = 0.0;
+                        val = 1.0;
+                    }
+                    Key::End => {
+                        sat = 1.0;
+                        val = 0.0;
+                    }
+                    _ => return false,
+                }
+                if let Some(set_hsv) = &key_set {
+                    set_hsv(hue, sat, val).call(st.reborrow(), tx);
+                }
+                if let Some(notify) = &key_notify {
+                    notify(hsv_to_color(hue, sat, val, alpha)).call(st, tx);
+                }
+                true
+            });
+            sv = sv
+                .on_drag_handler(drag)
+                .on_key_handler(key_handler)
+                .focusable(true)
+                .press_on_return()
+                .press_scale(0.99);
             sv = t.focus(sv);
         } else if disabled {
             sv = sv.opacity(0.6);
@@ -392,6 +442,8 @@ impl<'a> ColorPicker<'a> {
             let val = state.val;
             let alpha = state.alpha;
             let notify_hue = notify.clone();
+            let key_set = set_hue.clone();
+            let key_notify = notify_hue.clone();
             let drag = DragHandler::from_erased(move |mut st: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
                 if d.phase == Phase::Up {
                     return;
@@ -404,7 +456,24 @@ impl<'a> ColorPicker<'a> {
                     notify(hsv_to_color(next, sat, val, alpha)).call(st, tx);
                 }
             });
-            hue = t.focus(hue.on_drag_handler(drag).focusable(true).press_on_return());
+            let k_hue = state.hue;
+            let key_handler = KeyHandler::from_erased(move |mut st: StateAccess<'_>, ev: &KeyEvent, tx: &mut Tx| -> bool {
+                let next = match ev.key {
+                    Key::Left | Key::Down => (k_hue - 5.0).rem_euclid(360.0),
+                    Key::Right | Key::Up => (k_hue + 5.0).rem_euclid(360.0),
+                    Key::Home => 0.0,
+                    Key::End => 359.0,
+                    _ => return false,
+                };
+                if let Some(set_hue) = &key_set {
+                    set_hue(next).call(st.reborrow(), tx);
+                }
+                if let Some(notify) = &key_notify {
+                    notify(hsv_to_color(next, sat, val, alpha)).call(st, tx);
+                }
+                true
+            });
+            hue = t.focus(hue.on_drag_handler(drag).on_key_handler(key_handler).focusable(true).press_on_return());
         }
         root = root.child(hue);
 
@@ -436,6 +505,8 @@ impl<'a> ColorPicker<'a> {
                 let set_alpha = actions.map(|a| a.set_alpha.clone());
                 let (h, s, v) = (state.hue, state.sat, state.val);
                 let notify_alpha = notify.clone();
+                let key_set = set_alpha.clone();
+                let key_notify = notify_alpha.clone();
                 let drag = DragHandler::from_erased(move |mut st: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
                     if d.phase == Phase::Up {
                         return;
@@ -448,7 +519,25 @@ impl<'a> ColorPicker<'a> {
                         notify(hsv_to_color(h, s, v, a)).call(st, tx);
                     }
                 });
-                alpha_bar = t.focus(alpha_bar.on_drag_handler(drag).focusable(true).press_on_return());
+                let k_alpha = state.alpha;
+                let key_handler = KeyHandler::from_erased(move |mut st: StateAccess<'_>, ev: &KeyEvent, tx: &mut Tx| -> bool {
+                    let next = match ev.key {
+                        Key::Left | Key::Down => (k_alpha - 0.05).max(0.0),
+                        Key::Right | Key::Up => (k_alpha + 0.05).min(1.0),
+                        Key::Home => 0.0,
+                        Key::End => 1.0,
+                        _ => return false,
+                    };
+                    if let Some(set_alpha) = &key_set {
+                        set_alpha(next).call(st.reborrow(), tx);
+                    }
+                    if let Some(notify) = &key_notify {
+                        notify(hsv_to_color(h, s, v, next)).call(st, tx);
+                    }
+                    true
+                });
+                alpha_bar = t
+                    .focus(alpha_bar.on_drag_handler(drag).on_key_handler(key_handler).focusable(true).press_on_return());
             }
             root = root.child(alpha_bar);
         }
@@ -477,7 +566,7 @@ impl<'a> ColorPicker<'a> {
                 .single_line()
                 .label_opt(Some(format!("Hex colour, {name}")))
                 .placeholder_text(placeholder)
-                .disabled(disabled);
+                .disabled(disabled || actions.is_none());
             if let Some(actions) = actions {
                 tf = tf.with_edits((actions.edit_hex)());
             }
@@ -490,7 +579,7 @@ impl<'a> ColorPicker<'a> {
                     .radius(t.radius.md)
                     .fill(c.surface)
                     .border(1.0, c.border)
-                    .focus_within_ring(t.metrics.focus_ring_width, t.metrics.focus_ring_offset, c.border_focus)
+                    .focus_within_ring(1.0, -1.0, c.border_focus)
                     .hover_border(c.border_strong)
                     .grow(1.0)
                     .child(tf.build()),
@@ -516,6 +605,8 @@ impl<'a> ColorPicker<'a> {
                     let set_color = actions.map(|a| a.set_color.clone());
                     let notify_preset = notify.clone();
                     let preset = *preset;
+                    let key_set = set_color.clone();
+                    let key_notify = notify_preset.clone();
                     let drag = DragHandler::from_erased(move |mut st: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
                         if d.phase != Phase::Down {
                             return;
@@ -527,8 +618,22 @@ impl<'a> ColorPicker<'a> {
                             notify(preset).call(st, tx);
                         }
                     });
+                    let key_handler = KeyHandler::from_erased(move |mut st: StateAccess<'_>, ev: &KeyEvent, tx: &mut Tx| -> bool {
+                        let activate = matches!(ev.key, Key::Enter) || matches!(&ev.key, Key::Text(text) if text == " ");
+                        if !activate {
+                            return false;
+                        }
+                        if let Some(set_color) = &key_set {
+                            set_color(preset).call(st.reborrow(), tx);
+                        }
+                        if let Some(notify) = &key_notify {
+                            notify(preset).call(st, tx);
+                        }
+                        true
+                    });
                     swatch = swatch
                         .on_drag_handler(drag)
+                        .on_key_handler(key_handler)
                         .focusable(true)
                         .focus_group_item(false)
                         .hover_scale(1.08)

@@ -24,6 +24,39 @@
 - **Steps**：可点击步骤标题增加圆角悬停反馈。
 - **List / Table / Tree / TreeTable / Accordion / Tabs / Transfer**：可交互行、折叠头、标签、关闭按钮与 Transfer 列表项补充按压填充反馈；Kanban 泳道左右移动箭头补充按压反馈。
 - **Gallery**：`advanced` 页接入 `TimelineEditor::on_seek` 与 `MediaViewer::on_reset`。
+- **输入类组件聚焦样式**：TextInput / TextArea / PasswordInput / SearchInput / NumberInput / MaskedInput / TagsInput / Select 搜索框 / DataGrid 与 Table 搜索、筛选及内联编辑 / CodeEditor / RichTextEditor / ShortcutRecorder / FindBar 聚焦时直接让输入框自身 1px 边框变色（`focus_within_ring(1.0, -1.0, …)`），不再在边框外多画一圈焦点环。
+- **Popover**：默认改为非模态，新增 `.modal(bool)` / `.focus_return(bool)` 可切换焦点圈闭与归还；ConfirmDialog / Popconfirm / Tour / Drawer 的关闭与禁用语义同步收紧。
+- **Form**：`ValidateOn` 生效（Change 即时校验、Submit 首次提交前静默）；`FormState::submitting` 驱动提交按钮 loading / 禁用；`FormList` 新增 `.min_rows(n)`；`FormItem` 默认值改为空文本；新增 `FormState::revalidate_field_in`。
+- **Rating / SplitView / Labels**：Rating 支持键盘调整；SplitView 分隔条可聚焦并用方向键 / Home / End 调整；`Labels` 新增 `resize_panes`。
+
+### Fixed
+
+- **图标**：`rune-icons` 的 `ALL` 补全缺失的 35 个图标（共 101 个），`by_name` / `IconRegistry` 现可查找全部图标。
+- **Theme**：`Theme::from_kit` 使用 `bg_accent` 映射强调色（此前误用 `bg_contrast`），并派生 `text_on_accent`。
+- **TextArea / Mentions**：内部编辑器撑满整块输入区域，TextArea 外层补 `role="textbox"`，点击任意行或留白均可聚焦并定位光标。
+- **OTPInput**：补上 `.with_edits(self.edits)`，修复输入、`on_change` 与 `on_complete` 全部失效；`numeric()` 与 `on_edit()` 调用顺序不再影响行为。
+- **NumberInput**：禁用 / 只读时 scrub 不再改值；步进按钮禁用态标记 `disabled`；`on_value` 可先于 `on_edit` 注册。
+- **DatePicker**：选择日期后自动关闭弹层；`Date::label` 防御非法月份。
+- **TagsInput**：`read_only` 不再降级为禁用；达到 `max` 后阻止继续提交；标签与移除按钮 key 按内容稳定且支持重复项。
+- **Transfer**：勾选与全选也触发 `on_change`；禁用项始终留在左栏。
+- **Upload**：未绑定 `on_retry` / `on_remove` 时不再渲染空按钮，禁用态禁用重试 / 删除；拖拽区角色改为 `group`。
+- **ColorPicker**：SV 区、色相 / 透明度滑条与预设色块支持方向键、Home / End、Enter / Space；Hex 输入触发 `on_change`。
+- **MonthPicker / YearPicker**：仅绑定 `on_state` 时单元格也可点击；不可用日期 / 年份保留在 a11y 树中并标记禁用。
+- **Form**：`set_error(s)` 写入的异步 / 服务端错误立即可见；`Rule::same_as` 目标缺失时判定失败；loading 时取消按钮禁用。
+- **Rating**：支持方向键 / Home / End / Enter / Space 调整；半星与禁用 / 只读态保留 a11y，读屏名称采用 `value_text`。
+- **Slider / RangeSlider**：步长小数位精确格式化（0.25、0.05 等）；刻度不越过范围；区间滑块按 clamp 后的值绘制手柄与填充。
+- **SplitView**：`min_ratio > max_ratio` 不再 panic；分隔条支持键盘调整。
+- **Breadcrumb**：`icon()` 作用于随后添加的项；省略折叠后分隔符完整；内部 key 加组件前缀。
+- **key_slug**：保留非 ASCII 字符并为纯符号生成稳定哈希，中文 / 符号 ID 不再产生空 key。
+- **Markdown**：修复 `#hashtag`、孤立 `|` 行或关闭 headings / tables 选项时的死循环；多个表格 key 唯一。
+- **QRCode**：格式信息在数据位放置前写入并预留，修复数据模块被覆盖导致无法扫码；静区改为标准 4 模块；错误态跟随主题。
+- **TreeTable**：修复 `on_select` 处理器被丢弃、行选择永不触发的问题。
+- **Table**：列聚合自动显示页脚；分组前按分组列稳定排序，组计数使用过滤后全集。
+- **DataGrid**：初始隐藏列可在设置面板恢复；混合文本 / 数值列使用统一比较；未提供 `row_key` 时使用行索引兜底；内联编辑 Esc / Enter / Tab 归还焦点，边界 Tab 不再丢焦点。
+- **Card**：仅设置 `description` 时也渲染头部描述。
+- **ConfirmDialog / Popconfirm / Tour / LoadingOverlay / Drawer**：未设 `on_confirm` 时确认按钮走关闭回退；loading 时 Esc 不关闭；无 handler 的按钮禁用；Tour 合并双层遮罩并支持 Esc；`LoadingOverlay::delay_ms` 通过入场延迟生效；Drawer 正文可滚动。
+- **CodeEditor / RichTextEditor / DiffView / Gantt / EventCalendar / Kanban / AnsiLog**：`indent()` 与 `on_edit()` 顺序无关；行数按换行计；未绑定 `on_edit` 时工具栏禁用；Diff 文件头仅在 hunk 外识别且行号正确重置；Gantt 负起始日裁剪；事件日历月份越界不再 panic 且日期 / 事件 key 唯一；Kanban 按钮 key 加看板前缀；ANSI SGR 支持多参数并忽略非 `m` CSI。
+- **Charts**：常量数据居中显示；LineChart 校验非法 `y_range`；BarChart 支持负值与缺失标签对齐；空 Pie / Donut 不再画成方块；Heatmap 全等 / 负值 / NaN 不再产生 NaN 且单元格文字按对比度选色；Radar 轴标签补齐；Sparkline 新增 `.key()` 且缺失点保留横坐标。
 
 ### Removed
 
