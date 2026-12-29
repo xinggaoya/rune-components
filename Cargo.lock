@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "rune-components"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rune",
  "rune-headless",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "rune-gallery"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rune",
  "rune-components",
@@ -382,7 +382,7 @@ source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f7
 
 [[package]]
 name = "rune-icons"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rune",
 ]
@@ -786,7 +786,7 @@ source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f7
 
 [[package]]
 name = "rune-tokens"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rune",
  "rune-kit-core",
@@ -849,6 +849,17 @@ version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "rune-web-preview"
+version = "0.3.0"
+dependencies = [
+ "rune",
+ "rune-components",
+ "rune-icons",
+ "rune-tokens",
+ "wasm-bindgen",
 ]
 
 [[package]]

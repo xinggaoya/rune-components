@@ -45,6 +45,7 @@ pub struct TagsInput<'a> {
     size: ControlSize,
     width: Option<f32>,
     max: Option<usize>,
+    allow_duplicates: bool,
     invalid: bool,
     disabled: bool,
     read_only: bool,
@@ -69,6 +70,7 @@ impl<'a> TagsInput<'a> {
             size: ControlSize::Regular,
             width: None,
             max: None,
+            allow_duplicates: false,
             invalid: false,
             disabled: false,
             read_only: false,
@@ -120,6 +122,12 @@ impl<'a> TagsInput<'a> {
         self
     }
 
+    /// Allows the same tag text more than once (default `false`: duplicates are ignored).
+    pub fn allow_duplicates(mut self, allow: bool) -> Self {
+        self.allow_duplicates = allow;
+        self
+    }
+
     pub fn invalid(mut self, invalid: bool) -> Self {
         self.invalid = invalid;
         self
@@ -149,10 +157,55 @@ impl<'a> TagsInput<'a> {
 
         let tags_snapshot: Vec<String> = self.tags.to_vec();
         let max = self.max;
+        let allow_duplicates = self.allow_duplicates;
         let lens_key = lens.clone();
+        let add_list_key = add_list.clone();
+        let add_list_change = add_list.clone();
+        let tags_for_change = tags_snapshot.clone();
+        let lens_change = lens.clone();
+        self.edits.change(move |s: &mut S, tx: &mut Tx| {
+            let draft = lens_change(s).text.clone();
+            if !draft.contains(',') && !draft.contains('\n') {
+                return;
+            }
+            let trailing = draft.ends_with(',') || draft.ends_with('\n');
+            let mut tokens: Vec<String> = draft
+                .split([',', '\n'])
+                .map(|t| t.trim().to_owned())
+                .filter(|t| !t.is_empty())
+                .collect();
+            if !trailing {
+                tokens.pop();
+            }
+            if tokens.is_empty() {
+                return;
+            }
+            let keep = draft.rsplit([',', '\n']).next().unwrap_or("").trim_start().to_owned();
+            let mut seen = tags_for_change.clone();
+            for token in tokens {
+                if !allow_duplicates && seen.contains(&token) {
+                    continue;
+                }
+                if max.is_some_and(|limit| seen.len() >= limit) {
+                    break;
+                }
+                let current = add_list_change.borrow().clone();
+                for listener in current {
+                    listener(s, &token, tx);
+                }
+                seen.push(token);
+            }
+            let edit = lens_change(s);
+            edit.replace_text(keep.clone());
+            edit.set_caret(keep.len());
+            tx.instant();
+        });
         self.edits.key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| {
             let commit = |s: &mut S, tx: &mut Tx, text: String| {
-                let current = add_list.borrow().clone();
+                if !allow_duplicates && tags_snapshot.iter().any(|tag| tag == &text) {
+                    return;
+                }
+                let current = add_list_key.borrow().clone();
                 for listener in current {
                     listener(s, &text, tx);
                 }
@@ -196,11 +249,10 @@ impl<'a> TagsInput<'a> {
     /// Called with a trimmed tag when Enter or comma commits it. Call after [`TagsInput::on_edit`].
     pub fn on_add<S: 'static>(mut self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
         let f: Rc<dyn Fn(&mut S, &str, &mut Tx)> = Rc::new(f);
-        if let Some(slot) = &self.add_list {
-            if let Some(list) = slot.downcast_ref::<AddList<S>>() {
+        if let Some(slot) = &self.add_list
+            && let Some(list) = slot.downcast_ref::<AddList<S>>() {
                 list.borrow_mut().push(f.clone());
             }
-        }
         let f2 = f.clone();
         self.on_add_factory = Some(factory(move |s, tag, tx| f2(s, tag, tx)));
         self
@@ -209,11 +261,10 @@ impl<'a> TagsInput<'a> {
     /// Called with a tag when its remove button is pressed (or Backspace removes the last one).
     pub fn on_remove<S: 'static>(mut self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
         let f: Rc<dyn Fn(&mut S, &str, &mut Tx)> = Rc::new(f);
-        if let Some(slot) = &self.remove_list {
-            if let Some(list) = slot.downcast_ref::<RemoveList<S>>() {
+        if let Some(slot) = &self.remove_list
+            && let Some(list) = slot.downcast_ref::<RemoveList<S>>() {
                 list.borrow_mut().push(f.clone());
             }
-        }
         let f2 = f.clone();
         self.on_remove_factory = Some(factory(move |s, tag, tx| f2(s, tag, tx)));
         self
@@ -294,8 +345,8 @@ impl<'a> TagsInput<'a> {
                 .radius(t.radius.sm)
                 .fill(c.accent_soft)
                 .child(text(tag.clone()).font(t.typography.small).color(c.text_accent));
-            if let Some(factory) = &self.on_remove_factory {
-                if !self.disabled {
+            if let Some(factory) = &self.on_remove_factory
+                && !self.disabled {
                     let mut acts = Acts::new();
                     acts.press_handler(factory(tag.clone()));
                     let side = 16.0;
@@ -311,7 +362,6 @@ impl<'a> TagsInput<'a> {
                         .child(glyph(x, 10.0, c.text_accent));
                     chip = chip.child(acts.apply(button.focusable(true).press_on_return(), true));
                 }
-            }
             box_el = box_el.child(chip);
         }
 

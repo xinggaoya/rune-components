@@ -32,6 +32,7 @@ impl Collapse {
     pub fn build(self, t: &Theme) -> El {
         let anim = self.anim.unwrap_or_else(|| t.motion.disclosure.into());
         let inner = self.child.unwrap_or_else(el);
+        let inner = if self.open { inner } else { inner.disabled(true).a11y_hidden() };
         el().key("collapse").w_full().clip_y().animated_height_auto(self.open, anim).child(inner)
     }
 }

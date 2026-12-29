@@ -216,11 +216,10 @@ impl<'a> MaskedInput<'a> {
     /// Called after every edit with the masked text: `(state, text, tx)`. Call after
     /// [`MaskedInput::on_edit`].
     pub fn on_change<S: 'static>(self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
-        if let Some(slot) = &self.change_listeners {
-            if let Some(list) = slot.downcast_ref::<ChangeList<S>>() {
+        if let Some(slot) = &self.change_listeners
+            && let Some(list) = slot.downcast_ref::<ChangeList<S>>() {
                 list.borrow_mut().push(Rc::new(f));
             }
-        }
         self
     }
 

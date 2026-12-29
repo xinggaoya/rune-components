@@ -162,7 +162,7 @@ impl Popover {
             .placement(self.placement)
             .gap(self.gap)
             .wrap_trigger(false)
-            .label(self.title.clone().unwrap_or_else(|| "Popover".to_owned()));
+            .label(self.title.clone().unwrap_or_else(|| t.labels.popover.clone()));
         if let Some(description) = &self.description {
             pop = pop.description(description.clone());
         }

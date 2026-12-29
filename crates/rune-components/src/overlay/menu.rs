@@ -565,7 +565,7 @@ impl Dropdown {
             .placement(self.placement)
             .gap(6.0)
             .wrap_trigger(false)
-            .label(self.label.clone().unwrap_or_else(|| "Menu".to_owned()))
+            .label(self.label.clone().unwrap_or_else(|| t.labels.menu.clone()))
             .transition(Transition::scale(0.97))
             .content(panel);
         if let Some(trigger) = self.trigger {

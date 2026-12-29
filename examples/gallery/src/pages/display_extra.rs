@@ -168,6 +168,7 @@ pub fn view(s: &State, t: &Theme) -> El {
                     })
                     .on_column_settings(|s: &mut State, action, _| match action {
                         DataGridColumnAction::ToggleVisible(column) => s.extra.grid.toggle_column(&column),
+                        DataGridColumnAction::MoveColumn(column, delta) => s.extra.grid.move_column(&column, delta),
                         DataGridColumnAction::SetMenuOpen(open) => s.extra.grid.set_columns_open(open),
                     })
                     .editing(

@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/rune-tokens", "crates/rune-icons", "crates/rune-components", "examples/gallery"]
+members = ["crates/rune-tokens", "crates/rune-icons", "crates/rune-components", "examples/gallery", "examples/web-preview"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
-license = "MIT"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
@@ -14,6 +14,7 @@ rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfc
 rune-tokens = { path = "crates/rune-tokens" }
 rune-icons = { path = "crates/rune-icons" }
 rune-components = { path = "crates/rune-components" }
+wasm-bindgen = "0.2"
 
 [profile.dev]
 debug = "line-tables-only"

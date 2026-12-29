@@ -435,7 +435,7 @@ impl IconButton {
         let mark = if self.loading { &rune_icons::LOADER } else { self.icon };
         visual = visual.child(glyph(mark, icon_sz, tint));
 
-        let label = if self.label.trim().is_empty() { "Button".to_owned() } else { self.label.clone() };
+        let label = if self.label.trim().is_empty() { t.labels.button.clone() } else { self.label.clone() };
         let acts = if self.loading { Acts::new() } else { self.acts };
         let mut el = HeadlessButton::new(visual).label(label.clone()).disabled(self.disabled || self.loading);
         if let Some(help) = &self.help {

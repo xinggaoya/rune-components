@@ -11,7 +11,7 @@ mod scale;
 mod theme;
 mod typography;
 
-pub use color::{Palette, PaletteSeed, StatusPalette, Tone, ToneColors};
+pub use color::{Palette, PaletteSeed, StatusPalette, Tone, ToneColors, readable_ink};
 pub use labels::Labels;
 pub use scale::{BySize, ControlSize, Elevation, ElevationLevel, Metrics, Motion, Radius, Spacing};
 pub use theme::Theme;

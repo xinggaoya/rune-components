@@ -3,5 +3,5 @@
 mod misc;
 mod tabs;
 
-pub use misc::{Breadcrumb, Pagination, Sidebar, SidebarItem, StepItem, Steps};
-pub use tabs::{TabItem, Tabs};
+pub use misc::{Breadcrumb, Pagination, Sidebar, SidebarItem, Sidenav, StepItem, Steps};
+pub use tabs::{TabItem, TabStrip, Tabs};

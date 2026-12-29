@@ -120,8 +120,7 @@ mod tests {
 
     #[test]
     fn gallery_pages_scroll_with_the_wheel() {
-        let mut state = State::default();
-        state.page = Page::DisplayExtra;
+        let state = State { page: Page::DisplayExtra, ..Default::default() };
         let mut rt = Runtime::new(state, view::view, (1280.0, 860.0), Env::new(true, 1.0));
         rt.frame(0.0);
         let before = rt.presented("account").expect("descriptions panel is drawn").0;
@@ -136,8 +135,7 @@ mod tests {
 
     #[test]
     fn gallery_scroll_bar_follows_wheel_and_drag() {
-        let mut state = State::default();
-        state.page = Page::DisplayExtra;
+        let state = State { page: Page::DisplayExtra, ..Default::default() };
         let mut rt = Runtime::new(state, view::view, (1280.0, 860.0), Env::new(true, 1.0));
         rt.check_live_only(false);
         rt.frame(0.0);

@@ -174,7 +174,8 @@
 | ✅ v0.1.0 | P0 全部组件行 + Gallery + 官网 + 本文档 | 已完成 |
 | ✅ v0.2.0 | P0 细节补齐（复制 / 计数 / 刻度 / 分组 / 虚拟滚动 / 子菜单 / 拖拽重排 / 计时进度 / Table 进阶）+ P1–P3 全部组件 + 动效对齐 + DataGrid | 已完成（2026-12-28） |
 | ✅ v0.3.0 | 滚动条交互与动效、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线、Upload 系统文件选择器、BackTop 滚动观察、GitHub Actions CI 接入 | 已完成（2026-12-29） |
-| ⏭ 后续增强 | DataGrid 列重排 / 冻结列 / 导出 / 服务端管线、CodeEditor 代码折叠、RichTextEditor 表格与嵌入块、Charts 缩放与其余图表悬停、快照 diff | v0.4 |
+| ✅ v0.3.x | 后续增强：DataGrid 列重排 / 冻结列 / 导出 / 服务端分页、CodeEditor 折叠、RichTextEditor 表格 / 图片 / 嵌入、Calendar 三视图 / 禁用日期、TimePicker 12 小时三列、Upload 校验、无障碍与键盘补齐、clippy 清零（2026-12-29） | 已完成 |
+| ⏭ 后续增强 | Charts 缩放与其余图表悬停、快照 diff、i18n 语言包、主题包 | v0.4 |
 | ⏭ 工程化 | Ubuntu CI 矩阵与系统依赖、`cargo doc` 发布、i18n 语言包、主题包 | 随 v0.4 |
 
 每项进入开发前需回到设计文档 §5 核对范围，并遵守 §4 流程。
@@ -203,7 +204,7 @@
 ## 11. 下一步（未来 4 周）
 
 1. 为 CI 补充 Ubuntu 矩阵（安装 X11 / Wayland / fontconfig 等构建依赖）并接入 cargo 缓存；
-2. 启动 v0.4 增强：DataGrid 列重排 / 冻结列 / 导出、CodeEditor 代码折叠、RichTextEditor 表格与嵌入块；
+2. 启动 v0.4 增强：Charts 缩放与其余图表悬停、快照 diff、i18n 语言包与主题包；
 3. 快照 diff：将 `target/snaps/` 白名单快照与上一版对比，纳入发布检查单；
 4. 官网增加版本化更新记录页（由 CHANGELOG 同步生成），并接入静态托管预览地址；
 5. 月度复盘本计划，更新 §8 路线图与 §2 文档表。

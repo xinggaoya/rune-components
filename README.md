@@ -2,7 +2,7 @@
 
 一套完全基于 [Rune](https://github.com/anomalyco/rune) 的 `El` 树与框架能力构建的通用组件库：自研 design tokens、图标集与完整组件体系（设计文档 §5 的 P0–P3 全部组件行），不依赖 `rune-kit`；行为原语（焦点圈闭、浮层定位、点击外部 / Esc 关闭、文本域无障碍语义）复用官方 `rune-headless`，并提供 `rune-tokens` 的 `kit` feature 把现有 `rune-kit` 主题导入为 `Theme`。
 
-- 仓库：<https://github.com/xinggaoya/rune-components>（MIT License）
+- 仓库：<https://github.com/xinggaoya/rune-components>（Apache-2.0 License）
 - 设计文档：[`docs/component-library-design.md`](docs/component-library-design.md)
 - 维护流程：[`docs/maintenance-plan.md`](docs/maintenance-plan.md)
 - 官网（本地预览）：`node website/serve.mjs`
@@ -17,15 +17,19 @@ rune-components/               # 仓库根目录即组件库 workspace
 ├── docs/
 │   ├── component-library-design.md  # 组件库设计文档
 │   └── maintenance-plan.md    # 维护文档计划：文档体系、维护节奏、变更流程、发布与官网维护
-├── scripts/check.sh           # 统一质量门禁（单测 + kit 互操作 + gallery 回归 + 官网校验）
+├── scripts/
+│   ├── check.sh               # 统一质量门禁（单测 + kit 互操作 + gallery 回归 + 官网校验）
+│   └── web-preview.mjs        # 构建 rune-web-preview wasm 并本地预览
 ├── crates/
 │   ├── rune-tokens/           # Theme：Palette / Typography / Radius / Spacing / Elevation / Motion / Metrics / Labels
 │   │                          #   内置 Aurora Light / Dark、from_palette(PaletteSeed)、from_kit(&Kit)（feature = "kit"）
 │   ├── rune-icons/            # 101 个 16px 描边图标（rune::Icon 静态量）+ ALL / by_name / IconRegistry
 │   └── rune-components/       # 原语 + 全部组件（按域拆分为模块）
-├── examples/gallery/          # 组件画廊（14 个页面 × 明暗主题、40 个无头场景）
-│   ├── scripts/               # --script 交互回归脚本（15 条）
-│   └── check.mjs              # 交互回归 runner：运行脚本并断言输出
+├── examples/
+│   ├── gallery/               # 组件画廊（14 个页面 × 明暗主题、40 个无头场景）
+│   │   ├── scripts/           # --script 交互回归脚本（15 条）
+│   │   └── check.mjs          # 交互回归 runner：运行脚本并断言输出
+│   └── web-preview/           # Web 端启动预览示例（wasm32 + wasm-bindgen,桌面与浏览器共用视图）
 └── website/                   # 零依赖静态官网（首页 / 组件目录 / 指南 / 维护计划）
     ├── assets/                # 由 sync-assets.mjs 从 Gallery 快照同步
     ├── data/components.js     # 组件清单（127 项 / 10 分类）
@@ -201,6 +205,8 @@ git clone https://github.com/xinggaoya/rune-components.git
 cd rune-components
 
 cargo run -p rune-gallery      # 桌面组件画廊（14 页 × 明暗主题）
+cargo run -p rune-web-preview  # Web 预览示例（桌面窗口）
+node scripts/web-preview.mjs   # 构建 wasm 并在 http://127.0.0.1:4174/ 预览
 cargo test --workspace         # 单测
 bash scripts/check.sh          # 全量门禁（需 Git Bash / POSIX shell + Node）
 node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
@@ -214,21 +220,21 @@ node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
 
 **Actions（操作）**：`Button`（Primary/Secondary/Soft/Outline/Ghost/Danger/Link × 5 尺寸，icon、loading、disabled、shortcut、按压缩放）、`IconButton`、`Link`、`SegmentedControl`、`ToggleGroup`、`ButtonGroup`、`SplitButton`、`CopyButton`（复制后图标交叉淡入为对勾）。
 
-**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all、勾选标记缩放过渡）、`RadioGroup`（选中圆点过渡）、`Switch`（滑块弹簧位移）、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap；Slider 悬停 / 拖动数值气泡）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制）、`FindBar`（查找条）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器）、`Mentions`（@ 提及 + `mention_query`）。
+**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、粘贴拆分、去重、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all、勾选标记缩放过渡）、`RadioGroup`（选中圆点过渡）、`Switch`（滑块弹簧位移）、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap；Slider 悬停 / 拖动数值气泡）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制与冲突校验）、`FindBar`（查找条，Esc 关闭 / Enter 下一项 / Shift+Enter 上一项）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器 + 数量 / 大小校验）、`Mentions`（@ 提及 + `mention_query`）。
 
-**Selectors & Date/Time（选择器与日期时间）**：`Select`、`MultiSelect`、`Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动）、`Cascader`、`TreeSelect`、`Calendar`、`DatePicker`、`DateRangePicker`、`TimePicker`、`DateTimePicker`、`MonthPicker`、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
+**Selectors & Date/Time（选择器与日期时间）**：`Select`、`MultiSelect`、`Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动）、`Cascader`、`TreeSelect`、`Calendar`（日 / 月 / 年三视图）、`DatePicker` / `DateRangePicker` / `DateTimePicker`（禁用日期、月 / 年切换）、`TimePicker`（12 小时制 1–12 + AM/PM 三列）、`MonthPicker`、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
 
-**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`、`Tree / TreeTable`、`Carousel`（指示点宽度过渡）、`QRCode`、`Watermark`、`CodeBlock`、`Markdown`、`DataGrid`（类型化列、快速搜索、排序、聚合、分页、多选、列宽拖拽、列设置面板、内联编辑）。
+**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）。
 
 **Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
 
-**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`、`Popconfirm`、`HoverCard`、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`、`Tooltip`、`Popover`。
+**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`（拖拽手柄与档位吸附）、`Popconfirm`、`HoverCard`（打开 / 关闭延迟与悬停桥接）、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`、`Tooltip`、`Popover`。
 
 **Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`（`scroll_to(key)` 平滑回顶，配合 `ScrollArea::on_scroll` 观察显隐）、`NavigationStack / MasterDetail`。
 
 **Charts（图表）**：`LineChart / AreaChart`（悬停十字线、系列标记与 tooltip）、`BarChart`（分组 / 堆叠，悬停高亮带与 tooltip）、`PieChart / DonutChart`、`ScatterChart`、`RadarChart`、`Heatmap`、`Gauge`、`Sparkline`。
 
-**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`（行号、语法高亮、自动缩进、Tab 行缩进 / 反缩进、括号与引号自动配对）、`RichTextEditor`（基于 Rune 富文本模型的所见即所得编辑：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表）、`Kanban`、`EventCalendar`、`Gantt`、`NodeGraph`、`TimelineEditor`（标尺点击 / 拖动 seek）、`MediaViewer`（`on_reset` 与双击复位）、`DiffView`、`AnsiLog`（+ `ansi_spans`）。
+**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`（行号同步滚动、语法高亮、自动缩进、Tab 行缩进 / 反缩进、括号与引号自动配对、代码折叠）、`RichTextEditor`（基于 Rune 富文本模型的所见即所得编辑：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表 / 表格 / 图片 / 嵌入块）、`Kanban`、`EventCalendar`、`Gantt`（依赖连线）、`NodeGraph`、`TimelineEditor`（标尺点击 / 拖动 seek）、`MediaViewer`（`on_reset` 与双击复位）、`DiffView`（unified / split）、`AnsiLog`（过滤 / 搜索 / `ansi_spans`）。
 
 ### 动效与交互细节
 
@@ -253,15 +259,14 @@ node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
 
 ### 边界说明
 
-- `DataGrid` 为客户端管线；列宽拖拽、列设置面板与内联编辑已支持，列重排 / 冻结列 / 导出 / 服务端查询仍在路线图中。
-- `RichTextEditor` 基于 Rune 富文本 `TextEdit`（marks / blocks）实现所见即所得，绑定请使用 `TextEdit::new(..).rich()` 或 `TextEdit::from_html(..)`；表格与嵌入块暂未提供。`CodeEditor` 提供行号、语法高亮、自动缩进与括号配对，代码折叠在路线图中。
-- `Upload` 通过 `.pick()` 接入系统文件对话框（受 `multiple` 与 `accept` 过滤，所选路径与拖拽共用 `on_drop`）；Web / 移动端等无本地路径选择器的平台返回错误时不改变列表。
-- `BackTop` 的显隐由 `ScrollArea::on_scroll` 或应用状态驱动，`LoadingOverlay` 的延迟由应用状态驱动。
+- `DataGrid` 支持客户端筛选 / 多列排序 / 分页 / 聚合，也可通过 `.server_rows(total)` 配合 `on_sort` / `on_page` 接管服务端分页；列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出与内联编辑均可用。
+- `RichTextEditor` 基于 Rune 富文本 `TextEdit`（marks / blocks），绑定请使用 `TextEdit::new(..).rich()` 或 `TextEdit::from_html(..)`；工具栏支持表格模板插入、图片与嵌入块 pill。`CodeEditor` 提供行号同步滚动、语法高亮、自动缩进、括号配对与基于 concealed 区间的真实折叠（`.folding(false)` 可关闭）。
+- `Upload` 通过 `.pick()` 接入系统文件对话框（受 `multiple` 与 `accept` 过滤，所选路径与拖拽共用 `on_drop`）；Web / 移动端等无本地路径选择器的平台返回错误时不改变列表。`.max_files()` / `.max_file_size()` 提供行内与汇总校验反馈。
+- `BackTop` 的显隐由 `ScrollArea::on_scroll` 或应用状态驱动，`LoadingOverlay` 的延迟由应用状态驱动；`Carousel::autoplay(seconds)` 由 `CarouselAutoplay::poll` 配合 `AppSpec::poll` 驱动。
 - `QRCode` 支持字节模式、ECC L、版本 1–6（最多 134 字节）；`Markdown` 不渲染原始 HTML。
 - `Cascader` 无搜索过滤；`Charts` 的 `LineChart / AreaChart / BarChart` 支持悬停十字线 / 高亮带与 tooltip，其余图表为静态矢量渲染。
 - `Toast` / `Notification` 的自动消失由应用配合 `Timeout` 与 `AppSpec::poll` 驱动，组件渲染计时进度条。
 - `TextArea` 的 `max_rows` 内部滚动由文本输入自身处理，不叠加 overlay 滚动条。
-
 ## Gallery
 
 ```sh
@@ -290,6 +295,28 @@ cargo run -p rune-gallery -- --scene navigation \
 | `feedback.json` | feedback | ConfirmDialog 确认、Drawer 应用操作 |
 | `table-advanced.json` | layout | 高级 Table 排序后翻页、分组与范围摘要 |
 | `data-grid.json` | display-extra | DataGrid 列设置开关与隐藏列、Enter / Tab / Esc 内联编辑、列宽拖拽 / 双击复位 / 再次拖拽 |
+
+## Web 预览示例
+
+`examples/web-preview`（包名 `rune-web-preview`）是组件库的浏览器启动预览示例：同一份视图在桌面窗口与浏览器中渲染，包含 `TextInput`、`Button`、`Alert`、`Card`、`Checkbox`、`Switch`、`Badge`、`Progress` 与明暗主题切换。
+
+```sh
+node scripts/web-preview.mjs                # 构建 wasm（debug）并启动 http://127.0.0.1:4174/
+node scripts/web-preview.mjs --release      # 使用 release 配置构建
+node scripts/web-preview.mjs --port 8080    # 指定端口
+node scripts/web-preview.mjs --build-only   # 仅构建到 target/web-preview/
+node scripts/web-preview.mjs --serve-only   # 仅预览已有构建
+cargo run -p rune-web-preview               # 原生桌面窗口运行同一视图
+```
+
+首次构建需要 `wasm32-unknown-unknown` 目标与匹配 `Cargo.lock`（0.2.131）的 wasm-bindgen CLI：
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+```
+
+脚本执行 `cargo build -p rune-web-preview --target wasm32-unknown-unknown` 与 `wasm-bindgen --target web` 生成 `target/web-preview/`（`app.js` / `app_bg.wasm` / `snippets/`），复制 `examples/web-preview/web/index.html` 并通过内置 Node 静态服务提供（`.wasm` 为 `application/wasm`）。入口为 `#[wasm_bindgen(start)]` 的 `start()`，内部调用 `rune::run(AppSpec::new(..))`。
 
 ## 官网与维护
 

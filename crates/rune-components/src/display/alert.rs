@@ -144,6 +144,7 @@ impl Alert {
             AlertAppearance::Callout => (t.colors.surface, Some(t.colors.border_subtle), Some(tc.solid)),
         };
 
+        let urgent = matches!(self.tone, Tone::Danger | Tone::Warning);
         let mut root = row()
             .key("alert")
             .w_full()
@@ -153,6 +154,8 @@ impl Alert {
             .radius(t.radius.lg)
             .fill(fill)
             .clip_rounded(t.radius.lg)
+            .role(if urgent { "alert" } else { "status" })
+            .live_region(if urgent { rune::LiveRegion::Assertive } else { rune::LiveRegion::Polite })
             .transition(Transition::offset(0.0, -8.0));
         if let Some(border) = border {
             root = root.border(1.0, border);

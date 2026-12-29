@@ -33,6 +33,15 @@ pub(crate) fn icon_gap(size: ControlSize) -> f32 {
 /// How long a copy confirmation (icon cross-fade and tooltip) stays visible.
 pub(crate) const COPIED_HOLD: Duration = Duration::from_millis(1400);
 
+/// Replaces `{name}` placeholders in a [`rune_tokens::Labels`] template.
+pub(crate) fn fill_template(template: &str, pairs: &[(&str, &str)]) -> String {
+    let mut out = template.to_owned();
+    for (token, value) in pairs {
+        out = out.replace(token, value);
+    }
+    out
+}
+
 /// Icon button that copies `text` to the clipboard and cross-fades to a check mark for a moment.
 /// `extra` runs after the copy (for example to raise a toast).
 pub(crate) fn copy_button(

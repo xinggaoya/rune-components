@@ -5,6 +5,8 @@ use rune::shape::Shape;
 use rune::{Color, El, el, text};
 use rune_tokens::Theme;
 
+use crate::style::fill_template;
+
 /// Modules of quiet zone on each side of the code.
 const QUIET_ZONE: usize = 4;
 
@@ -68,12 +70,8 @@ pub fn encode_qr(text: &str) -> Option<QrMatrix> {
     }
     let capacity_bits = spec.data * 8;
     let terminator = (capacity_bits - bits.len()).min(4);
-    for _ in 0..terminator {
-        bits.push(false);
-    }
-    while bits.len() % 8 != 0 {
-        bits.push(false);
-    }
+    let target = (bits.len() + terminator).div_ceil(8) * 8;
+    bits.resize(target.min(capacity_bits), false);
     let mut data: Vec<u8> = bits.chunks(8).map(|chunk| chunk.iter().fold(0u8, |acc, b| (acc << 1) | u8::from(*b))).collect();
     let mut pad = [0xECu8, 0x11].into_iter().cycle();
     while data.len() < spec.data {
@@ -156,7 +154,7 @@ pub fn encode_qr(text: &str) -> Option<QrMatrix> {
 
     // ---- format information: ECC L (01), mask 0 (000) ----
     // Written before data placement so both copies are reserved and never overwritten by data.
-    let data_format = (0b01 << 3) | 0b000;
+    let data_format = 0b01 << 3;
     let mut rem = data_format << 10;
     for i in (10..=14).rev() {
         if (rem >> i) & 1 == 1 {
@@ -314,21 +312,22 @@ impl QRCode {
                 .radius(t.radius.md)
                 .fill(t.colors.surface)
                 .border(1.0, t.colors.border)
-                .child(text("QR data too long").font(t.typography.caption).color(t.colors.text_muted));
+                .child(text(t.labels.qr_too_long.clone()).font(t.typography.caption).color(t.colors.text_muted));
         };
-        let ink = self.color.map(|c| c.alpha(1.0)).unwrap_or_else(|| rune::hex("#0d0f17").unwrap_or(Color::BLACK));
+        let ink = self.color.map(|c| c.alpha(1.0)).unwrap_or(t.colors.text);
         let n = matrix.size();
         let radius = if self.rounded { self.size * 0.08 } else { 0.0 };
         let padding = self.padding.min((self.size - 8.0).max(0.0) * 0.5);
         let inner = (self.size - padding * 2.0).max(1.0);
-        let el = el()
+
+        el()
             .key(self.key.unwrap_or_else(|| "qrcode".to_owned()))
             .size(self.size, self.size)
             .padding(padding)
             .radius(radius)
-            .fill(Color::WHITE)
+            .fill(t.colors.surface)
             .role("img")
-            .label(format!("QR code: {}", self.data))
+            .label(fill_template(&t.labels.qr_code, &[("{data}", &self.data)]))
             .shape_with(move |[w, h], _scale| {
                 let side = (w - 0.0).min(h) - 0.0;
                 let module = (inner.min(side) / n as f32).max(0.01);
@@ -346,8 +345,7 @@ impl QRCode {
                     }
                 }
                 shape
-            });
-        el
+            })
     }
 }
 

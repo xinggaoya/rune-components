@@ -26,6 +26,7 @@ pub struct Select<'a> {
     placement: Placement,
     popup_width: Option<f32>,
     max_height: f32,
+    row_height: f32,
     search_edit: Option<&'a TextEdit>,
     edits: EditActs,
     on_toggle: Option<Rc<dyn Fn(&mut Acts)>>,
@@ -47,6 +48,7 @@ impl<'a> Select<'a> {
             placement: Placement::BottomStart,
             popup_width: None,
             max_height: 260.0,
+            row_height: 36.0,
             search_edit: None,
             edits: EditActs::new(),
             on_toggle: None,
@@ -97,6 +99,12 @@ impl<'a> Select<'a> {
     /// Maximum popup list height before scrolling (default 260).
     pub fn max_height(mut self, height: f32) -> Self {
         self.max_height = height.max(80.0);
+        self
+    }
+
+    /// Estimated row height for virtualized option lists (default 36).
+    pub fn row_height(mut self, height: f32) -> Self {
+        self.row_height = height.clamp(24.0, 64.0);
         self
     }
 
@@ -189,7 +197,7 @@ impl<'a> Select<'a> {
             .placement(self.placement)
             .gap(4.0)
             .wrap_trigger(false)
-            .label(self.label.clone().unwrap_or_else(|| "Options".to_owned()))
+            .label(self.label.clone().unwrap_or_else(|| t.labels.options.clone()))
             .trigger(trigger);
 
         if self.open {
@@ -210,6 +218,7 @@ impl<'a> Select<'a> {
                 close.as_ref(),
                 self.max_height,
                 None,
+                self.row_height,
             ));
             pop = pop.content(content);
         }

@@ -9,7 +9,7 @@ use rune_tokens::Theme;
 
 use crate::choice::Checkbox;
 use crate::display::table::{TableAlign, TableCell};
-use crate::style::{glyph, key_slug};
+use crate::style::{fill_template, glyph, key_slug};
 
 /// A node of a [`Tree`].
 #[derive(Clone, Debug)]
@@ -221,7 +221,7 @@ impl<'a> Tree<'a> {
     }
 
     pub fn build(self, t: &Theme) -> El {
-        let mut list = col().key(self.key.clone()).w_full().gap(1.0);
+        let mut list = col().key(self.key.clone()).role("tree").focus_group().w_full().gap(1.0);
         let mut rows = Vec::new();
         flatten(self.nodes, 0, self.state, &mut rows);
         for row in rows {
@@ -307,15 +307,14 @@ fn tree_row(
     if row_data.has_children {
         let chevron_icon: &'static Icon = if expanded { &rune_icons::CHEVRON_DOWN } else { &rune_icons::CHEVRON_RIGHT };
         let mut acts = Acts::new();
-        if let Some(toggle) = on_toggle {
-            if !node.disabled {
+        if let Some(toggle) = on_toggle
+            && !node.disabled {
                 toggle(&node.id, &mut acts);
             }
-        }
         let button = row()
             .key(format!("{row_key}-toggle"))
             .role("button")
-            .label(if expanded { format!("Collapse {}", node.label) } else { format!("Expand {}", node.label) })
+            .label(if expanded { fill_template(&t.labels.collapse_item, &[("{label}", &node.label)]) } else { fill_template(&t.labels.expand_item, &[("{label}", &node.label)]) })
             .expanded(expanded)
             .size(20.0, 20.0)
             .center()
@@ -334,19 +333,18 @@ fn tree_row(
         let partial = !checked && checked_children > 0;
         let mut checkbox = Checkbox::new(checked)
             .indeterminate(partial)
-            .label(format!("Select {}", node.label))
+            .label(fill_template(&t.labels.select_item, &[("{label}", &node.label)]))
             .hide_label()
             .disabled(node.disabled || on_check.is_none())
             .build(t)
             .key(format!("{row_key}-check"));
-        if let Some(check) = on_check {
-            if !node.disabled {
+        if let Some(check) = on_check
+            && !node.disabled {
                 checkbox = checkbox.chain_on_press(check(&node.id, !checked));
                 for id in descendants {
                     checkbox = checkbox.chain_on_press(check(id, !checked));
                 }
             }
-        }
         visual = visual.child(checkbox);
     }
     if let Some(icon) = node.icon {
@@ -360,11 +358,10 @@ fn tree_row(
             .color(if node.disabled { c.text_disabled } else if selected { c.text_accent } else { c.text }),
     );
     let mut acts = Acts::new();
-    if let Some(select) = on_select {
-        if !node.disabled && selectable {
+    if let Some(select) = on_select
+        && !node.disabled && selectable {
             select(&node.id, &mut acts);
         }
-    }
     let mut row_el = HeadlessButton::new(visual)
         .label(node.label.clone())
         .disabled(node.disabled || !selectable)
@@ -372,10 +369,13 @@ fn tree_row(
         .build()
         .role("treeitem")
         .a11y_selected(selected)
-        .expanded(expanded)
+        .level((row_data.depth + 1) as u32)
         .focus_selected(selected);
-    if row_data.depth > 0 {
-        row_el = row_el.level((row_data.depth + 1) as u32);
+    if row_data.has_children {
+        row_el = row_el.expanded(expanded);
+    }
+    if node.disabled {
+        row_el = row_el.disabled(true);
     }
     row_el = t.focus(row_el).key(row_key);
     row_el
@@ -470,6 +470,7 @@ impl<'a> TreeTable<'a> {
         let c = &t.colors;
         let mut header = row()
             .key("head")
+            .role("row")
             .w_full()
             .h(40.0)
             .px(12.0)
@@ -484,10 +485,10 @@ impl<'a> TreeTable<'a> {
                 None if index == 0 => cell.grow(2.0).min_w(0.0),
                 None => cell.grow(1.0).min_w(0.0),
             };
-            cell = cell.child(text(column.title.clone()).font(t.typography.small_strong).color(c.text_muted).truncate());
+            cell = cell.role("columnheader").child(text(column.title.clone()).font(t.typography.small_strong).color(c.text_muted).truncate());
             header = header.child(align_tree_cell(cell, column.align));
         }
-        let mut body = col().key("body").w_full();
+        let mut body = col().key("body").role("rowgroup").w_full();
         let mut flat: Vec<(&TreeTableRow, usize, bool, bool)> = Vec::new();
         flatten_tree_table(self.rows, 0, self.state, &mut flat);
         let total = flat.len();
@@ -495,6 +496,9 @@ impl<'a> TreeTable<'a> {
             let selected = self.state.selected() == Some(node.id.as_str());
             let row_key = format!("{}-row-{}", self.key, key_slug(&node.id));
             let mut row_el = row()
+                .role("row")
+                .a11y_selected(selected)
+                .level((depth + 1) as u32)
                 .w_full()
                 .min_h(40.0)
                 .px(12.0)
@@ -508,7 +512,7 @@ impl<'a> TreeTable<'a> {
                 row_el = row_el.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
             for (ci, (column, content)) in self.columns.iter().zip(node.cells.iter()).enumerate() {
-                let mut cell = el().items_center();
+                let mut cell = el().role("gridcell").focusable(true).items_center();
                 cell = match column.width {
                     Some(w) => cell.w(w),
                     None if ci == 0 => cell.grow(2.0).min_w(0.0),
@@ -525,7 +529,7 @@ impl<'a> TreeTable<'a> {
                         }
                         let button = row()
                             .role("button")
-                            .label(if expanded { "Collapse" } else { "Expand" })
+                            .label(if expanded { t.labels.collapse.clone() } else { t.labels.expand.clone() })
                             .size(20.0, 20.0)
                             .center()
                             .radius(t.radius.xs)
@@ -560,6 +564,8 @@ impl<'a> TreeTable<'a> {
         }
         col()
             .key(self.key.clone())
+            .role("treegrid")
+            .focus_group()
             .w_full()
             .radius(t.radius.lg)
             .fill(c.surface)

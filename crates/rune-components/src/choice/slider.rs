@@ -90,12 +90,12 @@ fn track_el(t: &Theme, height: f32, mt: f32, disabled: bool) -> El {
 /// Evenly spaced tick values for a slider: every step when there are at most 24, else 5.
 fn tick_values(range: &RangeInclusive<f32>, step: Option<f32>) -> Vec<f32> {
     let (min, max) = (*range.start(), *range.end());
-    if !(max > min) {
+    if !max.partial_cmp(&min).is_some_and(|ordering| ordering.is_gt()) {
         return Vec::new();
     }
     if let Some(step) = step.filter(|s| *s > 0.0) {
         let steps = ((max - min) / step).floor() as usize;
-        if steps >= 1 && steps <= 24 {
+        if (1..=24).contains(&steps) {
             return (0..=steps).map(|i| min + i as f32 * step).collect();
         }
     }

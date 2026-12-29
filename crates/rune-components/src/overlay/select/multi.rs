@@ -27,6 +27,7 @@ pub struct MultiSelect<'a> {
     placement: Placement,
     popup_width: Option<f32>,
     max_height: f32,
+    row_height: f32,
     clearable: bool,
     clear_label: Option<String>,
     search_edit: Option<&'a TextEdit>,
@@ -55,6 +56,7 @@ impl<'a> MultiSelect<'a> {
             placement: Placement::BottomStart,
             popup_width: None,
             max_height: 260.0,
+            row_height: 36.0,
             clearable: false,
             clear_label: None,
             search_edit: None,
@@ -99,6 +101,12 @@ impl<'a> MultiSelect<'a> {
 
     pub fn max_height(mut self, height: f32) -> Self {
         self.max_height = height.max(80.0);
+        self
+    }
+
+    /// Estimated row height for virtualized option lists (default 36).
+    pub fn row_height(mut self, height: f32) -> Self {
+        self.row_height = height.clamp(24.0, 64.0);
         self
     }
 
@@ -197,7 +205,7 @@ impl<'a> MultiSelect<'a> {
         if let Some(toggle) = &self.on_toggle {
             toggle(&mut toggle_acts);
         }
-        let trigger_label = self.label.clone().unwrap_or_else(|| "Select options".to_owned());
+        let trigger_label = self.label.clone().unwrap_or_else(|| t.labels.select_options.clone());
         let mut trigger = HeadlessButton::new(trigger_visual)
             .label(trigger_label)
             .disabled(self.disabled)
@@ -218,7 +226,7 @@ impl<'a> MultiSelect<'a> {
             .placement(self.placement)
             .gap(4.0)
             .wrap_trigger(false)
-            .label(self.label.clone().unwrap_or_else(|| "Options".to_owned()))
+            .label(self.label.clone().unwrap_or_else(|| t.labels.options.clone()))
             .trigger(trigger);
 
         if self.open {
@@ -247,6 +255,7 @@ impl<'a> MultiSelect<'a> {
                 None,
                 self.max_height,
                 None,
+                self.row_height,
             ));
             if self.clearable {
                 let mut acts = Acts::new();

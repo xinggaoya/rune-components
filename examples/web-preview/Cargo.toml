@@ -1,0 +1,19 @@
+[package]
+name = "rune-web-preview"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Browser preview example for rune-components (wasm32 + wasm-bindgen)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rune = { workspace = true }
+rune-components = { workspace = true }
+rune-icons = { workspace = true }
+rune-tokens = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }

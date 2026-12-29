@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{Color, El, Tx, TxHandler, col, el, row, text};
+use rune::{Color, El, Key, Tx, TxHandler, col, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::Theme;
 
@@ -143,7 +143,7 @@ impl ListRow {
             visual
         };
         if self.interactive {
-            el = el.role("option").a11y_selected(self.selected).checked(self.selected);
+            el = el.role("option").a11y_selected(self.selected).focus_selected(self.selected).checked(self.selected);
             el = t.focus(el);
         }
         if let Some(key) = self.key {
@@ -259,13 +259,39 @@ impl List {
             return list;
         }
         let last = self.items.len().saturating_sub(1);
+        let focus_order: Vec<String> = self
+            .items
+            .iter()
+            .filter(|item| item.row.interactive && !item.row.disabled)
+            .map(|item| item.key.clone())
+            .collect();
         for (i, item) in self.items.into_iter().enumerate() {
             let selected = self.selected.as_deref() == Some(item.key.as_str());
+            let item_key = item.key.clone();
             let mut row = item.row.selected(selected);
             if let Some(select) = &self.select {
                 row.push_handler(select(&item.key));
             }
-            let row_el = row.build(t).key(item.key);
+            let mut row_el = row.build(t).key(item.key);
+            if let Some(pos) = focus_order.iter().position(|key| key == &item_key) {
+                let order = focus_order.clone();
+                let count = order.len();
+                row_el = row_el.on_key_any(move |ev: &rune::KeyEvent, tx: &mut Tx| {
+                    let target = match ev.key {
+                        Key::Down => order.get((pos + 1) % count),
+                        Key::Up => order.get((pos + count - 1) % count),
+                        Key::Home => order.first(),
+                        Key::End => order.last(),
+                        _ => return false,
+                    };
+                    if let Some(key) = target {
+                        tx.focus(key.clone(), tx.by_keys());
+                        true
+                    } else {
+                        false
+                    }
+                });
+            }
             list = list.child(row_el);
             if self.dividers && i < last {
                 list = list.child(col().key(format!("divider-{i}")).w_full().px(12.0).child(hairline(t)));

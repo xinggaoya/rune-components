@@ -81,7 +81,7 @@ impl SegmentedControl {
         let height = t.button_height(self.size);
         let radius = t.control_radius(self.size);
         let font = t.control_font(self.size);
-        let stretch = !matches!(self.width, None);
+        let stretch = !self.width.is_none();
 
         let mut track = row()
             .key("track")

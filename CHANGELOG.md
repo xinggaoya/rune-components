@@ -14,8 +14,21 @@
 - **MediaViewer**：新增 `.on_reset(...)` 回调，重置按钮与双击视口均可恢复缩放与平移。
 - **Checkbox / RadioGroup**：勾选标记与选中圆点使用 `Transition::scale(...).allow_small_scale()` 缩放 + 淡入淡出进出场。
 - **Tests**：新增 `spinner_rotates_and_indeterminate_progress_sweeps`、`skeleton_shimmer_sweeps_across_the_placeholder`、`switch_knob_glides_between_ends`、`slider_bubble_appears_on_hover_and_stays_up_while_dragging`、`checkbox_mark_scales_and_fades_in_and_out`、`radio_dot_scales_in_when_selection_moves`、`alert_transitions_out_when_removed`、`carousel_active_dot_width_animates_between_slides`、`sidebar_collapse_animates_its_width`、`timeline_ruler_click_and_drag_seeks`、`media_viewer_reset_restores_zoom_and_pan` 等 11 项单测。
+- **Web 预览示例**：新增 `examples/web-preview`（`rune-web-preview`，`cdylib` + `#[wasm_bindgen(start)]` 入口，同一视图支持桌面窗口与浏览器）与 `scripts/web-preview.mjs`（`cargo build --target wasm32-unknown-unknown` → `wasm-bindgen --target web` → 本地静态预览，支持 `--release` / `--port` / `--build-only` / `--serve-only`）；README 与 AGENTS.md 补充 Web 预览说明。
+
+### Added
+
+- **Table / DataGrid**：Table 与 DataGrid 补齐 `grid / row / columnheader / gridcell` 语义、`focus_group` 方向键与 Home/End 导航以及行选中状态；Table 列 `filterable` 可回显状态筛选，外部筛选/搜索文本变化会自动回到第一页。DataGrid 新增多列排序（`sorts` / `toggle_sort_multi` / `set_sorts`）、列顺序与 `.reorderable(true)`（`DataGridColumnAction::MoveColumn` / `move_column` / `set_column_order`）、左右冻结列（`.pin_left()` / `.pin_right()` / `ColumnPin`）、TSV/CSV 导出（`.export_tsv()` / `.export_csv()`）、服务端分页（`.server_rows(total)`）、`.default_column_width()` 与双击进入单元格编辑。
+- **日期时间**：`CalendarState` 新增 `CalendarView` 日 / 月 / 年三视图（点击标题切换，`prev_view` / `next_view` / `pick_view`）；`DatePicker` / `DateRangePicker` / `DateTimePicker` 支持 `.disabled_dates(...)`；`TimePicker` 12 小时制改为 1–12 + 分钟 + AM/PM 三列，`TimeValue::label_with` 支持本地化。`Labels` 新增默认组件名、月份 / 星期数组与模板、AM/PM、上传与富文本动作等字段及 `month` / `month_short` / `weekday_min` / `weekday_short` 辅助方法；`rune_tokens::readable_ink` 公开用于任意背景上的高对比文字。
+- **输入增强**：`TagsInput` 支持粘贴或输入逗号 / 换行批量拆分标签、默认去重与 `.allow_duplicates(true)`；`Upload` 新增 `.max_files()` / `.max_file_size()` 与 `UploadFile::bytes()`，超出限制时显示行内与汇总错误；`ShortcutRecorder` 新增 `.reserved()` / `.conflicts()` / `.on_conflict()` 冲突校验；`FindBar` 支持 Esc 关闭、Enter 下一个、Shift+Enter 上一个；`Select` / `MultiSelect` / `Combobox` 新增 `.row_height()` 虚拟行高；`HoverCard` 新增 `.open_delay()` / `.close_delay()` 与卡片悬停桥接；`Sheet` 新增 `.snap_points()` / `.drag_to_close()` / `.on_height_change()` 拖拽档位。
+- **展示与重组件**：`Carousel` 支持左右 / Home / End 键盘切换与 `CarouselAutoplay` 计时助手；`Watermark` 新增 `.tiles(cols, rows)`；`VirtualList` 新增 `.item_key()` / `.variable_height()`，`VirtualGrid` 新增 `.item_key()` / `.height()`；`CodeBlock` 与 `CodeEditor` 行号随代码同步滚动；`CodeEditor` 新增真实代码折叠（`.folding(bool)`，基于 `TextEdit::set_concealed`）；`RichTextEditor` 工具栏新增插入表格 / 图片 / 嵌入块动作；`DiffView` 新增 `.split(true)` 并排视图；`AnsiLog` 新增 `.filter()` / `.search()`；`Gantt` 新增 `.dependencies([...])` 依赖连线。
+- **无障碍**：Collapse / Accordion 关闭时把内容移出无障碍树并禁止聚焦；Alert 按语气使用 `alert` / `status` 与 live region；Image 错误态改为 `group` 以允许重试按钮；FormItem 自动把控件 `labelled_by / described_by / invalid / required` 关联到标签、帮助与错误；Kbd 不再 `a11y_hidden`；List 支持上下 / Home / End；Tree / TreeTable / TreeSelect / Cascader 补齐树 / 树表格 / 选项组语义、层级与焦点组；EventCalendar 去掉日期按钮内嵌套的事件按钮；NotificationRegion 新增 `.label()` / `.build_with(&Theme)`。
 
 ### Changed
+
+- **工程结构**：将 14 个超过 800 行的源文件拆分为模块目录，当前全部 Rust 源码文件 ≤ 800 行；`lib.rs` 重导出改为一行一个并按名称排序；新增 `Loader` / `Keybind` / `TabStrip` / `Sidenav` / `Affix` 别名导出与 `CarouselAutoplay`；workspace 版本统一为 `0.3.0`；`cargo clippy --workspace --all-targets` 清零（回调类型集中为擦除闭包，允许 `clippy::type_complexity`）。
+- **Token 化**：组件内剩余英文文案迁移到 `Labels`（含日期月份 / 星期、默认组件名、上传状态、富文本动作与无障碍模板），QRCode / Avatar / Select 勾选图标 / Switch 滑块改用主题 token 或 `readable_ink`。
+- **API 说明**：`DataGridColumnAction` 新增 `MoveColumn(String, i32)` 变体；`TableState` / `DataGridState` 内部改用 `Cell` / `RefCell` 跟踪分页与列顺序，公开方法保持兼容；`NotificationRegion::build_with(&Theme)` 为推荐入口，`build()` 使用默认 `Labels`。
 
 - **Switch**：滑块改为轨道内弹性位移（`animated_width` + `motion.control` 弹簧），不再在两端间跳变。
 - **Sidebar**：折叠 / 展开以 `motion.disclosure` 弹簧动画宽度，并裁切横向溢出。
@@ -29,8 +42,11 @@
 - **Form**：`ValidateOn` 生效（Change 即时校验、Submit 首次提交前静默）；`FormState::submitting` 驱动提交按钮 loading / 禁用；`FormList` 新增 `.min_rows(n)`；`FormItem` 默认值改为空文本；新增 `FormState::revalidate_field_in`。
 - **Rating / SplitView / Labels**：Rating 支持键盘调整；SplitView 分隔条可聚焦并用方向键 / Home / End 调整；`Labels` 新增 `resize_panes`。
 - **文档**：README 与官网上手指南改为公开仓库的 Git 依赖接入方式，补全最小可运行应用、三种组件形态、主题 / 图标 / 表单用法、本地克隆与 Gallery / 官网运行说明，并在官网页脚补充 GitHub 入口。
+- **许可证**：项目许可证由 MIT 改为 Apache-2.0，新增根目录 `LICENSE` 文件（Apache License 2.0 全文），并同步 `Cargo.toml` 的 `license` 字段与 README 标注。
 
 ### Fixed
+
+- **交互与无障碍缺陷**：HoverCard 补全关闭延迟与悬停桥接；DataGrid 搜索变化重置分页并修复隐藏列导出判定；Table 筛选提示、EventCalendar 事件日期 key 与 `+N more` 本地化；List / Tree / TreeTable 选中与键盘焦点状态；Calendar 不可用日期保留语义；Select / Combobox 无结果与激活项无障碍描述；QRCode 补齐字节流终止符与字节对齐（修复静区/容量边界）；Switch / Avatar / QRCode 对比度；CodeEditor 折叠后行号隐藏；TagsInput 粘贴拆分与重复校验；Sheet 拖拽释放后按档位回调。
 
 - **图标**：`rune-icons` 的 `ALL` 补全缺失的 35 个图标（共 101 个），`by_name` / `IconRegistry` 现可查找全部图标。
 - **Theme**：`Theme::from_kit` 使用 `bg_accent` 映射强调色（此前误用 `bg_contrast`），并派生 `text_on_accent`。
@@ -58,6 +74,7 @@
 - **ConfirmDialog / Popconfirm / Tour / LoadingOverlay / Drawer**：未设 `on_confirm` 时确认按钮走关闭回退；loading 时 Esc 不关闭；无 handler 的按钮禁用；Tour 合并双层遮罩并支持 Esc；`LoadingOverlay::delay_ms` 通过入场延迟生效；Drawer 正文可滚动。
 - **CodeEditor / RichTextEditor / DiffView / Gantt / EventCalendar / Kanban / AnsiLog**：`indent()` 与 `on_edit()` 顺序无关；行数按换行计；未绑定 `on_edit` 时工具栏禁用；Diff 文件头仅在 hunk 外识别且行号正确重置；Gantt 负起始日裁剪；事件日历月份越界不再 panic 且日期 / 事件 key 唯一；Kanban 按钮 key 加看板前缀；ANSI SGR 支持多参数并忽略非 `m` CSI。
 - **Charts**：常量数据居中显示；LineChart 校验非法 `y_range`；BarChart 支持负值与缺失标签对齐；空 Pie / Donut 不再画成方块；Heatmap 全等 / 负值 / NaN 不再产生 NaN 且单元格文字按对比度选色；Radar 轴标签补齐；Sparkline 新增 `.key()` 且缺失点保留横坐标。
+- **CodeEditor**：修复 `on_edit` 中闭包移动 `lens` 后再克隆导致的编译错误。
 
 ### Removed
 

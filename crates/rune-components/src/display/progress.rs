@@ -241,6 +241,9 @@ impl ProgressCircle {
     }
 }
 
+/// Alias of [`Spinner`], matching the `Loader` name used in the component catalog.
+pub type Loader = Spinner;
+
 /// Loading spinner.
 pub struct Spinner {
     size: f32,

@@ -156,7 +156,7 @@ impl Rating {
             let star_visual = el()
                 .key(star_key)
                 .role("radio")
-                .label(format!("{index} {}", if index == 1 { "star" } else { "stars" }))
+                .label(format!("{index} {}", if index == 1 { &t.labels.star } else { &t.labels.stars }))
                 .checked(filled == Some(1.0))
                 .size(size, size)
                 .center()

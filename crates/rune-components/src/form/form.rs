@@ -315,11 +315,10 @@ fn render_actions(t: &Theme, form_key: &str, actions: FormActions, submit_acts: 
     let mut bar = row().key("form-actions").w_full().gap(8.0).items_center().justify_end();
     if let Some(label) = actions.cancel_label {
         let mut acts = Acts::new();
-        if !locked {
-            if let Some(on_cancel) = &actions.on_cancel {
+        if !locked
+            && let Some(on_cancel) = &actions.on_cancel {
                 on_cancel(&mut acts);
             }
-        }
         let key = actions.cancel_key.unwrap_or_else(|| format!("{form_key}-cancel"));
         bar = bar.child(
             Button::new(label)
@@ -346,18 +345,30 @@ fn render_actions(t: &Theme, form_key: &str, actions: FormActions, submit_acts: 
 fn render_item(t: &Theme, state: &FormState, form_key: &str, item: FormItem) -> El {
     let c = &t.colors;
     let error = state.visible_error(&item.name).map(str::to_owned);
+    let described = if error.is_some() {
+        Some("error")
+    } else if item.help.is_some() {
+        Some("help")
+    } else {
+        None
+    };
     let mut root = col().key(format!("{form_key}-field-{}", item.name)).w_full().gap(6.0);
     let mut label_row = row().key("label-row").w_full().gap(3.0).items_center();
     label_row = label_row.child(
         text(item.label.clone())
+            .key("label")
             .font(t.typography.label)
             .color(if error.is_some() { c.danger.fg } else { c.text }),
     );
     if item.required {
-        label_row = label_row.child(text("*").font(t.typography.label).color(c.danger.fg));
+        label_row = label_row.child(text("*").font(t.typography.label).color(c.danger.fg).a11y_hidden());
     }
     root = root.child(label_row);
     if let Some(control) = item.control {
+        let mut control = control.labelled_by("label").invalid(error.is_some()).required(item.required);
+        if let Some(id) = described {
+            control = control.described_by(id);
+        }
         root = root.child(control);
     }
     if let Some(error) = error {
@@ -477,8 +488,8 @@ impl<'a> FormList<'a> {
         let row_count = self.rows.len();
         for (i, row_el) in self.rows.into_iter().enumerate() {
             let mut line = row().key(format!("{name}-row-{i}")).w_full().gap(8.0).items_center().child(row_el.grow(1.0));
-            if let Some(on_remove) = &self.on_remove {
-                if row_count > self.min_rows {
+            if let Some(on_remove) = &self.on_remove
+                && row_count > self.min_rows {
                     let mut acts = Acts::new();
                     on_remove(i, &mut acts);
                     let label = self.remove_label.clone().unwrap_or_else(|| t.labels.remove.clone());
@@ -491,7 +502,6 @@ impl<'a> FormList<'a> {
                             .key(format!("{name}-row-{i}-remove")),
                     );
                 }
-            }
             list = list.child(line);
             let row_key = format!("{name}[{i}]");
             if let Some(error) = self.state.visible_error(&row_key) {

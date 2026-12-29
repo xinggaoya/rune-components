@@ -247,9 +247,14 @@ fn status_palette(base: Color, dark: bool, surface: Color) -> StatusPalette {
     }
 }
 
+/// Picks white or black ink for an arbitrary solid `fill`, whichever contrasts more.
+pub fn readable_ink(fill: Color) -> Color {
+    if fill.contrast(Color::WHITE) >= fill.contrast(Color::BLACK) { Color::WHITE } else { Color::BLACK }
+}
+
 /// Picks white or black ink for solid `fill`, whichever contrasts more.
 pub(crate) fn on_color(fill: Color) -> Color {
-    if fill.contrast(Color::WHITE) >= fill.contrast(Color::BLACK) { Color::WHITE } else { Color::BLACK }
+    readable_ink(fill)
 }
 
 /// Returns `color` if it already reaches `min` contrast over `bg`; otherwise mixes it toward white

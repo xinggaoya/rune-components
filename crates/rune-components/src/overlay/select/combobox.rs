@@ -27,6 +27,7 @@ pub struct Combobox<'a> {
     width: Option<f32>,
     placement: Placement,
     max_height: f32,
+    row_height: f32,
     edits: EditActs,
     active: Option<String>,
     on_toggle: Option<Rc<dyn Fn(&mut Acts)>>,
@@ -54,6 +55,7 @@ impl<'a> Combobox<'a> {
             width: None,
             placement: Placement::BottomStart,
             max_height: 240.0,
+            row_height: 36.0,
             edits: EditActs::new(),
             active: None,
             on_toggle: None,
@@ -118,6 +120,12 @@ impl<'a> Combobox<'a> {
 
     pub fn max_height(mut self, height: f32) -> Self {
         self.max_height = height.max(80.0);
+        self
+    }
+
+    /// Estimated row height for virtualized option lists (default 36).
+    pub fn row_height(mut self, height: f32) -> Self {
+        self.row_height = height.clamp(24.0, 64.0);
         self
     }
 
@@ -219,7 +227,7 @@ impl<'a> Combobox<'a> {
             box_el = box_el.hover_border(c.border_strong);
         }
         box_el = box_el.child(el().pl(t.field_padding_x(ControlSize::Regular)).grow(1.0).min_w(0.0).child(field)).child(t.focus(toggle_button));
-        box_el = box_el.role("combobox").has_popup(HasPopup::Listbox).expanded(self.open).label(self.label.clone().unwrap_or_else(|| "Combobox".to_owned()));
+        box_el = box_el.role("combobox").has_popup(HasPopup::Listbox).expanded(self.open).label(self.label.clone().unwrap_or_else(|| t.labels.combobox.clone()));
         if self.open {
             // Keyboard navigation over the filtered, enabled options: arrows / Home / End move the
             // highlight (through `on_active`), Enter chooses the highlighted option.
@@ -286,7 +294,7 @@ impl<'a> Combobox<'a> {
             .placement(self.placement)
             .gap(4.0)
             .wrap_trigger(false)
-            .label(self.label.clone().unwrap_or_else(|| "Suggestions".to_owned()))
+            .label(self.label.clone().unwrap_or_else(|| t.labels.suggestions.clone()))
             .trigger(trigger);
 
         if self.open {
@@ -303,6 +311,7 @@ impl<'a> Combobox<'a> {
                 close.as_ref(),
                 self.max_height,
                 self.active.as_deref(),
+                self.row_height,
             ));
             pop = pop.content(content);
         }

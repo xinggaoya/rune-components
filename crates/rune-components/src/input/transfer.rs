@@ -11,7 +11,7 @@ use crate::button::IconButton;
 use crate::button::IconButtonVariant;
 use crate::choice::Checkbox;
 use crate::primitives::ScrollArea;
-use crate::style::{glyph, key_slug};
+use crate::style::{fill_template, glyph, key_slug};
 
 /// Which pane of a [`Transfer`] an item or selection belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -197,7 +197,7 @@ pub struct Transfer<'a> {
     key: String,
     items: &'a [TransferItem],
     state: &'a TransferState,
-    titles: (String, String),
+    titles: Option<(String, String)>,
     height: f32,
     searchable: bool,
     disabled: bool,
@@ -211,7 +211,7 @@ impl<'a> Transfer<'a> {
             key: key.into(),
             items,
             state,
-            titles: ("Available".to_owned(), "Assigned".to_owned()),
+            titles: None,
             height: 260.0,
             searchable: true,
             disabled: false,
@@ -221,7 +221,7 @@ impl<'a> Transfer<'a> {
     }
 
     pub fn titles(mut self, left: impl Into<String>, right: impl Into<String>) -> Self {
-        self.titles = (left.into(), right.into());
+        self.titles = Some((left.into(), right.into()));
         self
     }
 
@@ -367,11 +367,10 @@ impl<'a> Transfer<'a> {
                     .disabled(disabled || enabled_ids.is_empty());
                 toggle_all = toggle_all.with_acts(acts);
                 let mut toggle_all = toggle_all.build(t).key(format!("{}-{}-all", self.key, side_name(side)));
-                if let Some(change) = &self.on_change {
-                    if !disabled && !enabled_ids.is_empty() {
+                if let Some(change) = &self.on_change
+                    && !disabled && !enabled_ids.is_empty() {
                         toggle_all = toggle_all.chain_on_press(change());
                     }
-                }
                 head = head.child(toggle_all);
             }
             panel = panel.child(head);
@@ -438,11 +437,10 @@ impl<'a> Transfer<'a> {
                     row_el = row_el.hover_fill(c.surface_hover).press_fill(c.surface_active);
                 }
                 let mut acts = Acts::new();
-                if let Some(actions) = actions {
-                    if !item_disabled {
+                if let Some(actions) = actions
+                    && !item_disabled {
                         (actions.toggle)(side, item.id.clone(), &mut acts);
                     }
-                }
                 let mut checkbox = Checkbox::new(checked)
                     .label(item.title.clone())
                     .hide_label()
@@ -451,11 +449,10 @@ impl<'a> Transfer<'a> {
                 let mut checkbox = checkbox
                     .build(t)
                     .key(format!("{}-{}-check-{}", self.key, side_name(side), key_slug(&item.id)));
-                if let Some(change) = &self.on_change {
-                    if !item_disabled {
+                if let Some(change) = &self.on_change
+                    && !item_disabled {
                         checkbox = checkbox.chain_on_press(change());
                     }
-                }
                 row_el = row_el.child(checkbox);
                 let mut copy = col().key("copy").grow(1.0).min_w(0.0).gap(0.0);
                 copy = copy.child(
@@ -485,20 +482,20 @@ impl<'a> Transfer<'a> {
             )
         };
 
-        let left = pane(TransferSide::Left, &self.titles.0.clone(), &left_items, self.state);
-        let right = pane(TransferSide::Right, &self.titles.1.clone(), &right_items, self.state);
+        let titles = self.titles.clone().unwrap_or_else(|| (t.labels.available.clone(), t.labels.assigned.clone()));
+        let left = pane(TransferSide::Left, &titles.0.clone(), &left_items, self.state);
+        let right = pane(TransferSide::Right, &titles.1.clone(), &right_items, self.state);
 
         let move_btn = |icon: &'static Icon, label: String, enabled: bool, rightward: bool| -> El {
             let mut acts = Acts::new();
-            if let Some(actions) = actions {
-                if enabled && !disabled {
+            if let Some(actions) = actions
+                && enabled && !disabled {
                     if rightward {
                         (actions.move_right)(&mut acts);
                     } else {
                         (actions.move_left)(&mut acts);
                     }
                 }
-            }
             let key = if rightward { format!("{}-move-right", self.key) } else { format!("{}-move-left", self.key) };
             let mut button = IconButton::new(icon)
                 .label(label)
@@ -508,11 +505,10 @@ impl<'a> Transfer<'a> {
                 .with_acts(acts)
                 .build(t)
                 .key(key);
-            if let Some(change) = &self.on_change {
-                if enabled && !disabled {
+            if let Some(change) = &self.on_change
+                && enabled && !disabled {
                     button = button.chain_on_press(change());
                 }
-            }
             button
         };
         let middle = col()
@@ -520,8 +516,8 @@ impl<'a> Transfer<'a> {
             .gap(8.0)
             .items_center()
             .justify_center()
-            .child(move_btn(&rune_icons::ARROW_RIGHT, format!("Move selected to {}", self.titles.1), can_right, true))
-            .child(move_btn(&rune_icons::ARROW_LEFT, format!("Move selected to {}", self.titles.0), can_left, false));
+            .child(move_btn(&rune_icons::ARROW_RIGHT, fill_template(&t.labels.move_selected_to, &[("{title}", &titles.1)]), can_right, true))
+            .child(move_btn(&rune_icons::ARROW_LEFT, fill_template(&t.labels.move_selected_to, &[("{title}", &titles.0)]), can_left, false));
 
         row()
             .key(format!("{}-transfer", self.key))

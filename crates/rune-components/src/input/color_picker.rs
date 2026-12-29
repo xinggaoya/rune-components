@@ -9,6 +9,8 @@ use rune::{Color, DragHandler, El, Key, KeyEvent, KeyHandler, Phase, StateAccess
 use rune_headless::{EditActs, TextField};
 use rune_tokens::{Radius, Theme};
 
+use crate::style::fill_template;
+
 /// Converts HSV (hue `0..360`, saturation/value `0..1`) plus alpha to an sRGB [`Color`].
 pub fn hsv_to_color(hue: f32, sat: f32, val: f32, alpha: f32) -> Color {
     let h = hue.rem_euclid(360.0) / 60.0;
@@ -320,7 +322,7 @@ impl<'a> ColorPicker<'a> {
             .clip_rounded(t.radius.md)
             .fill(hue_color)
             .role("slider")
-            .label(format!("Saturation and brightness, {name}"))
+            .label(fill_template(&t.labels.saturation_brightness, &[("{name}", &name)]))
             .a11y_value(color_hex(color))
             .child(
                 el()
@@ -423,7 +425,7 @@ impl<'a> ColorPicker<'a> {
             .radius(Radius::FULL)
             .linear_gradient(FRAC_PI_2, hue_stops)
             .role("slider")
-            .label(format!("Hue, {name}"))
+            .label(fill_template(&t.labels.hue, &[("{name}", &name)]))
             .a11y_value(format!("{}°", state.hue.round()))
             .child(
                 el()
@@ -488,7 +490,7 @@ impl<'a> ColorPicker<'a> {
                 .fill(c.surface_sunken)
                 .linear_gradient(FRAC_PI_2, [(0.0, opaque.alpha(0.0)), (1.0, opaque)])
                 .role("slider")
-                .label(format!("Opacity, {name}"))
+                .label(fill_template(&t.labels.opacity, &[("{name}", &name)]))
                 .a11y_value(format!("{}%", (state.alpha * 100.0).round()))
                 .child(
                     el()
@@ -595,7 +597,7 @@ impl<'a> ColorPicker<'a> {
                 let mut swatch = el()
                     .key(format!("{}-preset-{index}", self.key))
                     .role("button")
-                    .label(format!("Preset colour {}", color_hex(*preset)))
+                    .label(fill_template(&t.labels.preset_colour, &[("{value}", &color_hex(*preset))]))
                     .a11y_selected(selected)
                     .size(22.0, 22.0)
                     .radius(t.radius.sm)

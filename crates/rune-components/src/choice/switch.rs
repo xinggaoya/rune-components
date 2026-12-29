@@ -92,7 +92,7 @@ impl Switch {
         let track_border = if self.checked { c.accent } else if self.disabled { c.border_disabled } else { c.border_strong };
 
         let travel = (width - 2.0 * pad - knob).max(0.0);
-        let thumb_color: Color = if self.checked { Color::WHITE } else if t.dark { c.text_muted.mix(Color::WHITE, 0.25) } else { Color::WHITE };
+        let thumb_color: Color = if self.checked { c.knob } else if t.dark { c.text_muted.mix(c.knob, 0.25) } else { c.knob };
         let mut thumb = el()
             .key("knob")
             .size(knob, knob)

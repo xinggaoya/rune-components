@@ -2,6 +2,7 @@
 
 mod combobox;
 mod multi;
+#[allow(clippy::module_inception)]
 mod select;
 
 pub use combobox::Combobox;
@@ -152,7 +153,6 @@ fn panel(t: &Theme, width: Option<f32>) -> El {
 }
 
 const VIRTUAL_THRESHOLD: usize = 48;
-const ROW_ESTIMATE: f32 = 36.0;
 
 /// Options matching `query`, keeping a group heading only when at least one option below it matches.
 fn visible_options(options: &[SelectOption], query: &str) -> Vec<SelectOption> {
@@ -230,7 +230,7 @@ fn option_row(
         let box_border = if selected { c.accent } else if option.disabled { c.border_disabled } else { c.border_strong };
         let mut check = el().size(16.0, 16.0).center().radius(t.radius.xs).fill(box_fill).border(1.5, box_border).a11y_hidden();
         if selected {
-            check = check.child(glyph(&rune_icons::CHECK, 11.0, rune::Color::WHITE));
+            check = check.child(glyph(&rune_icons::CHECK, 11.0, c.text_on_accent));
         }
         visual = visual.child(check);
     }
@@ -257,12 +257,11 @@ fn option_row(
         .disabled(option.disabled)
         .with_acts(acts)
         .build();
-    if mode == OptionKind::Single {
-        if let Some(close) = close {
+    if mode == OptionKind::Single
+        && let Some(close) = close {
             // `El::on_press` replaces, so chain the popup's close handler after choosing.
             item = item.chain_on_press(close.clone());
         }
-    }
     let item = item.role("option").a11y_selected(selected).focus_selected(selected);
     t.focus(item)
 }
@@ -279,6 +278,7 @@ fn options_panel(
     close: Option<&TxHandler>,
     max_height: f32,
     active: Option<&str>,
+    row_height: f32,
 ) -> El {
     let c = &t.colors;
     let visible = visible_options(options, query);
@@ -307,7 +307,7 @@ fn options_panel(
             .w_full()
             .virtual_rows_erased(
                 rows_build.len(),
-                ROW_ESTIMATE,
+                row_height,
                 move |_, i| format!("option-{}", key_slug(&rows_key[i].value)).into(),
                 move |_, i| {
                     let option = &rows_build[i];
@@ -355,12 +355,12 @@ fn search_field(t: &Theme, key: &str, edit: &TextEdit, edits: EditActs) -> El {
         .shrink()
         .min_w(0.0)
         .color(t.colors.text)
-        .placeholder("Search…", t.colors.text_subtle)
+        .placeholder(t.labels.search_placeholder.clone(), t.colors.text_subtle)
         .caret(t.colors.text, t.colors.selection);
     let field = TextField::wrap(raw)
         .single_line()
         .label(t.labels.search.clone())
-        .placeholder_text("Search…")
+        .placeholder_text(t.labels.search_placeholder.clone())
         .with_edits(edits)
         .build();
     row()

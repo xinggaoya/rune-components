@@ -7,7 +7,7 @@ use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::{Radius, Theme};
 
 use crate::primitives::{ScrollAxis, with_scroll_bar};
-use crate::style::{glyph, key_slug};
+use crate::style::{fill_template, glyph, key_slug};
 
 /// One tab in a [`Tabs`] strip.
 #[derive(Clone, Debug)]
@@ -68,6 +68,9 @@ impl TabItem {
 /// .on_close(|s: &mut App, id, _: &mut Tx| s.close_tab(id))
 /// .build(&theme)
 /// ```
+/// Alias of [`Tabs`], matching the `TabStrip` name used in the component catalog.
+pub type TabStrip = Tabs;
+
 pub struct Tabs {
     key: String,
     tabs: Vec<TabItem>,
@@ -220,7 +223,8 @@ impl Tabs {
                 .build()
                 .role("tab")
                 .a11y_selected(selected)
-                .focus_selected(selected);
+                .focus_selected(selected)
+                .controls(format!("{}-panel-{}", self.key, slug));
             button = t.focus(button);
 
             let mut item = row().key(format!("{}-item-{}", self.key, slug)).items_center().gap(0.0);
@@ -283,7 +287,7 @@ impl Tabs {
                     .press_fill(c.surface_active)
                     .child(glyph(&rune_icons::X, 11.0, c.text_muted));
                 let close_button = HeadlessButton::new(x)
-                    .label(format!("Close {}", tab.label))
+                    .label(fill_template(&t.labels.close_tab, &[("{label}", &tab.label)]))
                     .disabled(tab.disabled)
                     .with_acts(close_acts)
                     .build()

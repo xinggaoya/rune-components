@@ -1,5 +1,6 @@
 //! Form container, items, repeatable lists and validation.
 
+#[allow(clippy::module_inception)]
 mod form;
 mod rule;
 mod state;

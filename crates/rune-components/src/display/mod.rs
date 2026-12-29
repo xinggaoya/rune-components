@@ -23,13 +23,13 @@ pub use card::Card;
 pub use divider::{Divider, DividerOrientation};
 pub use empty::Empty;
 pub use list::{List, ListItem, ListRow};
-pub use media::{Carousel, CodeBlock, Markdown, MarkdownOptions, TokenKind, Watermark, highlight_spans};
+pub use media::{Carousel, CarouselAutoplay, CodeBlock, Markdown, MarkdownOptions, TokenKind, Watermark, highlight_spans};
 pub use qr::{QRCode, QrMatrix, encode_qr};
 pub use misc::{
-    Avatar, AvatarGroup, AvatarShape, Descriptions, Image, ImageState, Kbd, Result, ResultStatus, Statistic, Timeline,
-    TimelineItem, Trend, VirtualGrid, VirtualList,
+    Avatar, AvatarGroup, AvatarShape, Descriptions, Image, ImageState, Kbd, Keybind, Result, ResultStatus, Statistic,
+    Timeline, TimelineItem, Trend, VirtualGrid, VirtualList,
 };
-pub use progress::{Progress, ProgressCircle, Spinner};
+pub use progress::{Loader, Progress, ProgressCircle, Spinner};
 pub use skeleton::{Skeleton, SkeletonGroup};
 pub use table::{
     SortDirection, Table, TableAggregate, TableAlign, TableCell, TableColumn, TableDensity, TableFilter, TableRow, TableSort,

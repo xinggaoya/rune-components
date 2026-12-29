@@ -238,8 +238,8 @@ impl<'a> CommandPalette<'a> {
             list
         };
         for item in &visible {
-            if let Some(group) = item.group.as_deref() {
-                if last_group != Some(group) {
+            if let Some(group) = item.group.as_deref()
+                && last_group != Some(group) {
                     list = list.child(
                         text(group.to_owned())
                             .key(format!("group-{}", key_slug(group)))
@@ -251,7 +251,6 @@ impl<'a> CommandPalette<'a> {
                     );
                     last_group = Some(group);
                 }
-            }
             let active = first_active.as_deref() == Some(item.id.as_str());
             let mut visual = row()
                 .key(format!("option-{}", key_slug(&item.id)))
@@ -287,17 +286,15 @@ impl<'a> CommandPalette<'a> {
                 );
             }
             let mut acts = rune_headless::Acts::new();
-            if let Some(run) = &self.on_run {
-                if !item.disabled {
+            if let Some(run) = &self.on_run
+                && !item.disabled {
                     let handler = run(item.id.clone());
                     acts.press_handler(handler);
                 }
-            }
-            if let Some(close) = &close {
-                if !item.disabled {
+            if let Some(close) = &close
+                && !item.disabled {
                     acts.press_handler(close.clone());
                 }
-            }
             // The last registered handler wins in `Acts::apply`, so chain the run handler and
             // the close handler explicitly instead.
             let mut button = rune_headless::Button::new(visual)
@@ -335,10 +332,10 @@ impl<'a> CommandPalette<'a> {
             .border_sides([1.0, 0.0, 0.0, 0.0], c.border_subtle)
             .fill(c.surface_sunken)
             .child(text("↑↓").font(t.typography.caption).color(c.text_subtle))
-            .child(text("Navigate").font(t.typography.caption).color(c.text_subtle))
+            .child(text(t.labels.command_navigate.clone()).font(t.typography.caption).color(c.text_subtle))
             .child(text("↵").font(t.typography.caption).color(c.text_subtle))
-            .child(text("Run").font(t.typography.caption).color(c.text_subtle))
-            .child(text("Esc").font(t.typography.caption).color(c.text_subtle))
+            .child(text(t.labels.command_run.clone()).font(t.typography.caption).color(c.text_subtle))
+            .child(text(t.labels.command_escape.clone()).font(t.typography.caption).color(c.text_subtle))
             .child(text(t.labels.close.clone()).font(t.typography.caption).color(c.text_subtle));
 
         let mut panel = col()
@@ -354,7 +351,7 @@ impl<'a> CommandPalette<'a> {
             .child(results)
             .child(footer)
             .role("dialog")
-            .label(self.label.clone().unwrap_or_else(|| "Command palette".to_owned()));
+            .label(self.label.clone().unwrap_or_else(|| t.labels.command_palette.clone()));
 
         // Keyboard navigation over the filtered, enabled commands.
         let on_active = self.on_active.clone();
@@ -410,7 +407,7 @@ impl<'a> CommandPalette<'a> {
             .role("dialog")
             .click_outside(true)
             .escape_dismiss(true)
-            .label(self.label.clone().unwrap_or_else(|| "Command palette".to_owned()))
+            .label(self.label.clone().unwrap_or_else(|| t.labels.command_palette.clone()))
             .scrim(el().fill(c.scrim.alpha(c.scrim.a * 0.7)).transition(Transition::opacity()))
             .layer_box(col().items_center().padding(24.0).pt(90.0))
             .content(panel);

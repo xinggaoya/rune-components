@@ -303,11 +303,10 @@ impl<'a> NumberInput<'a> {
         if self.value_listeners.is_none() {
             self.value_listeners = Some(Rc::new(RefCell::new(Vec::<ValueListener<S>>::new())));
         }
-        if let Some(slot) = &self.value_listeners {
-            if let Some(list) = slot.downcast_ref::<ListenerList<S>>() {
+        if let Some(slot) = &self.value_listeners
+            && let Some(list) = slot.downcast_ref::<ListenerList<S>>() {
                 list.borrow_mut().push(f.clone());
             }
-        }
         self.on_value = Some(Rc::new(move |value: f64| {
             let f = f.clone();
             TxHandler::new(move |s: &mut S, tx: &mut Tx| f(s, value, tx))
@@ -335,7 +334,7 @@ impl<'a> NumberInput<'a> {
         let height = t.field_height(self.size);
         let radius = t.control_radius(self.size);
         let px = t.field_padding_x(self.size);
-        let style = self.style.unwrap_or_else(|| match self.size {
+        let style = self.style.unwrap_or(match self.size {
             ControlSize::Mini | ControlSize::Small => t.typography.small,
             _ => t.typography.ui,
         });
@@ -418,11 +417,10 @@ impl<'a> NumberInput<'a> {
         let inc = stepper(self.step, interactive && !at_max, true, "inc");
         let dec = stepper(-self.step, interactive && !at_min, false, "dec");
         let mut steppers = col().key("steppers").gap(1.0).child(inc).child(dec);
-        if self.scrub && !self.disabled && !self.read_only {
-            if let Some(drag) = self.scrub_act {
+        if self.scrub && !self.disabled && !self.read_only
+            && let Some(drag) = self.scrub_act {
                 steppers = steppers.on_drag_handler(drag).claims_drag_axis(false).touch_drag_axis(false);
             }
-        }
 
         let mut value_row = row().key("value").grow(1.0).min_w(0.0).items_center().gap(icon_gap(self.size));
         let has_leading = self.leading.is_some();
