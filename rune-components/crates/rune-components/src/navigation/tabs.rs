@@ -181,7 +181,7 @@ impl Tabs {
                 .fill(rune::Color::TRANSPARENT)
                 .border_sides([0.0, 0.0, 2.0, 0.0], if selected { c.accent } else { rune::Color::TRANSPARENT });
             if !tab.disabled {
-                visual = visual.hover_fill(c.surface_hover);
+                visual = visual.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
             let ink = if tab.disabled {
                 c.text_disabled
@@ -280,6 +280,7 @@ impl Tabs {
                     .center()
                     .radius(t.radius.xs)
                     .hover_fill(c.surface_hover)
+                    .press_fill(c.surface_active)
                     .child(glyph(&rune_icons::X, 11.0, c.text_muted));
                 let close_button = HeadlessButton::new(x)
                     .label(format!("Close {}", tab.label))

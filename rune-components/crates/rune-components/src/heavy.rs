@@ -1079,6 +1079,8 @@ impl<'a> Kanban<'a> {
                             .center()
                             .radius(t.radius.xs)
                             .hover_fill(c.surface_hover)
+                            .press_fill(c.surface_active)
+                            .press_scale(0.92)
                             .child(glyph(&rune_icons::ARROW_LEFT, 12.0, c.text_muted));
                         controls = controls.child(t.focus(acts.apply(button.focusable(true).press_on_return(), true)));
                     }
@@ -1096,6 +1098,8 @@ impl<'a> Kanban<'a> {
                             .center()
                             .radius(t.radius.xs)
                             .hover_fill(c.surface_hover)
+                            .press_fill(c.surface_active)
+                            .press_scale(0.92)
                             .child(glyph(&rune_icons::ARROW_RIGHT, 12.0, c.text_muted));
                         controls = controls.child(t.focus(acts.apply(button.focusable(true).press_on_return(), true)));
                     }
@@ -1849,7 +1853,7 @@ impl<'a> TimelineEditor<'a> {
         self
     }
 
-    /// Called with the clicked time in seconds on the ruler or tracks.
+    /// Called with the clicked or dragged time in seconds on the ruler (click or drag to scrub).
     pub fn on_seek<S: 'static>(mut self, f: impl Fn(&mut S, f32, &mut Tx) + 'static) -> Self {
         let f = Rc::new(f);
         self.on_seek = Some(Rc::new(move |secs: f32| {
@@ -1896,6 +1900,21 @@ impl<'a> TimelineEditor<'a> {
             }
         }
         ruler = ruler.child(ticks);
+        if let Some(factory) = self.on_seek.clone() {
+            let duration = self.duration;
+            let px = self.px_per_sec;
+            let handler = DragHandler::from_erased(move |state: StateAccess<'_>, d: &mut rune::Drag, tx: &mut Tx| {
+                let secs = (d.x.max(0.0) / px.max(0.01)).clamp(0.0, duration);
+                factory(secs).call(state, tx);
+            });
+            ruler = ruler.child(
+                el().key(format!("{}-seek", self.key))
+                    .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                    .on_drag_handler(handler)
+                    .claims_drag_axis(true)
+                    .touch_drag_axis(true),
+            );
+        }
         let mut body = col().key("tracks").w(label_w + width).gap(0.0);
         for (index, track_name) in self.tracks.iter().enumerate() {
             let mut lane = row()
@@ -1950,9 +1969,16 @@ impl<'a> TimelineEditor<'a> {
                 .items_center()
                 .fill(c.surface_sunken)
                 .child(text("Tracks".to_owned()).font(t.typography.caption).color(c.text_subtle)),
-        ).child(ruler);
+        ).child(ruler).child(
+            el().key(format!("{}-playhead-cap", self.key))
+                .absolute(label_w + self.playhead * self.px_per_sec - 4.0, 0.0)
+                .size(8.0, 8.0)
+                .radius(Radius::FULL)
+                .fill(c.danger.solid)
+                .shadow(1.0, 2.0, Color::BLACK.alpha(0.3))
+                .a11y_hidden(),
+        );
         let content = col().key("content").w(label_w + width).gap(0.0).child(header_row).child(body);
-        let _ = self.on_seek;
         let scroll_key = format!("{}-scroll", self.key);
         let viewport = row().key(&scroll_key).scroll_x().child(content);
         with_scroll_bar(viewport, &scroll_key, ScrollAxis::Horizontal, t)
@@ -1971,6 +1997,7 @@ impl<'a> TimelineEditor<'a> {
 
 type ZoomFn = Rc<dyn Fn(f32) -> TxHandler>;
 type PanFn = Rc<dyn Fn(f32, f32) -> TxHandler>;
+type ResetFn = Rc<dyn Fn() -> TxHandler>;
 
 /// Zoomable, pannable media viewer: wraps content in a clipped viewport with zoom controls and
 /// drag-to-pan.
@@ -1995,6 +2022,7 @@ pub struct MediaViewer {
     controls: bool,
     on_zoom: Option<ZoomFn>,
     on_pan: Option<PanFn>,
+    on_reset: Option<ResetFn>,
 }
 
 impl MediaViewer {
@@ -2010,6 +2038,7 @@ impl MediaViewer {
             controls: true,
             on_zoom: None,
             on_pan: None,
+            on_reset: None,
         }
     }
 
@@ -2057,6 +2086,17 @@ impl MediaViewer {
         self
     }
 
+    /// Called when the reset button or a double-click on the stage asks to restore zoom and pan.
+    /// Without it, the reset button restores zoom to 100%.
+    pub fn on_reset<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        let f = Rc::new(f);
+        self.on_reset = Some(Rc::new(move || {
+            let f = f.clone();
+            TxHandler::new(move |s: &mut S, tx: &mut Tx| f(s, tx))
+        }));
+        self
+    }
+
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
         // The zoomable stage: content is scaled and offset inside a clipped, pannable viewport.
@@ -2088,6 +2128,14 @@ impl MediaViewer {
                 on_pan(nx, ny).call(state, tx);
             });
             viewport = viewport.on_drag_handler(drag).touch_drags_at_once();
+        }
+        let reset: Option<TxHandler> = match (&self.on_reset, &self.on_zoom) {
+            (Some(factory), _) => Some(factory()),
+            (None, Some(on_zoom)) => Some(on_zoom(1.0)),
+            _ => None,
+        };
+        if let Some(handler) = reset.clone() {
+            viewport = viewport.on_double_press(handler);
         }
         let mut root = col().key(self.key.clone()).w_full().gap(8.0).child(viewport);
         if self.controls {
@@ -2124,7 +2172,23 @@ impl MediaViewer {
                         .align(rune::Align::Center),
                 )
                 .child(zoom_btn(&rune_icons::ZOOM_IN, t.labels.zoom_in.clone(), (self.zoom + step).min(self.max_zoom), self.zoom < self.max_zoom).key(format!("{}-zoom-in", self.key)))
-                .child(zoom_btn(&rune_icons::REFRESH, "Reset view".to_owned(), 1.0, true).key(format!("{}-zoom-reset", self.key)));
+                .child({
+                    let mut acts = Acts::new();
+                    if let Some(handler) = &reset {
+                        acts.press_handler(handler.clone());
+                    }
+                    let button = row()
+                        .role("button")
+                        .label("Reset view")
+                        .size(28.0, 28.0)
+                        .center()
+                        .radius(t.radius.sm)
+                        .fill(c.surface)
+                        .border(1.0, c.border)
+                        .hover_fill(c.surface_hover)
+                        .child(glyph(&rune_icons::REFRESH, 13.0, if reset.is_some() { c.text } else { c.text_disabled }));
+                    acts.apply(button.focusable(reset.is_some()).press_on_return(), reset.is_some()).key(format!("{}-zoom-reset", self.key))
+                });
             root = root.child(bar);
         }
         root
@@ -2253,5 +2317,105 @@ mod rich_text_tests {
         assert!(html.contains("<strong>Bold</strong>"), "bold mark survives the round trip: {html}");
         assert!(html.contains("<em>italic</em>"), "italic mark survives: {html}");
         assert!(html.contains("<a href=\"https://example.com\">link</a>"), "link survives: {html}");
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct Cut {
+        playhead: f32,
+    }
+
+    fn timeline_view(s: &Cut, _: &mut Cx<Cut>) -> El {
+        let t = Theme::dark();
+        let clips = [TimelineClip::new("a", 0, 0.0, 3.0, "Intro"), TimelineClip::new("b", 0, 4.0, 2.0, "Outro")];
+        col().key("root").size(520.0, 240.0).padding(16.0).child(
+            TimelineEditor::new("tl", &clips, 10.0)
+                .tracks(["Video"])
+                .playhead(s.playhead)
+                .zoom(20.0)
+                .on_seek(|s: &mut Cut, secs, _| s.playhead = secs)
+                .build(&t),
+        )
+    }
+
+    #[test]
+    fn timeline_ruler_click_and_drag_seeks() {
+        let mut rt = Runtime::new(Cut { playhead: 0.0 }, timeline_view, (520.0, 240.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let seek = rt.presented("tl-seek").expect("ruler seek strip").0;
+        let cy = seek[1] + seek[3] * 0.5;
+        let two_secs = seek[0] + 40.0;
+        rt.pointer_move(two_secs, cy);
+        rt.pointer_down(two_secs, cy);
+        rt.pointer_up(two_secs, cy);
+        rt.frame(2.0 / 60.0);
+        rt.frame(3.0 / 60.0);
+        assert!((rt.state.playhead - 2.0).abs() < 0.3, "clicking the ruler seeks: {}", rt.state.playhead);
+
+        rt.pointer_move(two_secs, cy);
+        rt.pointer_down(two_secs, cy);
+        rt.pointer_move(seek[0] + 120.0, cy);
+        rt.frame(4.0 / 60.0);
+        rt.pointer_up(seek[0] + 120.0, cy);
+        rt.frame(5.0 / 60.0);
+        rt.frame(6.0 / 60.0);
+        assert!((rt.state.playhead - 6.0).abs() < 0.3, "dragging the ruler scrubs: {}", rt.state.playhead);
+        let cap = rt.presented("tl-playhead-cap").expect("playhead cap").0;
+        assert!(
+            (cap[0] + cap[2] * 0.5 - (seek[0] + 120.0)).abs() < 2.0,
+            "the playhead cap follows the seek: cap {cap:?}, seek {seek:?}"
+        );
+    }
+
+    struct View {
+        zoom: f32,
+        pan: [f32; 2],
+    }
+
+    fn media_view(s: &View, _: &mut Cx<View>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(460.0, 280.0).padding(16.0).child(
+            MediaViewer::new("mv", el().size(160.0, 100.0).fill(t.colors.accent_soft))
+                .height(160.0)
+                .zoom(s.zoom)
+                .pan(s.pan[0], s.pan[1])
+                .on_zoom(|s: &mut View, zoom, _| s.zoom = zoom)
+                .on_pan(|s: &mut View, x, y, _| s.pan = [x, y])
+                .on_reset(|s: &mut View, _| {
+                    s.zoom = 1.0;
+                    s.pan = [0.0, 0.0];
+                })
+                .build(&t),
+        )
+    }
+
+    #[test]
+    fn media_viewer_reset_restores_zoom_and_pan() {
+        let mut rt = Runtime::new(View { zoom: 2.0, pan: [24.0, -12.0] }, media_view, (460.0, 280.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("mv-zoom-reset");
+        rt.frame(0.05);
+        assert_eq!((rt.state.zoom, rt.state.pan), (1.0, [0.0, 0.0]), "the reset button restores zoom and pan");
+
+        rt.update(|s, _| {
+            s.zoom = 1.5;
+            s.pan = [10.0, 6.0];
+        });
+        rt.frame(0.1);
+        let vp = rt.presented("mv-viewport").expect("viewport").0;
+        let (x, y) = (vp[0] + vp[2] * 0.5, vp[1] + vp[3] * 0.5);
+        rt.pointer_move(x, y);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(0.13);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(0.16);
+        assert_eq!((rt.state.zoom, rt.state.pan), (1.0, [0.0, 0.0]), "double-clicking the stage resets zoom and pan");
     }
 }

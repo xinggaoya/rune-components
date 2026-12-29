@@ -91,21 +91,30 @@ impl Switch {
         let track_fill = if self.checked { c.accent } else { c.track };
         let track_border = if self.checked { c.accent } else if self.disabled { c.border_disabled } else { c.border_strong };
 
-        let mut track = row()
-            .key("track")
-            .size(width, height)
-            .padding(pad)
-            .radius(Radius::FULL)
-            .fill(track_fill)
-            .border(1.0, track_border)
-            .a11y_hidden();
-        track = if self.checked { track.justify_end() } else { track.justify_start() };
+        let travel = (width - 2.0 * pad - knob).max(0.0);
         let thumb_color: Color = if self.checked { Color::WHITE } else if t.dark { c.text_muted.mix(Color::WHITE, 0.25) } else { Color::WHITE };
-        let mut thumb = el().size(knob, knob).radius(Radius::FULL).fill(thumb_color).shadow(1.0, 2.0, Color::BLACK.alpha(0.28));
+        let mut thumb = el()
+            .key("knob")
+            .size(knob, knob)
+            .radius(Radius::FULL)
+            .fill(thumb_color)
+            .shadow(1.0, 2.0, Color::BLACK.alpha(0.28));
         if !self.checked && !t.dark {
             thumb = thumb.border(1.0, c.border);
         }
-        track = track.child(thumb);
+        // A keyed spacer swells on the shared spring so the knob glides between the ends without
+        // rebuilding or hand-tracking a live offset.
+        let track = row()
+            .key("track")
+            .size(width, height)
+            .padding(pad)
+            .items_center()
+            .radius(Radius::FULL)
+            .fill(track_fill)
+            .border(1.0, track_border)
+            .a11y_hidden()
+            .child(el().key("spacer").h(1.0).w(0.0).animated_width(if self.checked { travel } else { 0.0 }, t.motion.control))
+            .child(thumb);
 
         let label = self.visible_label(t);
         let mut visual = row().key("control").items_center().gap(10.0);
@@ -156,5 +165,46 @@ impl Switch {
             );
         }
         Some(copy)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct Sw {
+        on: bool,
+    }
+
+    fn view(s: &Sw, _: &mut Cx<Sw>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(240.0, 80.0).padding(12.0).child(
+            Switch::new(s.on).label("Wi-Fi").key("sw").on_toggle(|s: &mut Sw| s.on = !s.on).build(&t),
+        )
+    }
+
+    #[test]
+    fn switch_knob_glides_between_ends() {
+        let mut rt = Runtime::new(Sw { on: false }, view, (240.0, 80.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let mut t = 0.0;
+        for _ in 0..4 {
+            t += 1.0 / 60.0;
+            rt.frame(t);
+        }
+        let off = rt.presented("knob").expect("knob").0;
+        rt.click("sw");
+        let mid = rt.presented("knob").expect("knob").0;
+        for _ in 0..60 {
+            t += 1.0 / 60.0;
+            rt.frame(t);
+        }
+        let on = rt.presented("knob").expect("knob").0;
+        assert!(on[0] > off[0] + 10.0, "knob travels to the on end: {off:?} -> {on:?}");
+        assert!(
+            mid[0] > off[0] + 0.05 && mid[0] < on[0] - 0.05,
+            "knob is mid-flight just after the press: off {off:?}, mid {mid:?}, on {on:?}"
+        );
     }
 }

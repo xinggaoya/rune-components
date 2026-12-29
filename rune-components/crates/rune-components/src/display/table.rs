@@ -844,7 +844,7 @@ impl<'a> Table<'a> {
                         row_el = row_el.border_sides([0.0, 0.0, 1.0, 0.0], c.border_subtle);
                     }
                     if !(is_selected && self.selectable) {
-                        row_el = row_el.hover_fill(c.surface_hover);
+                        row_el = row_el.hover_fill(c.surface_hover).press_fill(c.surface_active);
                     }
                     if self.selectable {
                         let mut acts = Acts::new();

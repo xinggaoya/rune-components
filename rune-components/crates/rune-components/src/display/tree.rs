@@ -299,7 +299,9 @@ fn tree_row(
         .radius(t.radius.sm)
         .fill(if selected { c.accent_soft } else { Color::TRANSPARENT });
     if !node.disabled && selectable {
-        visual = visual.hover_fill(if selected { c.accent_soft_hover } else { c.surface_hover });
+        visual = visual
+            .hover_fill(if selected { c.accent_soft_hover } else { c.surface_hover })
+            .press_fill(if selected { c.accent_soft } else { c.surface_active });
     }
     // Expander (or spacer).
     if row_data.has_children {
@@ -319,6 +321,7 @@ fn tree_row(
             .center()
             .radius(t.radius.xs)
             .hover_fill(c.surface_hover)
+            .press_fill(c.surface_active)
             .child(glyph(chevron_icon, 12.0, if node.disabled { c.text_disabled } else { c.text_muted }));
         visual = visual.child(acts.apply(button.focusable(!node.disabled).press_on_return(), !node.disabled));
     } else {
@@ -502,7 +505,7 @@ impl<'a> TreeTable<'a> {
                 row_el = row_el.border_sides([0.0, 0.0, 1.0, 0.0], c.border_subtle);
             }
             if !selected {
-                row_el = row_el.hover_fill(c.surface_hover);
+                row_el = row_el.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
             for (ci, (column, content)) in self.columns.iter().zip(node.cells.iter()).enumerate() {
                 let mut cell = el().items_center();
@@ -527,6 +530,7 @@ impl<'a> TreeTable<'a> {
                             .center()
                             .radius(t.radius.xs)
                             .hover_fill(c.surface_hover)
+                            .press_fill(c.surface_active)
                             .child(glyph(chevron_icon, 12.0, c.text_muted));
                         tree_cell = tree_cell.child(acts.apply(button.focusable(true).press_on_return(), true));
                     } else {

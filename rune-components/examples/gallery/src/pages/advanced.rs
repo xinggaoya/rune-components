@@ -58,7 +58,7 @@ pub fn view(s: &State, t: &Theme) -> El {
         TimelineClip::new("outro", 0, 15.5, 4.0, "Outro").tone(Tone::Success),
         TimelineClip::new("music", 1, 0.0, 19.5, "Background music").tone(Tone::Warning),
     ];
-    let timeline = TimelineEditor::new("timeline", &clips, 20.0).tracks(["Video", "Audio"]).playhead(x.timeline_playhead).zoom(26.0).build(t);
+    let timeline = TimelineEditor::new("timeline", &clips, 20.0).tracks(["Video", "Audio"]).playhead(x.timeline_playhead).zoom(26.0).on_seek(|s: &mut State, secs, _| s.extra.timeline_playhead = secs).build(t);
 
     let diff = "diff --git a/src/lib.rs b/src/lib.rs\n@@ -1,4 +1,4 @@\n fn main() {\n-    println!(\"hello\");\n+    println!(\"hello, rune\");\n }\n";
     let ansi = "\u{1b}[32m✔\u{1b}[0m 12 tests passed\n\u{1b}[33m⚠\u{1b}[0m 1 warning in table.rs\n\u{1b}[31m✖\u{1b}[0m build failed: \u{1b}[1;31mexit code 1\u{1b}[0m\n\u{1b}[36m→\u{1b}[0m run `cargo check` for details";
@@ -109,7 +109,7 @@ pub fn view(s: &State, t: &Theme) -> El {
             ),
             panel(t, "Timeline editor", vec![timeline]),
             columns(
-                panel(t, "Media viewer", vec![MediaViewer::new("preview", col().size(220.0, 140.0).center().gap(4.0).radius(t.radius.md).fill(t.colors.accent_soft).child(text("Zoomable media").font(t.typography.subheading).color(t.colors.text_accent)).child(text("Drag to pan · use controls to zoom").font(t.typography.caption).color(t.colors.text_muted))).zoom(x.zoom).pan(x.pan[0], x.pan[1]).height(180.0).on_zoom(|s: &mut State, zoom, _| s.extra.zoom = zoom).on_pan(|s: &mut State, x, y, _| s.extra.pan = [x, y]).build(t)]),
+                panel(t, "Media viewer", vec![MediaViewer::new("preview", col().size(220.0, 140.0).center().gap(4.0).radius(t.radius.md).fill(t.colors.accent_soft).child(text("Zoomable media").font(t.typography.subheading).color(t.colors.text_accent)).child(text("Drag to pan · use controls to zoom").font(t.typography.caption).color(t.colors.text_muted))).zoom(x.zoom).pan(x.pan[0], x.pan[1]).height(180.0).on_zoom(|s: &mut State, zoom, _| s.extra.zoom = zoom).on_pan(|s: &mut State, x, y, _| s.extra.pan = [x, y]).on_reset(|s: &mut State, _| { s.extra.zoom = 1.0; s.extra.pan = [0.0, 0.0]; }).build(t)]),
                 panel(t, "Diff view", vec![DiffView::new(diff).build(t)]),
             ),
             panel(t, "ANSI log", vec![AnsiLog::new(ansi).max_height(120.0).build(t)]),

@@ -151,7 +151,7 @@ impl Accordion {
                 .radius(t.radius.md)
                 .child(header_row);
             if !item.disabled {
-                header_visual = header_visual.hover_fill(c.surface_hover);
+                header_visual = header_visual.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
             let header = HeadlessButton::new(header_visual)
                 .label(item.title.clone())

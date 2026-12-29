@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{Color, El, Tx, col, el, row, text};
+use rune::{Color, El, Transition, Tx, col, el, row, text};
 use rune_headless::{Acts, Checkbox as HeadlessCheckbox};
 use rune_tokens::Theme;
 
@@ -124,10 +124,11 @@ impl Checkbox {
             .fill(fill)
             .border(if on { 1.5 } else { 1.5 }, border)
             .a11y_hidden();
+        let mark_transition = Transition::scale(0.6).allow_small_scale();
         if self.indeterminate {
-            box_el = box_el.child(glyph(&rune_icons::MINUS, size - 6.0, mark));
+            box_el = box_el.child(glyph(&rune_icons::MINUS, size - 6.0, mark).key("mark").transition(mark_transition));
         } else if self.checked {
-            box_el = box_el.child(glyph(&rune_icons::CHECK, size - 4.0, mark));
+            box_el = box_el.child(glyph(&rune_icons::CHECK, size - 4.0, mark).key("mark").transition(mark_transition));
         }
 
         let mut visual = row().key("control").items_center().gap(8.0).child(box_el);
@@ -285,5 +286,58 @@ impl CheckboxGroup {
             root = root.key(key);
         }
         root
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, ElementInfo, Env, Runtime};
+
+    struct Form {
+        checked: bool,
+    }
+
+    fn view(s: &Form, _: &mut Cx<Form>) -> El {
+        let t = Theme::dark();
+        col()
+            .key("root")
+            .size(320.0, 120.0)
+            .padding(16.0)
+            .child(Checkbox::new(s.checked).label("Remember me").key("remember").build(&t))
+    }
+
+    fn mark<S>(rt: &Runtime<S>) -> Option<ElementInfo> {
+        rt.elements().into_iter().find(|e| e.key.as_deref() == Some("mark"))
+    }
+
+    fn frames<S>(rt: &mut Runtime<S>, count: usize) {
+        for _ in 0..count {
+            rt.frame(1.0 / 60.0);
+        }
+    }
+
+    #[test]
+    fn checkbox_mark_scales_and_fades_in_and_out() {
+        let mut rt = Runtime::new(Form { checked: false }, view, (320.0, 120.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        frames(&mut rt, 1);
+        assert!(mark(&rt).is_none(), "no mark while unchecked");
+
+        rt.update(|s, _| s.checked = true);
+        rt.frame(1.0 / 60.0);
+        let entering = mark(&rt).expect("mark mounts when checked");
+        assert!(entering.opacity < 0.99 || entering.scale < 0.99, "mark animates in: {entering:?}");
+        frames(&mut rt, 40);
+        let settled = mark(&rt).expect("mark stays mounted");
+        assert!(settled.opacity > 0.99 && settled.scale > 0.99 && !settled.exiting, "mark settles: {settled:?}");
+
+        rt.update(|s, _| s.checked = false);
+        rt.frame(1.0 / 60.0);
+        let exiting = mark(&rt).expect("mark exits before unmounting");
+        assert!(exiting.exiting || exiting.opacity < 0.99, "mark animates out: {exiting:?}");
+        frames(&mut rt, 40);
+        assert!(mark(&rt).is_none(), "mark unmounts after exit");
     }
 }

@@ -444,7 +444,10 @@ impl Steps {
             if let Some(description) = &step.description {
                 copy = copy.child(text(description.clone()).font(t.typography.caption).color(c.text_subtle).wrap());
             }
-            let head = row().items_center().gap(8.0).child(marker).child(copy);
+            let mut head = row().key(format!("{}-head-{index}", self.key)).items_center().gap(8.0).child(marker).child(copy);
+            if self.on_select.is_some() && !active {
+                head = head.radius(t.radius.md).hover_fill(c.surface_hover);
+            }
             let step_key = format!("{}-step-{index}", self.key);
             let mut column = if self.vertical {
                 let mut column = col().w_full().gap(0.0).items_start();
@@ -721,8 +724,9 @@ impl<'a> Sidebar<'a> {
 
         let mut sidebar = col()
             .key(self.key.clone())
-            .w(width)
             .h_full()
+            .animated_width(width, t.motion.disclosure)
+            .clip_x()
             .gap(8.0)
             .padding(if collapsed { 8.0 } else { 12.0 })
             .fill(c.canvas)
@@ -808,5 +812,56 @@ mod tests {
             })
             .collect();
         assert_eq!(rendered, vec!["1", "2", "…", "12"]);
+    }
+}
+
+#[cfg(test)]
+mod sidebar_tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct Nav {
+        collapsed: bool,
+        items: Vec<SidebarItem>,
+    }
+
+    fn nav_view(s: &Nav, _: &mut Cx<Nav>) -> El {
+        let t = Theme::dark();
+        row().key("root").size(400.0, 300.0).child(
+            Sidebar::new("nav", &s.items)
+                .collapsed(s.collapsed)
+                .width(220.0)
+                .on_toggle(|s: &mut Nav| s.collapsed = !s.collapsed)
+                .build(&t),
+        )
+    }
+
+    #[test]
+    fn sidebar_collapse_animates_its_width() {
+        let items = vec![
+            SidebarItem::new("home", "Home").icon(&rune_icons::HOME),
+            SidebarItem::new("inbox", "Inbox").icon(&rune_icons::INBOX).badge("3"),
+        ];
+        let mut rt = Runtime::new(Nav { collapsed: false, items }, nav_view, (400.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let mut t = 0.0;
+        for _ in 0..3 {
+            t += 1.0 / 60.0;
+            rt.frame(t);
+        }
+        let expanded = rt.presented("nav").expect("sidebar").0;
+        assert!((expanded[2] - 220.0).abs() < 1.0, "starts expanded: {expanded:?}");
+        rt.click("nav-toggle");
+        let mid = rt.presented("nav").expect("sidebar").0;
+        for _ in 0..60 {
+            t += 1.0 / 60.0;
+            rt.frame(t);
+        }
+        let collapsed = rt.presented("nav").expect("sidebar").0;
+        assert!((collapsed[2] - 56.0).abs() < 1.0, "settles at the collapsed width: {collapsed:?}");
+        assert!(
+            mid[2] > 56.5 && mid[2] < 219.5,
+            "width is mid-flight right after the toggle: expanded {expanded:?}, mid {mid:?}, collapsed {collapsed:?}"
+        );
     }
 }

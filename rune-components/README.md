@@ -89,13 +89,13 @@ OverlayHost::new(frame).overlays(layer).build()
 
 **Actions（操作）**：`Button`（Primary/Secondary/Soft/Outline/Ghost/Danger/Link × 5 尺寸，icon、loading、disabled、shortcut、按压缩放）、`IconButton`、`Link`、`SegmentedControl`、`ToggleGroup`、`ButtonGroup`、`SplitButton`、`CopyButton`（复制后图标交叉淡入为对勾）。
 
-**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all）、`RadioGroup`、`Switch`、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制）、`FindBar`（查找条）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器）、`Mentions`（@ 提及 + `mention_query`）。
+**Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all、勾选标记缩放过渡）、`RadioGroup`（选中圆点过渡）、`Switch`（滑块弹簧位移）、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap；Slider 悬停 / 拖动数值气泡）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制）、`FindBar`（查找条）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器）、`Mentions`（@ 提及 + `mention_query`）。
 
 **Selectors & Date/Time（选择器与日期时间）**：`Select`、`MultiSelect`、`Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动）、`Cascader`、`TreeSelect`、`Calendar`、`DatePicker`、`DateRangePicker`、`TimePicker`、`DateTimePicker`、`MonthPicker`、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
 
-**Display（展示）**：`Card`、`Alert / Callout`、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`、`Spinner`、`Skeleton / SkeletonGroup`、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`、`Tree / TreeTable`、`Carousel`、`QRCode`、`Watermark`、`CodeBlock`、`Markdown`、`DataGrid`（类型化列、快速搜索、排序、聚合、分页、多选、列宽拖拽、列设置面板、内联编辑）。
+**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`、`Divider`、`List / ListRow`、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`、`Tree / TreeTable`、`Carousel`（指示点宽度过渡）、`QRCode`、`Watermark`、`CodeBlock`、`Markdown`、`DataGrid`（类型化列、快速搜索、排序、聚合、分页、多选、列宽拖拽、列设置面板、内联编辑）。
 
-**Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
+**Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
 
 **Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`、`Popconfirm`、`HoverCard`、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`、`Tooltip`、`Popover`。
 
@@ -103,12 +103,15 @@ OverlayHost::new(frame).overlays(layer).build()
 
 **Charts（图表）**：`LineChart / AreaChart`（悬停十字线、系列标记与 tooltip）、`BarChart`（分组 / 堆叠，悬停高亮带与 tooltip）、`PieChart / DonutChart`、`ScatterChart`、`RadarChart`、`Heatmap`、`Gauge`、`Sparkline`。
 
-**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`（行号、语法高亮、自动缩进、Tab 行缩进 / 反缩进、括号与引号自动配对）、`RichTextEditor`（基于 Rune 富文本模型的所见即所得编辑：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表）、`Kanban`、`EventCalendar`、`Gantt`、`NodeGraph`、`TimelineEditor`、`MediaViewer`、`DiffView`、`AnsiLog`（+ `ansi_spans`）。
+**Editors & Heavy（编辑器与重型组件）**：`CodeEditor`（行号、语法高亮、自动缩进、Tab 行缩进 / 反缩进、括号与引号自动配对）、`RichTextEditor`（基于 Rune 富文本模型的所见即所得编辑：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表）、`Kanban`、`EventCalendar`、`Gantt`、`NodeGraph`、`TimelineEditor`（标尺点击 / 拖动 seek）、`MediaViewer`（`on_reset` 与双击复位）、`DiffView`、`AnsiLog`（+ `ansi_spans`）。
 
 ### 动效与交互细节
 
-- 浮层进出场过渡：Popover / Select / Combobox / Dropdown / Menubar 使用 `Transition::scale(0.97)`，Dialog 面板缩放 0.96 + 遮罩淡入，Toast / Notification 偏移滑入，Drawer / Sheet 沿边缘滑入。
-- 微交互：Button / IconButton 按压缩放（`press_scale`），Rating 星级悬停放大，CopyButton / TextInput 复制按钮图标交叉淡入对勾（`Live::pulse` 保持 1.4s）。
+- 浮层进出场过渡：Popover / Select / Combobox / Dropdown / Menubar 使用 `Transition::scale(0.97)`，Dialog 面板缩放 0.96 + 遮罩淡入，Toast / Notification 偏移滑入，Drawer / Sheet 沿边缘滑入，Alert 纵向 8pt 偏移进出场。
+- 循环动效：`Spinner` 与 `Button` 加载图标持续旋转（`LoopSpec::rotation(0.85)`）；不确定态 `Progress` 以 36% 宽亮色滑块往复滑动；`Skeleton / SkeletonGroup` 柔光扫过；均以 `.essential(true)` 在 Reduce Motion 下保留加载指示。
+- 微交互：Button / IconButton 按压缩放（`press_scale`），Rating 星级悬停放大，CopyButton / TextInput 复制按钮图标交叉淡入对勾（`Live::pulse` 保持 1.4s）；Checkbox 勾选标记与 Radio 选中圆点以 `Transition::scale(...).allow_small_scale()` 缩放淡入淡出；List / Table / Tree / TreeTable / Accordion / Tabs / Transfer 交互行与折叠头、标签、关闭按钮补充按压填充；Kanban 箭头按钮按压反馈。
+- 控件状态动画：Switch 滑块以 `motion.control` 弹簧在轨道内位移；Sidebar 折叠 / 展开以 `motion.disclosure` 弹簧动画宽度；Carousel 当前指示点在 8pt / 18pt 间平滑变宽；Slider 悬停或拖动时上方显示数值气泡（`Live` 0.1s ease-out 淡入，拖动期间保持）。
+- TimelineEditor 标尺支持点击或拖动 seek（`on_seek` 秒数回调，播放头圆点手柄跟随）；MediaViewer 的 `on_reset` 同时绑定重置按钮与视口双击。
 - Tabs 拖拽重排与 Kanban 卡片拖拽使用 `Live` 偏移实时跟手，松手后按槽位回调排序。
 - Collapse / Accordion 使用 `animated_height_auto` 高度弹簧；DataGrid 列设置面板同样以高度弹簧展开 / 收起。
 - 滚动条滑块悬停或按住时，用 0.14s ease-out 曲线加宽为 8pt 高亮胶囊并提亮，离开或松开后回落。

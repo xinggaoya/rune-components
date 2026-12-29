@@ -4,6 +4,27 @@
 
 ## [Unreleased]
 
+全组件交互细节与动效补全：加载 / 骨架屏 / 进度循环动效、表单控件状态反馈过渡、Slider 悬浮数值气泡、列表行按压反馈、时间轴 seek 与媒体视图复位等。
+
+### Added
+
+- **Progress / Spinner / Skeleton**：`Spinner` 与 `Button` 等组件的加载图标改为持续旋转（`LoopSpec::rotation(0.85)`，Reduce Motion 下保持旋转）；不确定态 `Progress` 改为 36% 宽的亮色滑块在轨道内往复滑动（`LoopSpec::slide(1.35)`，裁切在圆角轨道内）；`Skeleton` / `SkeletonGroup` 增加 42% 宽的柔光扫过动效（`LoopSpec::slide(1.5)`），`SkeletonGroup` 文本行复用 `Skeleton` 组件。
+- **Slider**：悬停或拖动时在滑块上方显示当前数值气泡（`Live` 0.1s ease-out 淡入），拖动过程中跨重建保持显示；禁用时不显示。
+- **TimelineEditor**：标尺支持点击或拖动 seek（`on_seek` 接收秒数，实时更新播放头并显示圆点手柄）。
+- **MediaViewer**：新增 `.on_reset(...)` 回调，重置按钮与双击视口均可恢复缩放与平移。
+- **Checkbox / RadioGroup**：勾选标记与选中圆点使用 `Transition::scale(...).allow_small_scale()` 缩放 + 淡入淡出进出场。
+- **Tests**：新增 `spinner_rotates_and_indeterminate_progress_sweeps`、`skeleton_shimmer_sweeps_across_the_placeholder`、`switch_knob_glides_between_ends`、`slider_bubble_appears_on_hover_and_stays_up_while_dragging`、`checkbox_mark_scales_and_fades_in_and_out`、`radio_dot_scales_in_when_selection_moves`、`alert_transitions_out_when_removed`、`carousel_active_dot_width_animates_between_slides`、`sidebar_collapse_animates_its_width`、`timeline_ruler_click_and_drag_seeks`、`media_viewer_reset_restores_zoom_and_pan` 等 11 项单测。
+
+### Changed
+
+- **Switch**：滑块改为轨道内弹性位移（`animated_width` + `motion.control` 弹簧），不再在两端间跳变。
+- **Sidebar**：折叠 / 展开以 `motion.disclosure` 弹簧动画宽度，并裁切横向溢出。
+- **Carousel**：当前指示点宽度在 8pt 与 18pt 间平滑过渡；左右切换箭头补充按压填充反馈。
+- **Alert**：出现 / 移除时带 8pt 纵向偏移过渡（`Transition::offset(0, -8)`）。
+- **Steps**：可点击步骤标题增加圆角悬停反馈。
+- **List / Table / Tree / TreeTable / Accordion / Tabs / Transfer**：可交互行、折叠头、标签、关闭按钮与 Transfer 列表项补充按压填充反馈；Kanban 泳道左右移动箭头补充按压反馈。
+- **Gallery**：`advanced` 页接入 `TimelineEditor::on_seek` 与 `MediaViewer::on_reset`。
+
 ## [0.3.0] - 2026-12-29
 
 路线图 v0.3「后续增强」收口：滚动条交互与动效打磨、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线与 tooltip、Upload 系统文件选择器、BackTop 滚动观察，并接入 GitHub Actions CI。

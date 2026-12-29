@@ -111,6 +111,7 @@ impl Carousel {
                     .fill(c.overlay)
                     .border(1.0, c.border)
                     .hover_fill(c.surface_hover)
+                    .press_fill(c.surface_active)
                     .press_scale(0.94)
                     .child(glyph(&rune_icons::CHEVRON_LEFT, 14.0, c.text));
                 t.focus(acts.apply(button.absolute(10.0, self.height * 0.5 - 16.0).focusable(true).press_on_return(), true))
@@ -130,6 +131,7 @@ impl Carousel {
                     .fill(c.overlay)
                     .border(1.0, c.border)
                     .hover_fill(c.surface_hover)
+                    .press_fill(c.surface_active)
                     .press_scale(0.94)
                     .child(glyph(&rune_icons::CHEVRON_RIGHT, 14.0, c.text));
                 let right = row().key(format!("{}-next-slot", self.key)).absolute(0.0, 0.0).w_full().justify_end().pr(10.0).pt(self.height * 0.5 - 16.0).child(acts.apply(button.focusable(true).press_on_return(), true));
@@ -153,7 +155,8 @@ impl Carousel {
                     .role("button")
                     .label(format!("Slide {}", index + 1))
                     .a11y_selected(active)
-                    .size(if active { 18.0 } else { 8.0 }, 8.0)
+                    .h(8.0)
+                    .animated_width(if active { 18.0 } else { 8.0 }, t.motion.disclosure)
                     .radius(Radius::FULL)
                     .fill(if active { c.accent } else { c.border_strong })
                     .hover_fill(if active { c.accent } else { c.text_muted });
@@ -816,5 +819,57 @@ mod tests {
         assert_eq!(list_marker("12. item"), Some((true, "item")));
         assert!(is_table_separator("| --- | :---: |"));
         assert_eq!(split_table_row("| a | b |"), vec!["a".to_owned(), "b".to_owned()]);
+    }
+}
+
+#[cfg(test)]
+mod carousel_tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct Slides {
+        current: usize,
+    }
+
+    fn carousel_view(s: &Slides, _: &mut Cx<Slides>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(360.0, 220.0).padding(12.0).child(
+            Carousel::new(
+                "c",
+                [el().key("s0").size(120.0, 60.0), el().key("s1").size(120.0, 60.0), el().key("s2").size(120.0, 60.0)],
+                s.current,
+            )
+            .height(120.0)
+            .on_change(|s: &mut Slides, i, _| s.current = i)
+            .build(&t),
+        )
+    }
+
+    #[test]
+    fn carousel_active_dot_width_animates_between_slides() {
+        let mut rt = Runtime::new(Slides { current: 0 }, carousel_view, (360.0, 220.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let mut t = 0.0;
+        for _ in 0..3 {
+            t += 1.0 / 60.0;
+            rt.frame(t);
+        }
+        let d0 = rt.presented("c-dot-0").expect("dot 0").0;
+        let d1 = rt.presented("c-dot-1").expect("dot 1").0;
+        assert!((d0[2] - 18.0).abs() < 0.5 && (d1[2] - 8.0).abs() < 0.5, "active dot is a wide pill: {d0:?} {d1:?}");
+        rt.click("c-next");
+        let mid = rt.presented("c-dot-1").expect("dot 1").0;
+        for _ in 0..50 {
+            t += 1.0 / 60.0;
+            rt.frame(t);
+        }
+        let d1_end = rt.presented("c-dot-1").expect("dot 1").0;
+        let d0_end = rt.presented("c-dot-0").expect("dot 0").0;
+        assert!((d1_end[2] - 18.0).abs() < 0.5, "new active dot widens: {d1_end:?}");
+        assert!((d0_end[2] - 8.0).abs() < 0.5, "old active dot narrows: {d0_end:?}");
+        assert!(
+            mid[2] > 8.05 && mid[2] < 17.95,
+            "dot is mid-flight right after the press: start {d1:?}, mid {mid:?}, end {d1_end:?}"
+        );
     }
 }

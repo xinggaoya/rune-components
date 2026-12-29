@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rune::{Color, Curve, Easing, El, GridTrack, Icon, Live, Tx, TxHandler, el, icon, row};
+use rune::{Color, Curve, Easing, El, GridTrack, Icon, Live, LoopSpec, Tx, TxHandler, el, icon, row};
 use rune_headless::Acts;
 use rune_tokens::{ControlSize, Theme};
 
@@ -11,9 +11,9 @@ pub(crate) fn glyph(glyph: &'static Icon, size: f32, color: Color) -> El {
     el().size(size, size).center().a11y_hidden().child(icon(glyph, size).color(color))
 }
 
-/// Loading spinner glyph.
+/// Loading spinner glyph, rotating on the shared render clock.
 pub(crate) fn spinner(size: f32, color: Color) -> El {
-    glyph(&rune_icons::LOADER, size, color)
+    glyph(&rune_icons::LOADER, size, color).looping(LoopSpec::rotation(0.85).essential(true))
 }
 
 /// Horizontal hairline divider.

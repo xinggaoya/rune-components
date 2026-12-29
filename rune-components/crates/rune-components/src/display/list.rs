@@ -104,7 +104,9 @@ impl ListRow {
             .radius(t.radius.md)
             .fill(if self.selected && interactive { c.accent_soft } else { Color::TRANSPARENT });
         if interactive {
-            visual = visual.hover_fill(if self.selected { c.accent_soft_hover } else { c.surface_hover });
+            visual = visual
+                .hover_fill(if self.selected { c.accent_soft_hover } else { c.surface_hover })
+                .press_fill(if self.selected { c.accent_soft } else { c.surface_active });
         }
         if let Some(leading) = self.leading {
             visual = visual.child(el().a11y_hidden().child(leading));

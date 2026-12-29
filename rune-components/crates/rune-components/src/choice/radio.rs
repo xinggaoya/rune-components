@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, Orientation, Tx, col, el, row, text};
+use rune::{El, Orientation, Transition, Tx, col, el, row, text};
 use rune_headless::{Acts, Toggle as HeadlessToggle};
 use rune_tokens::{Radius, Theme};
 
@@ -129,7 +129,14 @@ impl RadioGroup {
                 .border(1.5, if selected { c.accent } else if disabled { c.border_disabled } else { c.border_strong })
                 .a11y_hidden();
             if selected {
-                circle = circle.child(el().size(8.0, 8.0).radius(Radius::FULL).fill(rune::Color::WHITE).a11y_hidden());
+                circle = circle.child(
+                    el().key("dot")
+                        .size(8.0, 8.0)
+                        .radius(Radius::FULL)
+                        .fill(rune::Color::WHITE)
+                        .a11y_hidden()
+                        .transition(Transition::scale(0.5).allow_small_scale()),
+                );
             }
             let mut copy = col().gap(1.0).min_w(0.0);
             copy = copy.child(
@@ -183,5 +190,52 @@ impl RadioGroup {
             root = root.key(key);
         }
         root
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, ElementInfo, Env, Runtime};
+
+    struct Form {
+        plan: String,
+    }
+
+    fn view(s: &Form, _: &mut Cx<Form>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(320.0, 180.0).padding(16.0).child(
+            RadioGroup::new([("free", "Free"), ("pro", "Pro")], Some(s.plan.as_str())).key("plan").build(&t),
+        )
+    }
+
+    fn dots<S>(rt: &Runtime<S>) -> Vec<ElementInfo> {
+        rt.elements().into_iter().filter(|e| e.key.as_deref() == Some("dot")).collect()
+    }
+
+    #[test]
+    fn radio_dot_scales_in_when_selection_moves() {
+        let mut rt = Runtime::new(Form { plan: "free".into() }, view, (320.0, 180.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let initial = dots(&rt);
+        assert_eq!(initial.len(), 1, "selected option shows one dot");
+        assert!(initial[0].opacity > 0.99 && initial[0].scale > 0.99, "initial dot rests full size: {:?}", initial[0]);
+
+        rt.update(|s, _| s.plan = "pro".into());
+        rt.frame(1.0 / 60.0);
+        let moving = dots(&rt);
+        assert!(
+            moving.iter().any(|e| !e.exiting && (e.opacity < 0.99 || e.scale < 0.99)),
+            "new dot animates in: {moving:?}"
+        );
+        assert!(moving.iter().any(|e| e.exiting || e.opacity < 0.99), "old dot animates out: {moving:?}");
+        for _ in 0..40 {
+            rt.frame(1.0 / 60.0);
+        }
+        let settled = dots(&rt);
+        assert_eq!(settled.len(), 1, "old dot unmounts after its exit");
+        assert!(settled[0].opacity > 0.99 && settled[0].scale > 0.99 && !settled[0].exiting, "dot settles: {:?}", settled[0]);
     }
 }

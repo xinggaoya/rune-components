@@ -429,7 +429,7 @@ impl<'a> Transfer<'a> {
                     .items_center()
                     .radius(t.radius.sm);
                 if !item_disabled {
-                    row_el = row_el.hover_fill(c.surface_hover);
+                    row_el = row_el.hover_fill(c.surface_hover).press_fill(c.surface_active);
                 }
                 let mut acts = Acts::new();
                 if let Some(actions) = actions {

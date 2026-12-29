@@ -1,6 +1,6 @@
 //! Inline status banners (Alert) and subtle callouts (Callout).
 
-use rune::{El, Icon, Tx, col, el, row, text};
+use rune::{El, Icon, Transition, Tx, col, el, row, text};
 use rune_headless::Acts;
 use rune_tokens::{Theme, Tone};
 
@@ -144,7 +144,16 @@ impl Alert {
             AlertAppearance::Callout => (t.colors.surface, Some(t.colors.border_subtle), Some(tc.solid)),
         };
 
-        let mut root = row().key("alert").w_full().items_start().gap(10.0).padding(12.0).radius(t.radius.lg).fill(fill).clip_rounded(t.radius.lg);
+        let mut root = row()
+            .key("alert")
+            .w_full()
+            .items_start()
+            .gap(10.0)
+            .padding(12.0)
+            .radius(t.radius.lg)
+            .fill(fill)
+            .clip_rounded(t.radius.lg)
+            .transition(Transition::offset(0.0, -8.0));
         if let Some(border) = border {
             root = root.border(1.0, border);
         }
@@ -225,5 +234,43 @@ impl Callout {
 
     pub fn build(self, t: &Theme) -> El {
         self.alert.build(t)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct Banner {
+        show: bool,
+    }
+
+    fn view(s: &Banner, _: &mut Cx<Banner>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(420.0, 160.0).padding(16.0).gap(8.0).child(if s.show {
+            Alert::new("Storage almost full").description("Free up space.").closable().key("banner").build(&t)
+        } else {
+            el().key("banner-slot").size(0.0, 0.0)
+        })
+    }
+
+    #[test]
+    fn alert_transitions_out_when_removed() {
+        let mut rt = Runtime::new(Banner { show: true }, view, (420.0, 160.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.presented("banner").is_some(), "alert starts shown");
+        rt.update(|s, _| s.show = false);
+        rt.frame(1.0 / 60.0);
+        let exiting = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("banner"));
+        assert!(
+            exiting.as_ref().is_some_and(|e| e.exiting || e.opacity < 0.99),
+            "removing the keyed alert starts its exit transition: {exiting:?}"
+        );
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert!(rt.presented("banner").is_none(), "the alert unmounts after the transition");
     }
 }

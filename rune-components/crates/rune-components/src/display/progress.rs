@@ -1,6 +1,6 @@
 //! Linear and circular progress indicators and the loading spinner.
 
-use rune::{Color, El, LineCap, Shape, col, el, icon, row, text};
+use rune::{Color, El, LineCap, LoopSpec, Shape, col, el, icon, row, text};
 use rune_tokens::{Radius, Theme, Tone};
 
 fn unit(value: f32) -> f32 {
@@ -62,6 +62,7 @@ impl Progress {
         };
         let fraction = self.value.map(unit);
         let ratio = fraction.unwrap_or(0.35);
+        let root_key = self.key.clone().unwrap_or_else(|| "progress".to_owned());
 
         let mut track = row()
             .key("track")
@@ -70,15 +71,26 @@ impl Progress {
             .radius(Radius::FULL)
             .fill(if self.tone == Tone::Accent { c.surface_sunken } else { t.tone(self.tone).bg })
             .clip_rounded(Radius::FULL);
-        if ratio > 0.0 {
-            let mut fill = el().h(height).w_frac(ratio).radius(Radius::FULL).fill(ink);
-            if fraction.is_none() {
-                fill = fill.opacity(0.6);
+        match fraction {
+            Some(ratio) => {
+                if ratio > 0.0 {
+                    track = track.child(el().key(format!("{root_key}-fill")).h(height).w_frac(ratio).radius(Radius::FULL).fill(ink));
+                }
             }
-            track = track.child(fill);
+            None => {
+                // Indeterminate: a soft segment sweeps across the clipped track on the shared clock.
+                let segment = el()
+                    .key(format!("{root_key}-indeterminate"))
+                    .h(height)
+                    .w_frac(0.36)
+                    .radius(Radius::FULL)
+                    .fill(ink.alpha(0.75))
+                    .looping(LoopSpec::slide(1.35, [-1.1, 0.0], [2.9, 0.0]).essential(true));
+                track = track.child(segment);
+            }
         }
 
-        let mut root = col().key("progress").w_full().gap(6.0);
+        let mut root = col().key(root_key.clone()).w_full().gap(6.0);
         if fraction.is_some() {
             root = root
                 .role("progressbar")
@@ -104,9 +116,6 @@ impl Progress {
             root = root.child(header);
         }
         root = root.child(track);
-        if let Some(key) = self.key {
-            root = root.key(key);
-        }
         root
     }
 }
@@ -287,6 +296,7 @@ impl Spinner {
             .size(self.size, self.size)
             .center()
             .a11y_value(t.labels.loading.clone())
+            .looping(LoopSpec::rotation(0.85).essential(true))
             .child(icon(&rune_icons::LOADER, self.size).color(ink));
         if let Some(key) = self.key {
             el = el.key(key);
@@ -298,5 +308,44 @@ impl Spinner {
 impl Default for Spinner {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    fn progress_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        col()
+            .key("root")
+            .size(320.0, 160.0)
+            .padding(16.0)
+            .gap(16.0)
+            .child(Progress::new(None).label("Loading").key("load").build(&t))
+            .child(Spinner::new().size(20.0).key("spin").build(&t))
+    }
+
+    fn phase_of(rt: &Runtime<()>, key: &str) -> Option<f64> {
+        rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.loop_phase)
+    }
+
+    #[test]
+    fn spinner_rotates_and_indeterminate_progress_sweeps() {
+        let mut rt = Runtime::new((), progress_view, (320.0, 160.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(0.25);
+        let p1 = phase_of(&rt, "spin").expect("spinner runs a rotation loop");
+        let s1 = phase_of(&rt, "load-indeterminate").expect("indeterminate segment runs a slide loop");
+        rt.frame(0.6);
+        let p2 = phase_of(&rt, "spin").expect("spinner loop");
+        let s2 = phase_of(&rt, "load-indeterminate").expect("segment loop");
+        assert!((p1 - p2).abs() > 0.05, "spinner phase advances: {p1} -> {p2}");
+        assert!((s1 - s2).abs() > 0.05, "indeterminate segment phase advances: {s1} -> {s2}");
+        let a = rt.presented("load-indeterminate").expect("segment drawn").0;
+        rt.frame(1.0);
+        let b = rt.presented("load-indeterminate").expect("segment drawn").0;
+        assert!((a[0] - b[0]).abs() > 1.0, "indeterminate segment slides across the track: {a:?} -> {b:?}");
     }
 }

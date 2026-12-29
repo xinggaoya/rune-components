@@ -1,10 +1,41 @@
 //! Single-value slider and dual-handle range slider.
 
+use std::cell::Cell;
+use std::collections::HashMap;
 use std::ops::RangeInclusive;
+use std::rc::Rc;
 
-use rune::{Color, El, GridTrack, Tx, col, el, row, text};
+use rune::{Color, Curve, Easing, El, GridTrack, Live, Tx, col, el, row, runtime_slot, text};
 use rune_headless::{RangeHandle, RangeSlider as HeadlessRangeSlider, Slider as HeadlessSlider};
 use rune_tokens::{Radius, Theme};
+
+/// Per-slider hover/press flags and bubble opacity that survive the view rebuilds a drag
+/// triggers, keyed by slider key inside one runtime. Idle entries are dropped on rest.
+struct BubbleEntry {
+    hovering: Rc<Cell<bool>>,
+    pressing: Rc<Cell<bool>>,
+    opacity: Live<f32>,
+}
+
+#[derive(Default)]
+struct BubbleStore {
+    entries: HashMap<String, BubbleEntry>,
+}
+
+fn trim_bubbles(store: &mut BubbleStore, _commit_gen: u64) {
+    store.entries.retain(|_, e| e.hovering.get() || e.pressing.get() || e.opacity.get() > 0.01);
+}
+
+fn bubble_entry(key: &str) -> (Rc<Cell<bool>>, Rc<Cell<bool>>, Live<f32>) {
+    let slot = runtime_slot(BubbleStore::default, Some(trim_bubbles));
+    let mut store = slot.borrow_mut();
+    let entry = store.entries.entry(key.to_owned()).or_insert_with(|| BubbleEntry {
+        hovering: Rc::new(Cell::new(false)),
+        pressing: Rc::new(Cell::new(false)),
+        opacity: Live::new(0.0),
+    });
+    (entry.hovering.clone(), entry.pressing.clone(), entry.opacity.clone())
+}
 
 fn fraction(value: f32, range: &RangeInclusive<f32>) -> f32 {
     let (min, max) = (*range.start(), *range.end());
@@ -250,6 +281,48 @@ impl Slider {
         tick_values.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
         if !tick_values.is_empty() {
             visual = visual.child(ticks_layer(t, &self.range, &tick_values, knob_d, hit_h, disabled));
+        }
+        if !disabled {
+            // Hovering or dragging shows the current value in a bubble above the knob. The entry
+            // lives in a per-runtime slot so the bubble stays up across the rebuilds a drag causes.
+            let (hovering, pressing, bubble_op) = bubble_entry(&key);
+            if hovering.get() || pressing.get() {
+                bubble_op.set(1.0);
+            }
+            let sync = {
+                let (hovering, pressing, bubble) = (hovering.clone(), pressing.clone(), bubble_op.clone());
+                move || bubble.set(if hovering.get() || pressing.get() { 1.0 } else { 0.0 })
+            };
+            let (hover, press, sync_hover, sync_press) = (hovering.clone(), pressing.clone(), sync.clone(), sync.clone());
+            visual = visual
+                .on_hover_change_any(move |inside, tx| {
+                    tx.live_only();
+                    hover.set(inside);
+                    sync_hover();
+                })
+                .on_pressing_change_any(move |down, tx| {
+                    tx.live_only();
+                    press.set(down);
+                    sync_press();
+                });
+            let bubble = row()
+                .key(format!("{key}-bubble"))
+                .h(20.0)
+                .px(6.0)
+                .items_center()
+                .radius(t.radius.sm)
+                .fill(c.text)
+                .shadow(1.0, 3.0, Color::BLACK.alpha(0.25))
+                .live_opacity(bubble_op.smooth_with(Curve::tween(0.1, Easing::EASE_OUT)))
+                .a11y_hidden()
+                .child(text(format_value(spec.value, self.step)).font(t.typography.caption).color(c.canvas));
+            visual = visual.child(
+                el().absolute_frac(frac, 0.0)
+                    .size(0.0, 0.0)
+                    .offset(knob_d * (0.5 - frac), -16.0)
+                    .center()
+                    .child(bubble),
+            );
         }
 
         let mut inner = self.inner.knob_size(knob_d).disabled(disabled);
@@ -542,5 +615,66 @@ impl RangeSlider {
             root = root.child(marks_row(t, &self.range, &self.marks, knob_d, disabled));
         }
         root
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct Vol {
+        value: f32,
+    }
+
+    fn view(s: &Vol, _: &mut Cx<Vol>) -> El {
+        let t = Theme::dark();
+        col().key("root").size(300.0, 140.0).padding(24.0).child(
+            Slider::new("vol", s.value)
+                .label("Volume")
+                .show_value()
+                .on_change(|s: &mut Vol, v, _| s.value = v)
+                .build(&t),
+        )
+    }
+
+    fn frames(rt: &mut Runtime<Vol>, t: &mut f64, n: usize) {
+        for _ in 0..n {
+            *t += 1.0 / 60.0;
+            rt.frame(*t);
+        }
+    }
+
+    #[test]
+    fn slider_bubble_appears_on_hover_and_stays_up_while_dragging() {
+        let mut rt = Runtime::new(Vol { value: 0.4 }, view, (300.0, 140.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        frames(&mut rt, &mut t, 2);
+        let ctl = rt.presented("vol").expect("slider control").0;
+        assert!(rt.presented("vol-bubble").expect("value bubble").1 < 0.05, "bubble hidden at rest");
+        let (cx, cy) = (ctl[0] + ctl[2] * 0.5, ctl[1] + ctl[3] * 0.5);
+        rt.pointer_move(cx, cy);
+        frames(&mut rt, &mut t, 12);
+        let (brect, hover) = rt.presented("vol-bubble").expect("value bubble");
+        assert!(hover > 0.9, "hovering reveals the value bubble: {hover}");
+        assert!(brect[1] + brect[3] <= ctl[1] + 1.0, "bubble floats above the control: bubble {brect:?}, control {ctl:?}");
+        rt.pointer_move(4.0, 132.0);
+        frames(&mut rt, &mut t, 14);
+        assert!(rt.presented("vol-bubble").expect("value bubble").1 < 0.05, "bubble fades out when the pointer leaves");
+
+        // Pressing jumps the value (the view rebuilds) yet the bubble stays up through the drag.
+        rt.pointer_move(cx, cy);
+        frames(&mut rt, &mut t, 2);
+        rt.pointer_down(cx, cy);
+        frames(&mut rt, &mut t, 10);
+        assert!(rt.presented("vol-bubble").expect("value bubble").1 > 0.9, "bubble stays up while dragging");
+        rt.pointer_move(cx - 40.0, cy);
+        frames(&mut rt, &mut t, 10);
+        assert!(rt.presented("vol-bubble").expect("value bubble").1 > 0.9, "bubble survives the rebuilds a drag causes");
+        rt.pointer_up(cx - 40.0, cy);
+        frames(&mut rt, &mut t, 2);
+        assert!(rt.state.value < 0.4, "dragging left reduces the value: {}", rt.state.value);
     }
 }

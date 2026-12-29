@@ -1012,8 +1012,8 @@ mod tests {
         let (_, bar) = rt.presented("rows-scrollbar").expect("bar track");
         assert!(bar > 0.99, "bar shows while the list overflows: {bar}");
         rt.wheel(200.0, 100.0, -120.0);
-        for i in 1..=40 {
-            rt.frame(i as f64 / 60.0);
+        for _ in 0..40 {
+            rt.frame(1.0 / 60.0);
         }
         let moved = rt.presented("rows-row-0").map(|v| v.0).unwrap_or([0.0; 4]);
         assert!(moved[1] < r0[1] - 40.0, "wheel scrolls the virtual list: {r0:?} -> {moved:?}");
