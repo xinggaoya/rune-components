@@ -175,6 +175,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-components"
+version = "0.1.0"
+dependencies = [
+ "rune",
+ "rune-headless",
+ "rune-icons",
+ "rune-tokens",
+]
+
+[[package]]
 name = "rune-core"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
@@ -216,15 +226,6 @@ dependencies = [
 name = "rune-deflate"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
-
-[[package]]
-name = "rune-demo"
-version = "0.1.0"
-dependencies = [
- "rune",
- "rune-kit",
- "rune-theme-opencode",
-]
 
 [[package]]
 name = "rune-devtools"
@@ -297,6 +298,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-gallery"
+version = "0.1.0"
+dependencies = [
+ "rune",
+ "rune-components",
+ "rune-icons",
+ "rune-tokens",
+]
+
+[[package]]
 name = "rune-gpu"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
@@ -323,19 +334,6 @@ version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
 dependencies = [
  "rune",
-]
-
-[[package]]
-name = "rune-highlights"
-version = "0.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
-dependencies = [
- "js-sys",
- "procwatch",
- "rune-core",
- "rune-unicode",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]
@@ -383,6 +381,13 @@ version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
 
 [[package]]
+name = "rune-icons"
+version = "0.1.0"
+dependencies = [
+ "rune",
+]
+
+[[package]]
 name = "rune-image"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
@@ -417,14 +422,6 @@ version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
 
 [[package]]
-name = "rune-kit"
-version = "0.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
-dependencies = [
- "rune-kit-core",
-]
-
-[[package]]
 name = "rune-kit-core"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
@@ -433,7 +430,6 @@ dependencies = [
  "rune",
  "rune-core",
  "rune-headless",
- "rune-highlights",
  "rune-motion",
  "rune-unicode",
 ]
@@ -784,19 +780,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "rune-theme-opencode"
-version = "0.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
-dependencies = [
- "rune",
- "rune-json",
- "rune-kit-core",
-]
-
-[[package]]
 name = "rune-time"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
+
+[[package]]
+name = "rune-tokens"
+version = "0.1.0"
+dependencies = [
+ "rune",
+ "rune-kit-core",
+]
 
 [[package]]
 name = "rune-transfer"

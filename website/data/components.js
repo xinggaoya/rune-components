@@ -1,6 +1,6 @@
 // Component catalog shown on website/components.html.
 // Status: "stable" = behaviour complete; "partial" = shipped with documented refinements.
-// Keep in sync with rune-components/README.md (checked by website/check.mjs).
+// Keep in sync with README.md (checked by website/check.mjs).
 window.RC_META = { version: '0.3.0', total: 127, categories: 10, icons: 101 };
 window.RC_COMPONENTS = [
   {

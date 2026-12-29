@@ -25,6 +25,10 @@
 - **List / Table / Tree / TreeTable / Accordion / Tabs / Transfer**：可交互行、折叠头、标签、关闭按钮与 Transfer 列表项补充按压填充反馈；Kanban 泳道左右移动箭头补充按压反馈。
 - **Gallery**：`advanced` 页接入 `TimelineEditor::on_seek` 与 `MediaViewer::on_reset`。
 
+### Removed
+
+- **仓库整理**：移除根目录默认 `rune-demo`（`rune-kit` 任务管理示例工程及其脚本与独立构建配置）；组件库 workspace 由 `rune-components/` 子目录提升至仓库根目录，CI、文档、维护计划与官网路径同步更新。
+
 ## [0.3.0] - 2026-12-29
 
 路线图 v0.3「后续增强」收口：滚动条交互与动效打磨、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线与 tooltip、Upload 系统文件选择器、BackTop 滚动观察，并接入 GitHub Actions CI。

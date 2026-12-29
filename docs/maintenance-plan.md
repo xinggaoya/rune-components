@@ -1,8 +1,8 @@
 # Rune Components 维护文档计划
 
 > 版本：v3（对应组件库 v0.3.0 / P0–P3 全部组件行 + v0.3 后续增强）
-> 适用仓库：`rune-demo/rune-components`（workspace：`rune-tokens`、`rune-icons`、`rune-components`、`examples/gallery`、`website`）
-> 关联文档：[组件库设计文档](../../docs/component-library-design.md)、[组件库 README](../README.md)
+> 适用仓库：`rune-components`（workspace：`crates/rune-tokens`、`crates/rune-icons`、`crates/rune-components`、`examples/gallery`、`website`）
+> 关联文档：[组件库设计文档](component-library-design.md)、[组件库 README](../README.md)
 
 ---
 
@@ -15,7 +15,7 @@
 3. Rune 处于 pre-release（固定 dev rev）带来的升级成本可控；
 4. 任何维护者按本计划可以在一天内完成一次小版本更新与官网发布。
 
-范围覆盖 `rune-components/` 下全部 crate、Gallery 与官网。设计层面的决策仍以设计文档为准，本计划只规定“怎么维护”。
+范围覆盖本仓库全部 crate、Gallery 与官网。设计层面的决策仍以设计文档为准，本计划只规定“怎么维护”。
 
 ---
 
@@ -23,7 +23,7 @@
 
 | 文档 | 位置 | 读者 | 内容 | 更新时机 | 校验方式 |
 |---|---|---|---|---|---|
-| 设计文档 | `../docs/component-library-design.md` | 维护者、评审 | 架构、API 规范、完整组件清单、路线图 | 架构 / API 规范 / 优先级变更时 | 评审 |
+| 设计文档 | `docs/component-library-design.md` | 维护者、评审 | 架构、API 规范、完整组件清单、路线图 | 架构 / API 规范 / 优先级变更时 | 评审 |
 | 组件库 README | `README.md` | 使用者、贡献者 | 快速开始、结构、组件清单、暂缓项、Gallery 命令 | 每个里程碑 / 组件清单变化时 | `scripts/check.sh` 中的清单核对 |
 | 维护计划（本文件） | `docs/maintenance-plan.md` | 维护者 | 流程、节奏、门禁、发布与官网维护 | 每季度复盘或流程变更时 | 评审 |
 | 变更日志 | `CHANGELOG.md` | 使用者 | Keep a Changelog 风格的用户可见变更 | 每次合并用户可见变更时 | 发布前检查 |
@@ -99,7 +99,7 @@
 
 ### 5.3 Rune rev 升级 SOP
 
-1. **同步 rev**：更新 `rune-components/Cargo.toml` 的 `[workspace.dependencies]` 中 `rune`、`rune-headless`、`rune-kit-core` 的 `rev`（与 `rune-demo/Cargo.toml` 保持一致）；
+1. **同步 rev**：更新根目录 `Cargo.toml` 的 `[workspace.dependencies]` 中 `rune`、`rune-headless`、`rune-kit-core` 的 `rev`；
 2. **编译**：`cargo check --workspace --all-targets`，处理适配层（`rune-tokens/src/theme.rs` 的 `from_kit`、`primitives`、`overlay` 下的 headless 调用点）；
 3. **测试**：`cargo test --workspace`、`cargo check -p rune-tokens --features kit`；
 4. **回归**：重新构建 Gallery，运行 `node examples/gallery/check.mjs`（15 条脚本断言），刷新 `target/snaps/` 并与上一版快照对比，差异需逐张确认；
@@ -156,7 +156,7 @@
 
 **官网更新流程**：
 
-1. 在 `rune-components/` 下重新渲染所需场景快照：`./target/debug/rune-gallery.exe --scene <name> --snap target/snaps/<name>.png`；
+1. 在仓库根目录下重新渲染所需场景快照：`./target/debug/rune-gallery.exe --scene <name> --snap target/snaps/<name>.png`；
 2. `node website/sync-assets.mjs` 将白名单快照复制进 `website/assets/`；
 3. 若组件有增删改：更新 `website/data/components.js` 与 `README.md` 清单；
 4. 若版本号变化：更新 4 个 HTML 页头的版本徽标与 `maintenance.html` 的当前版本表；

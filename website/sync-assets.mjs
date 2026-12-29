@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copies the curated gallery snapshots from target/snaps into website/assets.
-// Usage: node website/sync-assets.mjs   (run from rune-components/)
+// Usage: node website/sync-assets.mjs   (run from the repository root)
 
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

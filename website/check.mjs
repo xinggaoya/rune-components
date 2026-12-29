@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Static checks for the official website: links, anchors, assets, page chrome and catalog consistency.
-// Usage: node website/check.mjs   (run from rune-components/ or anywhere)
+// Usage: node website/check.mjs   (run from the repository root or anywhere)
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';

@@ -2,16 +2,18 @@
 
 一套完全基于 [Rune](https://github.com/anomalyco/rune) 的 `El` 树与框架能力构建的通用组件库：自研 design tokens、图标集与完整组件体系（设计文档 §5 的 P0–P3 全部组件行），不依赖 `rune-kit`；行为原语（焦点圈闭、浮层定位、点击外部 / Esc 关闭、文本域无障碍语义）复用官方 `rune-headless`，并提供 `rune-tokens` 的 `kit` feature 把现有 `rune-kit` 主题导入为 `Theme`。
 
-设计文档见上一级目录 [`../docs/component-library-design.md`](../docs/component-library-design.md)。
+设计文档见 [`docs/component-library-design.md`](docs/component-library-design.md)，维护流程见 [`docs/maintenance-plan.md`](docs/maintenance-plan.md)。
 
 ## 目录结构
 
 ```
-rune-components/
+rune-components/               # 仓库根目录即组件库 workspace
 ├── Cargo.toml                 # workspace（固定 rune rev = 0d37cf92…）
 ├── README.md                  # 本文件：快速开始、组件清单、边界说明
 ├── CHANGELOG.md               # Keep a Changelog 风格的变更日志
-├── docs/maintenance-plan.md   # 维护文档计划：文档体系、维护节奏、变更流程、发布与官网维护
+├── docs/
+│   ├── component-library-design.md  # 组件库设计文档
+│   └── maintenance-plan.md    # 维护文档计划：文档体系、维护节奏、变更流程、发布与官网维护
 ├── scripts/check.sh           # 统一质量门禁（单测 + kit 互操作 + gallery 回归 + 官网校验）
 ├── crates/
 │   ├── rune-tokens/           # Theme：Palette / Typography / Radius / Spacing / Elevation / Motion / Metrics / Labels
@@ -140,7 +142,6 @@ OverlayHost::new(frame).overlays(layer).build()
 ## Gallery
 
 ```sh
-cd rune-components
 cargo run -p rune-gallery                                     # 桌面窗口
 cargo run -p rune-gallery -- --list-scenes                    # 列出无头场景
 cargo run -p rune-gallery -- --scene forms --snap forms.png   # 无头快照（2x）
@@ -173,7 +174,6 @@ cargo run -p rune-gallery -- --scene navigation \
 - **维护文档计划**：见 [`docs/maintenance-plan.md`](docs/maintenance-plan.md)（文档体系、变更级/周常/版本级/季度节奏、组件 DoD、Rune rev 升级 SOP、质量门禁、官网更新流程、路线图、风险）。用户可见变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ```sh
-cd rune-components
 bash scripts/check.sh               # 统一门禁：单测 → kit 互操作 → 全目标检查 → 构建 → 15 条脚本回归 → 官网校验
 node examples/gallery/check.mjs     # 仅跑交互回归（需先 cargo build -p rune-gallery）
 node website/sync-assets.mjs        # 把白名单 Gallery 快照同步到 website/assets/
@@ -184,7 +184,6 @@ node website/serve.mjs              # 本地预览 http://127.0.0.1:4173/
 ## 测试
 
 ```sh
-cd rune-components
 cargo test --workspace          # rune-tokens 对比度/派生、rune-icons 校验、FormState/Rule、TableState/DataGrid、
                                 # 日期与掩码、HSV 往返、QR 矩阵、TreeState、Pagination 分段等单测
 cargo check -p rune-tokens --features kit   # rune-kit Kit → Theme 互操作

@@ -1,13 +1,19 @@
-[package]
-name = "rune-demo"
+[workspace]
+resolver = "3"
+members = ["crates/rune-tokens", "crates/rune-icons", "crates/rune-components", "examples/gallery"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-publish = false
+license = "MIT"
 
-[dependencies]
+[workspace.dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
-rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
+rune-headless = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
+rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72", default-features = false }
+rune-tokens = { path = "crates/rune-tokens" }
+rune-icons = { path = "crates/rune-icons" }
+rune-components = { path = "crates/rune-components" }
 
 [profile.dev]
 debug = "line-tables-only"

@@ -1,7 +1,7 @@
 # Rune Components 组件库设计文档
 
-> 状态：v0.2（§5 全部组件行 P0–P3 已按本文档落地实现，见 `rune-components/README.md`；边界说明见 README 与 `rune-components/CHANGELOG.md`）
-> 关联：本仓库 `rune-demo`（已验证：基于 Rune 主题 token 的自定义主题、手写 Transfer 组件与无头测试链路）
+> 状态：v0.2（§5 全部组件行 P0–P3 已按本文档落地实现，见 `README.md`；边界说明见 README 与 `CHANGELOG.md`）
+> 关联：本仓库组件库实现（`crates/`、`examples/gallery/`、`website/`）；维护流程见 `docs/maintenance-plan.md`
 
 ---
 
@@ -23,8 +23,8 @@ Rune（`anomalyco/rune`）是一个原生 GPU 渲染的 Rust UI 框架：自带�
 
 前序验证结论：
 
-1. 用 Rune 的 `Kit` token 体系可以在 ~100 行内换掉整套皮肤（自定义主题已落地在 `src/theme.rs`）。
-2. 用 `rune-kit` 现有原语，~370 行即可手写一个具备明暗主题、禁用态、半选、空状态、搜索、全选、a11y 语义并通过脚本化测试的 `Transfer`（`src/transfer.rs`）。
+1. 用 Rune 的 token 体系可以整体替换皮肤，主题派生已落地在 `crates/rune-tokens`。
+2. 交互组件可完全基于 Rune 的 `El` 树与 `rune-headless` 行为原语实现，`Transfer` 等组件已落地在 `crates/rune-components` 并通过脚本化测试。
 3. 组件缺失可以补齐，成本主要在细节打磨与一致性，而不是框架能力。
 
 ### 1.2 目标
@@ -186,7 +186,7 @@ Dialog::new("invite", "Invite teammate")
 - 命名：`XxxState`；纯数据 + 纯方法，可脱离 Rune 运行时单测。
 - 复杂交互提供显式状态机：`step(&mut State, Event) -> Effects<Effect>`（沿用 `rune-headless` 惯例），异步结果用 `Attempt` 防过期写回。
 - `Default` 表示空/初始状态；提供 `reset()`；需要"脏检查"的组件提供 `is_dirty()`。
-- 嵌套状态通过访问器接入：`fn(&mut S) -> &mut XxxState`（demo 的 Transfer 已验证）。
+- 嵌套状态通过访问器接入：`fn(&mut S) -> &mut XxxState`（Gallery 的 Transfer 已验证）。
 - 可序列化状态（`serde` feature）用于持久化（表格列宽、折叠面板等）。
 
 ### 4.3 事件回调
@@ -217,7 +217,7 @@ t.radius = Radius { xs: 4.0, sm: 6.0, md: 10.0, lg: 12.0, xl: 16.0 };
 t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 ```
 
-（可参考 `src/theme.rs` 的落地写法：表面层级、accent 系主按钮/开关/滑杆、胶囊 Badge、凹槽 SegmentedControl、复选框等。）
+（可参考 `crates/rune-tokens/src/theme.rs` 的落地写法：表面层级、accent 系主按钮/开关/滑杆、胶囊 Badge、凹槽 SegmentedControl、复选框等。）
 
 ### 4.6 无障碍规范（组件完成定义的一部分）
 
@@ -299,7 +299,7 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 | `TimePicker` / `DateTimePicker` | 时间/日期时间组合，时制可配 | 时间状态 | P1 |
 | `Calendar` | 独立日历（单选/范围/多选） | `CalendarState` | P1 |
 | `MonthPicker` / `YearPicker` | 月/年选择面板 | — | P2 |
-| `Transfer` | 穿梭框：双栏搜索、全选半选、批量移动、禁用项 | `TransferState`（demo 已实现） | P1 |
+| `Transfer` | 穿梭框：双栏搜索、全选半选、批量移动、禁用项 | `TransferState` | P1 |
 | `Cascader` | 级联多列选择 | 路径状态 | P2 |
 | `TreeSelect` | 树形下拉选择 | 树状态 | P2 |
 | `Mentions` | @ 提及（弹出列表 + 触发符） | 提及状态 | P2 |
