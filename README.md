@@ -2,7 +2,10 @@
 
 一套完全基于 [Rune](https://github.com/anomalyco/rune) 的 `El` 树与框架能力构建的通用组件库：自研 design tokens、图标集与完整组件体系（设计文档 §5 的 P0–P3 全部组件行），不依赖 `rune-kit`；行为原语（焦点圈闭、浮层定位、点击外部 / Esc 关闭、文本域无障碍语义）复用官方 `rune-headless`，并提供 `rune-tokens` 的 `kit` feature 把现有 `rune-kit` 主题导入为 `Theme`。
 
-设计文档见 [`docs/component-library-design.md`](docs/component-library-design.md)，维护流程见 [`docs/maintenance-plan.md`](docs/maintenance-plan.md)。
+- 仓库：<https://github.com/xinggaoya/rune-components>（MIT License）
+- 设计文档：[`docs/component-library-design.md`](docs/component-library-design.md)
+- 维护流程：[`docs/maintenance-plan.md`](docs/maintenance-plan.md)
+- 官网（本地预览）：`node website/serve.mjs`
 
 ## 目录结构
 
@@ -33,33 +36,155 @@ rune-components/               # 仓库根目录即组件库 workspace
 
 ## 快速开始
 
+仓库为公开仓库，当前通过 Git 依赖接入（尚未发布到 crates.io）。需要 Rust 1.85+（edition 2024）与 Node（仅运行 Gallery 回归 / 官网脚本时需要）。
+
+### 1. 添加依赖
+
 ```toml
 [dependencies]
-rune-components = { path = "…/rune-components/crates/rune-components" }
-rune-tokens = { path = "…/rune-components/crates/rune-tokens" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
+rune-components = { git = "https://github.com/xinggaoya/rune-components", branch = "main" }
 ```
 
-```rust
-use rune::{El, TextEdit, Tx, col};
-use rune_components::{Button, ButtonVariant, FieldValue, Form, FormActions, FormItem, Rule, TextInput};
-use rune_tokens::Theme;
+`rune-components` 已重导出 `Theme`、`tokens` 与 `icons`，一般无需单独添加 `rune-tokens` / `rune-icons`。需要使用 `Theme::from_kit` 时，再添加并开启 `kit` feature：
 
-let t = Theme::dark(); // 或 Theme::light() / Theme::from_palette(seed)
+```toml
+rune-tokens = { git = "https://github.com/xinggaoya/rune-components", branch = "main", features = ["kit"] }
+```
+
+也可用 `rev = "<commit>"` 锁定提交；生产项目建议固定 `rev`。
+
+### 2. 最小可运行应用
+
+`src/main.rs`：
+
+```rust
+use rune::{AppSpec, Cx, El, TextEdit, col, text};
+use rune_components::{Button, ButtonVariant, TextInput, Theme};
+
+#[derive(Default)]
+struct App {
+    name: TextEdit,
+}
+
+fn view(s: &App, _cx: &mut Cx<App>) -> El {
+    let t = Theme::dark(); // 或 Theme::light() / Theme::from_palette(..)
+    let greeting = if s.name.text.trim().is_empty() {
+        "Hello, world".to_owned()
+    } else {
+        format!("Hello, {}", s.name.text.trim())
+    };
+    col()
+        .w_full()
+        .h_full()
+        .padding(24.0)
+        .gap(12.0)
+        .fill(t.colors.canvas)
+        .child(text(greeting).font(t.typography.heading).color(t.colors.text))
+        .child(
+            TextInput::new(&s.name)
+                .label("Name")
+                .placeholder("Ada Lovelace")
+                .on_edit(|s: &mut App| &mut s.name)
+                .build(&t),
+        )
+        .child(
+            Button::new("Clear")
+                .variant(ButtonVariant::Secondary)
+                .on_press(|s: &mut App| s.name.clear())
+                .build(&t),
+        )
+}
+
+fn main() {
+    rune::run(AppSpec::new("Quickstart", (640.0, 360.0), App::default, view));
+}
+```
+
+```sh
+cargo run
+```
+
+### 3. 三种组件形态
+
+- **展示 / 操作组件**：`Xxx::new(..) → 链式配置 → .build(&Theme) → El`，例如 `Button`、`Card`、`Badge`、`Alert`。
+- **受控组件**：应用持有 `TextEdit`、`FormState`、`TableState`、`CalendarState` 等状态，通过回调写回；组件本身只读 `&Theme`。
+- **浮层组件**（`Select` / `MultiSelect` / `Combobox` / `Cascader` / `TreeSelect` / `DatePicker` / `TimePicker` / `DateTimePicker` / `Dropdown` / `ContextMenu` / `Menubar` / `Popover` / `Dialog` / `ConfirmDialog` / `Drawer` / `Sheet` / `Popconfirm` / `HoverCard` / `Tour` / `CommandPalette` / `Toast` / `Notification` / `LoadingOverlay` / `BackTop`）把弹出层写入调用方传入的 `layer: &mut Vec<El>`，再统一挂载到窗口根部：
+
+```rust
+use rune::{El, Tx, col};
+use rune_components::{Dialog, OverlayHost, ToastRegion};
+
+let mut layer: Vec<El> = Vec::new();
+
+Dialog::new("invite", "Invite teammate")
+    .open(s.invite_open)
+    .on_close(|s: &mut App| s.invite_open = false)
+    .body_padded(true)
+    .footer(footer_buttons)
+    .build(&t, &mut layer);
+
+if let Some(notice) = &s.notice {
+    layer.push(ToastRegion::new().toast(notice.build(&t)).build());
+}
+
+let frame = /* 页面主体 */;
+OverlayHost::new(frame).overlays(layer).build()
+```
+
+也可以直接用 `overlay_root(frame, layer)`。弹层自带锚定定位、自动翻转与点击外部 / Esc 关闭；`Dialog` / `Select` / `Dropdown` 等模态浮层提供焦点圈闭，`Popover` 默认非模态，可用 `.modal(true)` 开启。
+
+### 4. 主题、图标与文案
+
+```rust
+use rune_components::Theme;
+use rune_components::tokens::PaletteSeed;
+
+let t = Theme::dark(); // 或 Theme::light()
+
+let mut t = Theme::from_palette(PaletteSeed {
+    bg: rune::hex("#0e1017").unwrap(),
+    fg: rune::hex("#edeff8").unwrap(),
+    accent: rune::hex("#6d5ef0").unwrap(),
+});
+t.radius.lg = 12.0;
+t.labels.close = "关闭".into(); // 所有内建文案都可通过 Labels 覆盖
+```
+
+- 图标集：`rune_components::icons::{ALL, by_name, IconRegistry}`，共 101 个 16px 描边图标。
+- 所有颜色、字号、圆角、间距、阴影与文案只读 `&Theme`，不使用裸色值。
+- 使用 `Theme::from_kit(&kit)` 可与 `rune-kit` 共享同一套外观。
+
+### 5. 表单与校验
+
+`FormState` 驱动校验时机与错误展示，`Form` 在提交时全量校验、写入错误、聚焦并滚动到首个无效字段，同时通过 live region 播报错误汇总；`on_submit` 只在全部规则通过后触发。
+
+```rust
+use rune::{Tx, col};
+use rune_components::{FieldValue, Form, FormActions, FormItem, Rule, TextInput};
 
 Form::new("signup", &s.form, |s: &mut App| &mut s.form)
     .on_submit(|s: &mut App, tx: &mut Tx| s.submit(tx))
     .child(
         FormItem::new("email", "Email")
             .required(true)
-            .rules([Rule::email(), Rule::max_len(80)])
+            .help("We only use this for receipts.")
+            .rules([Rule::required(), Rule::email(), Rule::max_len(80)])
             .value(FieldValue::text(s.email.text.clone()))
             .control(
                 TextInput::new(&s.email)
                     .label("Email")
                     .placeholder("name@example.com")
-                    .width(None)
                     .invalid(s.form.is_invalid("email"))
                     .on_edit(|s: &mut App| &mut s.email)
+                    .on_blur(|s: &mut App, _: &mut Tx| {
+                        let rules = [Rule::required(), Rule::email(), Rule::max_len(80)];
+                        s.form.validate_field("email", FieldValue::text(s.email.text.clone()), &rules, &t.labels);
+                    })
+                    .on_change(|s: &mut App, _: &mut Tx| {
+                        let rules = [Rule::required(), Rule::email(), Rule::max_len(80)];
+                        s.form.revalidate_field("email", FieldValue::text(s.email.text.clone()), &rules, &t.labels);
+                    })
                     .build(&t),
             ),
     )
@@ -67,20 +192,18 @@ Form::new("signup", &s.form, |s: &mut App| &mut s.form)
     .build(&t);
 ```
 
-浮层组件（`Select` / `MultiSelect` / `Combobox` / `Cascader` / `TreeSelect` / `DatePicker` / `TimePicker` / `DateTimePicker` / `Dropdown` / `ContextMenu` / `Menubar` / `Popover` / `Dialog` / `ConfirmDialog` / `Drawer` / `Sheet` / `Popconfirm` / `HoverCard` / `Tour` / `CommandPalette` / `Toast` / `Notification` / `LoadingOverlay` / `BackTop`）把弹出层写入调用方传入的 `layer: &mut Vec<El>`，最终用 `OverlayHost::new(frame).overlays(layer).build()`（或 `overlay_root(frame, layer)`）挂载到窗口根部。
+常用 `FormState` 能力：`ValidateOn::{Blur, Change, Submit}`、`validate_field` / `validate_field_in`、`revalidate_field` / `revalidate_field_in`、`validate_all`、`set_error`（异步 / 服务端错误立即可见）、`is_invalid` / `visible_error`、`reset`。
 
-```rust
-let mut layer: Vec<El> = Vec::new();
-Dialog::new("invite", "Invite teammate")
-    .open(s.invite_open)
-    .on_close(|s: &mut App| s.invite_open = false)
-    .body_padded(true)
-    .footer(footer_buttons)
-    .build(&t, &mut layer);
-if let Some(notice) = &s.notice {
-    layer.push(ToastRegion::new().toast(notice.build(&t)).build());
-}
-OverlayHost::new(frame).overlays(layer).build()
+### 6. 克隆仓库与本地运行
+
+```sh
+git clone https://github.com/xinggaoya/rune-components.git
+cd rune-components
+
+cargo run -p rune-gallery      # 桌面组件画廊（14 页 × 明暗主题）
+cargo test --workspace         # 单测
+bash scripts/check.sh          # 全量门禁（需 Git Bash / POSIX shell + Node）
+node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
 ```
 
 ## 全部组件

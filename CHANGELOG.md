@@ -28,6 +28,7 @@
 - **Popover**：默认改为非模态，新增 `.modal(bool)` / `.focus_return(bool)` 可切换焦点圈闭与归还；ConfirmDialog / Popconfirm / Tour / Drawer 的关闭与禁用语义同步收紧。
 - **Form**：`ValidateOn` 生效（Change 即时校验、Submit 首次提交前静默）；`FormState::submitting` 驱动提交按钮 loading / 禁用；`FormList` 新增 `.min_rows(n)`；`FormItem` 默认值改为空文本；新增 `FormState::revalidate_field_in`。
 - **Rating / SplitView / Labels**：Rating 支持键盘调整；SplitView 分隔条可聚焦并用方向键 / Home / End 调整；`Labels` 新增 `resize_panes`。
+- **文档**：README 与官网上手指南改为公开仓库的 Git 依赖接入方式，补全最小可运行应用、三种组件形态、主题 / 图标 / 表单用法、本地克隆与 Gallery / 官网运行说明，并在官网页脚补充 GitHub 入口。
 
 ### Fixed
 

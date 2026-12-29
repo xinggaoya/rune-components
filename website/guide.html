@@ -53,15 +53,24 @@
       </p>
 
       <h2 id="install">安装与依赖</h2>
-      <p>组件库以 path 依赖方式接入（workspace 位于仓库根目录），与 Rune 本体固定在同一 rev：</p>
+      <p>组件库位于公开仓库 <a href="https://github.com/xinggaoya/rune-components">github.com/xinggaoya/rune-components</a>，尚未发布到 crates.io，当前通过 Git 依赖接入（需要 Rust 1.85+ / edition 2024），并与 Rune 本体固定在同一 rev：</p>
       <div class="code-block">
         <div class="code-head"><span>Cargo.toml</span><button class="copy-btn" type="button">复制</button></div>
         <pre><code>[dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
-rune-components = { path = "…/rune-components/crates/rune-components" }
-rune-tokens = { path = "…/rune-components/crates/rune-tokens" }  # 直接使用 Theme / Rule 等类型时可选</code></pre>
+rune-components = { git = "https://github.com/xinggaoya/rune-components", branch = "main" }
+
+# 仅在需要 Theme::from_kit(&amp;Kit) 时添加，开启 kit feature
+rune-tokens = { git = "https://github.com/xinggaoya/rune-components", branch = "main", features = ["kit"] }</code></pre>
       </div>
-      <p><code class="inline">rune-components</code> 已重导出 <code class="inline">Theme</code>、<code class="inline">icons</code>（图标集）与 <code class="inline">tokens</code>（完整 token 模块），一般只需依赖 <code class="inline">rune</code> 与 <code class="inline">rune-components</code>。如需把现有 <code class="inline">rune-kit</code> 主题导入为 <code class="inline">Theme</code>，在 <code class="inline">rune-tokens</code> 上开启 <code class="inline">kit</code> feature。</p>
+      <p><code class="inline">rune-components</code> 已重导出 <code class="inline">Theme</code>、<code class="inline">icons</code>（图标集）与 <code class="inline">tokens</code>（完整 token 模块），一般只需依赖 <code class="inline">rune</code> 与 <code class="inline">rune-components</code>。生产项目建议把 <code class="inline">branch = "main"</code> 换成固定的 <code class="inline">rev = "&lt;commit&gt;"</code>。</p>
+      <p>想阅读源码或直接运行示例，可以克隆仓库：</p>
+      <div class="code-block">
+        <div class="code-head"><span>本地克隆</span><button class="copy-btn" type="button">复制</button></div>
+        <pre><code>git clone https://github.com/xinggaoya/rune-components.git
+cd rune-components
+cargo run -p rune-gallery   # 打开组件画廊</code></pre>
+      </div>
 
       <h2 id="first-component">最小示例</h2>
       <p>与所有 Rune 应用一样：定义状态、写一个 <code class="inline">fn(&amp;State, &amp;mut Cx&lt;State&gt;) -&gt; El</code> 视图、用 <code class="inline">AppSpec</code> 启动。组件只是返回 <code class="inline">El</code> 的构建器，并只读取 <code class="inline">&amp;Theme</code>。</p>
@@ -189,7 +198,7 @@ Form::new("signup", &amp;s.form, |s: &amp;mut App| &amp;mut s.form)
       <p>常用 <code class="inline">FormState</code> 方法：<code class="inline">validate_field</code>（校验并标记 touched）、<code class="inline">validate_field_in</code>（带跨字段值）、<code class="inline">revalidate_field</code>（仅当字段已失焦 / 已有错 / 表单提交过才复验，实现「首次出错后即时复验」）、<code class="inline">validate_all</code>、<code class="inline">is_invalid</code> / <code class="inline">visible_error</code>、<code class="inline">set_error</code>（异步 / 服务端错误）、<code class="inline">reset</code>。</p>
 
       <h2 id="selects-overlays">选择器与浮层</h2>
-      <p>所有浮层组件把弹出层写入调用方提供的 <code class="inline">layer</code>，由 <code class="inline">OverlayHost</code> 统一挂载在窗口根部，从而逃逸滚动裁剪并正确排序。弹层自带锚定定位、自动翻转夹紧、点击外部与 Esc 关闭；模态组件（Dialog、Popover、Select、Dropdown）额外提供焦点圈闭与关闭后焦点归还。</p>
+      <p>所有浮层组件把弹出层写入调用方提供的 <code class="inline">layer</code>，由 <code class="inline">OverlayHost</code> 统一挂载在窗口根部，从而逃逸滚动裁剪并正确排序。弹层自带锚定定位、自动翻转夹紧、点击外部与 Esc 关闭；<code class="inline">Dialog</code> / <code class="inline">Select</code> / <code class="inline">Dropdown</code> 等模态浮层额外提供焦点圈闭与关闭后焦点归还，<code class="inline">Popover</code> 默认非模态，可用 <code class="inline">.modal(true)</code> 开启焦点圈闭。</p>
       <div class="code-block">
         <div class="code-head"><span>浮层挂载与 Select / Dialog</span><button class="copy-btn" type="button">复制</button></div>
         <pre><code>use rune::{El, Tx, col};
@@ -279,6 +288,7 @@ node website/check.mjs                     # 官网链接 / 锚点 / 资产 / �
         <a href="components.html">组件</a>
         <a href="guide.html">指南</a>
         <a href="maintenance.html">维护计划</a>
+        <a href="https://github.com/xinggaoya/rune-components">GitHub</a>
       </div>
     </div>
   </footer>
