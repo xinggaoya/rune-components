@@ -594,7 +594,7 @@ impl<'a> Table<'a> {
             Some(min_w) => table_col.child(
                 crate::primitives::ScrollArea::horizontal()
                     .key(format!("{}-scroll", self.key))
-                    .child(col().w_full().min_w(min_w).child(grid))
+                    .child(col().min_w(min_w).grow(1.0).child(grid))
                     .build(t)
                     .w_full(),
             ),

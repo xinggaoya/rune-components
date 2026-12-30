@@ -165,10 +165,17 @@ mod tests {
         assert!(opacity > 0.9, "horizontal scrollbar shows on overflow: {opacity}");
         assert!(rt.presented("wide-row-r1").is_some(), "rows render inside the scroll wrapper");
 
-        // Narrow fixed-column table fits: the scrollbar stays hidden.
+        // Narrow fixed-column table fits: the scrollbar stays hidden and the grid fills the
+        // viewport instead of collapsing to its min width (roster-style wide windows).
         let mut rt = Runtime::new(TableCase { columns: 2, width: 80.0, scroll: true }, table_view, (600.0, 300.0), Env::new(true, 1.0));
         rt.frame(0.0);
         rt.frame(1.0 / 60.0);
+        let grid = rt.presented("wide-grid").expect("grid content").0;
+        let viewport = rt.presented("wide-scroll").expect("scroll viewport").0;
+        assert!(
+            (grid[2] - viewport[2]).abs() <= 1.0,
+            "narrow grid fills the viewport instead of staying at min width: {grid:?} vs {viewport:?}"
+        );
         let (_, hidden) = rt.presented("wide-scroll-scrollbar-x").expect("horizontal scrollbar track");
         assert!(hidden < 0.01, "no bar while the table fits: {hidden}");
 
