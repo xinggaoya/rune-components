@@ -170,6 +170,7 @@ impl TimePicker {
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
+        visual = crate::style::hover_motion(visual);
         visual = visual
             .child(text(label_text).key("value").font(trigger_font(t, self.size)).color(ink).grow(1.0).truncate());
         if self.value.is_some() && self.on_clear.is_some() && !self.disabled {
@@ -185,7 +186,9 @@ impl TimePicker {
                 .center()
                 .radius(t.radius.sm)
                 .hover_fill(c.surface_hover)
+                .press_fill(c.surface_active)
                 .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let x = crate::style::hover_motion(x);
             visual = visual.child(acts.apply(x.focusable(true).press_on_return(), true));
         }
         visual = visual
@@ -244,7 +247,14 @@ impl TimePicker {
 pub(super) fn time_columns(t: &Theme, key: &str, current: TimeValue, use_24h: bool, minute_step: u32, on_select: Option<&TimeFactory>) -> El {
     let c = &t.colors;
     let column = |name: &str, values: Vec<(u32, String)>, active: u32, next: &dyn Fn(u32) -> TimeValue| -> El {
-        let mut list = col().key(format!("{key}-{name}")).role("listbox").w(72.0).gap(2.0).padding(2.0);
+        let mut list = col()
+            .key(format!("{key}-{name}"))
+            .role("listbox")
+            .focus_group()
+            .focus_group_wrap(true)
+            .w(72.0)
+            .gap(2.0)
+            .padding(2.0);
         for (value, label) in values {
             let selected = value == active;
             let mut item = row()
@@ -257,8 +267,9 @@ pub(super) fn time_columns(t: &Theme, key: &str, current: TimeValue, use_24h: bo
                 .fill(if selected { c.accent_soft } else { rune::Color::TRANSPARENT })
                 .child(text(label).font(t.typography.ui).color(if selected { c.text_accent } else { c.text }));
             if !selected {
-                item = item.hover_fill(c.surface_hover);
+                item = item.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
+            let item = crate::style::hover_motion(item);
             if let Some(factory) = on_select {
                 let next = next(value);
                 let button = HeadlessButton::new(item)

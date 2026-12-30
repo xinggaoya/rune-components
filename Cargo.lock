@@ -868,6 +868,17 @@ version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
 
 [[package]]
+name = "rune-website"
+version = "0.3.0"
+dependencies = [
+ "rune",
+ "rune-components",
+ "rune-icons",
+ "rune-tokens",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "rune-wgsl"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"

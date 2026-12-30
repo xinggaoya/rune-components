@@ -231,7 +231,7 @@ impl<'a> Mentions<'a> {
                 }
                 _ => false,
             });
-            area = area.on_key_handler(key_handler);
+            area = area.on_key_preview_handler(key_handler);
         }
         let trigger = area.key(format!("{}-trigger", self.key));
         let mut pop = HeadlessPopover::new(format!("{}-mentions", self.key))

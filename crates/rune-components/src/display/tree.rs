@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use rune::{Color, El, Icon, Tx, col, el, row, text};
+use rune::{Color, El, Icon, Key, KeyEvent, KeyHandler, StateAccess, Tx, col, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::Theme;
 
 use crate::choice::Checkbox;
 use crate::display::table::{TableAlign, TableCell};
-use crate::style::{fill_template, glyph, key_slug};
+use crate::style::{fill_template, glyph, hover_motion, key_slug};
 
 /// A node of a [`Tree`].
 #[derive(Clone, Debug)]
@@ -130,7 +130,7 @@ impl TreeState {
     }
 }
 
-type ToggleFn = Rc<dyn Fn(&str, &mut Acts)>;
+type ToggleFn = Rc<dyn Fn(&str) -> rune::TxHandler>;
 type SelectFn = Rc<dyn Fn(&str, &mut Acts)>;
 type CheckFn = Rc<dyn Fn(&str, bool) -> rune::TxHandler>;
 
@@ -187,13 +187,13 @@ impl<'a> Tree<'a> {
         self
     }
 
-    /// Called with the node id when its expander is pressed.
+    /// Called with the node id when its expander is pressed or toggled by the keyboard.
     pub fn on_toggle<S: 'static>(mut self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
         let f = Rc::new(f);
-        self.on_toggle = Some(Rc::new(move |id: &str, acts: &mut Acts| {
+        self.on_toggle = Some(Rc::new(move |id: &str| {
             let f = f.clone();
             let id = id.to_owned();
-            acts.press_tx(move |s: &mut S, tx: &mut Tx| f(s, &id, tx));
+            rune::TxHandler::new(move |s: &mut S, tx: &mut Tx| f(s, &id, tx))
         }));
         self
     }
@@ -224,6 +224,65 @@ impl<'a> Tree<'a> {
         let mut list = col().key(self.key.clone()).role("tree").focus_group().w_full().gap(1.0);
         let mut rows = Vec::new();
         flatten(self.nodes, 0, self.state, &mut rows);
+        let mut meta: Vec<(String, Option<usize>, bool, bool, usize, String)> = Vec::with_capacity(rows.len());
+        let mut stack: Vec<usize> = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
+            while stack.last().is_some_and(|&p| rows[p].depth >= row.depth) {
+                stack.pop();
+            }
+            let parent = stack.last().copied();
+            meta.push((
+                format!("{}-node-{}", self.key, key_slug(&row.node.id)),
+                parent,
+                row.has_children,
+                row.expanded,
+                row.depth,
+                row.node.id.clone(),
+            ));
+            stack.push(i);
+        }
+        if let Some(toggle) = self.on_toggle.clone() {
+            let handler = KeyHandler::from_erased(move |state: StateAccess<'_>, ev: &KeyEvent, tx: &mut Tx| {
+                let Some(focused) = tx.focused() else {
+                    return false;
+                };
+                let Some(index) = meta.iter().position(|m| m.0 == focused) else {
+                    return false;
+                };
+                let (_, parent, has_children, expanded, depth, id) = &meta[index];
+                match ev.key {
+                    Key::Right => {
+                        if !*has_children {
+                            return false;
+                        }
+                        if !*expanded {
+                            toggle(id).call(state, tx);
+                            return true;
+                        }
+                        if let Some(next) = meta.get(index + 1)
+                            && next.4 > *depth
+                        {
+                            tx.focus(next.0.clone(), tx.by_keys());
+                            return true;
+                        }
+                        false
+                    }
+                    Key::Left => {
+                        if *has_children && *expanded {
+                            toggle(id).call(state, tx);
+                            return true;
+                        }
+                        if let Some(parent) = *parent {
+                            tx.focus(meta[parent].0.clone(), tx.by_keys());
+                            return true;
+                        }
+                        false
+                    }
+                    _ => false,
+                }
+            });
+            list = list.on_key_handler(handler);
+        }
         for row in rows {
             list = list.child(tree_row(
                 t,
@@ -303,13 +362,14 @@ fn tree_row(
             .hover_fill(if selected { c.accent_soft_hover } else { c.surface_hover })
             .press_fill(if selected { c.accent_soft } else { c.surface_active });
     }
+    let mut visual = hover_motion(visual);
     // Expander (or spacer).
     if row_data.has_children {
         let chevron_icon: &'static Icon = if expanded { &rune_icons::CHEVRON_DOWN } else { &rune_icons::CHEVRON_RIGHT };
         let mut acts = Acts::new();
         if let Some(toggle) = on_toggle
             && !node.disabled {
-                toggle(&node.id, &mut acts);
+                acts.press_handler(toggle(&node.id));
             }
         let button = row()
             .key(format!("{row_key}-toggle"))
@@ -322,6 +382,7 @@ fn tree_row(
             .hover_fill(c.surface_hover)
             .press_fill(c.surface_active)
             .child(glyph(chevron_icon, 12.0, if node.disabled { c.text_disabled } else { c.text_muted }));
+        let button = hover_motion(button);
         visual = visual.child(acts.apply(button.focusable(!node.disabled).press_on_return(), !node.disabled));
     } else {
         visual = visual.child(el().size(20.0, 20.0));
@@ -448,10 +509,10 @@ impl<'a> TreeTable<'a> {
 
     pub fn on_toggle<S: 'static>(mut self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
         let f = Rc::new(f);
-        self.on_toggle = Some(Rc::new(move |id: &str, acts: &mut Acts| {
+        self.on_toggle = Some(Rc::new(move |id: &str| {
             let f = f.clone();
             let id = id.to_owned();
-            acts.press_tx(move |s: &mut S, tx: &mut Tx| f(s, &id, tx));
+            rune::TxHandler::new(move |s: &mut S, tx: &mut Tx| f(s, &id, tx))
         }));
         self
     }
@@ -525,7 +586,7 @@ impl<'a> TreeTable<'a> {
                         let chevron_icon: &'static Icon = if expanded { &rune_icons::CHEVRON_DOWN } else { &rune_icons::CHEVRON_RIGHT };
                         let mut acts = Acts::new();
                         if let Some(toggle) = &self.on_toggle {
-                            toggle(&node.id, &mut acts);
+                            acts.press_handler(toggle(&node.id));
                         }
                         let button = row()
                             .role("button")
@@ -613,5 +674,58 @@ mod tests {
         assert_eq!(state.checked_ids(), vec!["c".to_owned()]);
         state.expand_all(["x", "y"]);
         assert!(state.is_expanded("x") && state.is_expanded("y"));
+    }
+
+    #[test]
+    fn tree_keyboard_right_expands_and_left_returns_to_parent() {
+        use rune::{Cx, Env, Key, KeyEvent, Mods, Runtime};
+
+        struct TreeApp {
+            tree: TreeState,
+        }
+
+        fn nodes() -> Vec<TreeNode> {
+            vec![
+                TreeNode::new("src", "src").child(TreeNode::new("components", "components")),
+                TreeNode::new("readme", "README.md"),
+            ]
+        }
+
+        fn tree_view(s: &TreeApp, _: &mut Cx<TreeApp>) -> El {
+            let t = Theme::dark();
+            let nodes = nodes();
+            col().key("root").size(260.0, 260.0).padding(8.0).child(
+                Tree::new("files", &nodes, &s.tree)
+                    .on_toggle(|s: &mut TreeApp, id, _| {
+                        s.tree.toggle_expanded(id);
+                    })
+                    .on_select(|s: &mut TreeApp, id, _| s.tree.select(id))
+                    .build(&t),
+            )
+        }
+
+        fn press(rt: &mut Runtime<TreeApp>, time: &mut f64, key: Key, mods: Mods) {
+            rt.key(KeyEvent { key, mods });
+            for _ in 0..2 {
+                *time += 1.0 / 60.0;
+                rt.frame(*time);
+            }
+        }
+
+        let mut rt = Runtime::new(TreeApp { tree: TreeState::new() }, tree_view, (280.0, 280.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let mut time = 2.0 / 60.0;
+        press(&mut rt, &mut time, Key::Tab, Mods::NONE);
+        press(&mut rt, &mut time, Key::Right, Mods::NONE);
+        assert!(rt.state.tree.is_expanded("src"), "Right expands a collapsed parent");
+        press(&mut rt, &mut time, Key::Right, Mods::NONE);
+        press(&mut rt, &mut time, Key::Enter, Mods::NONE);
+        assert_eq!(rt.state.tree.selected(), Some("components"), "Right on an expanded parent moves to its first child");
+        press(&mut rt, &mut time, Key::Left, Mods::NONE);
+        press(&mut rt, &mut time, Key::Enter, Mods::NONE);
+        assert_eq!(rt.state.tree.selected(), Some("src"), "Left on a collapsed child returns to its parent");
+        press(&mut rt, &mut time, Key::Left, Mods::NONE);
+        assert!(!rt.state.tree.is_expanded("src"), "Left collapses an expanded parent");
     }
 }

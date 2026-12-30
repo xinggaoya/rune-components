@@ -16,6 +16,16 @@ pub(crate) fn spinner(size: f32, color: Color) -> El {
     glyph(&rune_icons::LOADER, size, color).looping(LoopSpec::rotation(0.85).essential(true))
 }
 
+/// Smooths hover state layers (fills, borders, brightness) with a quick ease-out in and out.
+pub(crate) fn hover_motion(el: El) -> El {
+    el.hover_motion(Curve::tween(0.12, Easing::EASE_OUT), Curve::tween(0.10, Easing::EASE_OUT))
+}
+
+/// Applies [`hover_motion`] as the default hover curves for every hover track in `el`'s subtree.
+pub(crate) fn hover_motion_within(el: El) -> El {
+    el.hover_motion_within(Curve::tween(0.12, Easing::EASE_OUT), Curve::tween(0.10, Easing::EASE_OUT))
+}
+
 /// Horizontal hairline divider.
 pub(crate) fn hairline(t: &Theme) -> El {
     el().w_full().h(1.0).fill(t.colors.border_subtle)
@@ -93,6 +103,7 @@ pub(crate) fn copy_button(
         .hover_fill(c.surface_hover)
         .press_fill(c.surface_active)
         .child(visual);
+    let button = hover_motion(button);
     let el = acts.apply(button.focusable(true).press_on_return(), true);
     match extra {
         Some(extra) => el.chain_on_press(extra),

@@ -357,6 +357,7 @@ impl<'a> TextInput<'a> {
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }
+        box_el = crate::style::hover_motion(box_el);
         box_el = box_el.child(value);
 
         let has_trailing = self.trailing.is_some();

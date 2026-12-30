@@ -225,6 +225,7 @@ impl<'a> TextArea<'a> {
         if !self.disabled && !lit {
             area = area.hover_border(c.border_strong);
         }
+        area = crate::style::hover_motion(area);
         if let Some(max_rows) = self.max_rows {
             let max_h = max_rows as f32 * line_h + py * 2.0;
             area = area.max_h(max_h).scroll(rune::ScrollSpec { stick_bottom: false });

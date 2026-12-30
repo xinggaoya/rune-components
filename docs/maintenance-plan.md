@@ -29,10 +29,9 @@
 | 变更日志 | `CHANGELOG.md` | 使用者 | Keep a Changelog 风格的用户可见变更 | 每次合并用户可见变更时 | 发布前检查 |
 | 组件 API 文档 | 各 crate `///` 注释（`cargo doc`） | 使用者 | 每个 `pub` 项的最小示例与语义 | 随代码同提交 | `cargo doc --no-deps` 无警告 |
 | Gallery 场景与脚本 | `examples/gallery/src`、`examples/gallery/scripts` | 维护者 | 双主题快照场景 + 交互回归脚本 | 组件行为变化时同步增改 | `examples/gallery/check.mjs` |
-| 官网 | `website/` | 外部使用者 | 首页、组件目录、上手指南、维护摘要 | 随版本 / 组件状态变化同步 | `website/check.mjs` + 浏览器实测 |
-| 官网资产 | `website/assets/` | 官网 | 由 Gallery 快照同步而来 | 视觉变化后重新同步 | `node website/sync-assets.mjs` |
+| 官网 | `website/`（`rune-website`） | 外部使用者 | 首页、组件总览、组件详情（40 个实时示例）、上手指南、设计 Token | 随版本 / 组件状态变化同步 | `cargo test -p rune-website` + 官网无头场景 + 浏览器实测 |
 
-**单一事实来源**：组件清单与状态由 README 的「已实现 / 暂缓细节」维护；官网 `website/data/components.js` 为其对外投影，`website/check.mjs` 负责核对两处状态不冲突。
+**单一事实来源**：组件清单与状态由 README 的「已实现 / 暂缓细节」维护；官网 `website/src/catalog/`（`mod.rs` + `part1.rs` / `part2.rs`）为其对外投影，`cargo test -p rune-website`（`catalog_matches_readme_and_changelog`）负责核对两处状态不冲突。
 
 ---
 
@@ -42,7 +41,7 @@
 |---|---|---|---|
 | **变更级（每次提交）** | 新增 / 修改组件或 token | 见 §4 流程；更新 CHANGELOG「未发布」段；受影响文档 / 官网数据同提交 | 通过门禁的提交 |
 | **周常（每周一次）** | 固定巡检 | 运行 `scripts/check.sh`；抽查 3 张明暗快照（`target/snaps/`）；核对暂缓项清单与路线图；清理 `cargo clippy` 新告警 | 巡检记录（issue 或 PR 描述） |
-| **版本级（每 4–6 周或达到里程碑）** | 发布 v0.x.0 | 定版号；CHANGELOG 定版；`website/sync-assets.mjs` 同步快照；更新官网版本号与维护页；按 §5 发布 | 标签 + 官网最新内容 |
+| **版本级（每 4–6 周或达到里程碑）** | 发布 v0.x.0 | 定版号；CHANGELOG 定版；更新官网 `VERSION` 与指南文案；重渲官网无头快照抽查；按 §5 发布 | 标签 + 官网最新内容 |
 | **季度（每 3 个月）** | 规划复盘 | 复审 P1 / P2 优先级；评估 Rune rev 升级；检查已废弃 API 的移除（§5.3）；修订本计划 | 新版设计文档 / 路线图 |
 
 > 维护原则：**小步提交、同提交带文档**。不接受“先合代码、文档以后补”，因为官网与 CHANGELOG 均从仓库内文件派生。
@@ -59,12 +58,12 @@
 4. **导出与登记**：`lib.rs` 重导出（一行一个、按字母排序）；必要时新增 `Labels` 文案字段。
 5. **Gallery**：在 `examples/gallery/src/pages/<域>.rs` 增加 story 面板（进入 `Page` 枚举与 `main.rs` 场景）；为交互补 `examples/gallery/scripts/*.json` 并在 `check.mjs` 中加断言。
 6. **测试**：状态机 / 规则加 `#[cfg(test)]` 单测；跑 `scripts/check.sh`；渲染明暗快照并人工查看。
-7. **文档**：更新 README 组件清单与暂缓项；`CHANGELOG.md` 未发布段新增条目；`website/data/components.js` 增加组件卡；需要时更新设计文档；官网指南补用法（若引入新模式）。
+7. **文档**：更新 README 组件清单与暂缓项；`CHANGELOG.md` 未发布段新增条目；在 `website/src/catalog/` 增加组件元数据（`id` / 状态 / 摘要 / `api` / 可选 `demo`），需要实时示例时在 `website/src/demos/` 补 demo 并挂上 `DemoId`；需要时更新设计文档；官网指南补用法（若引入新模式）。
 
 ### 4.2 修改 / 修复组件
 
 - 行为或 API 变化：同步更新 README 对应行、CHANGELOG、Gallery 脚本与断言、官网组件卡描述。
-- 仅内部实现或视觉微调：重跑快照并抽查；若影响官网截图则同步资产。
+- 仅内部实现或视觉微调：重跑快照并抽查（官网组件页默认实时渲染组件，无需同步截图资产）。
 - 修复缺陷：在 CHANGELOG `### Fixed` 下记录用户能感知的修复；补一条回归脚本或单测（至少其一）。
 
 ### 4.3 废弃 API
@@ -94,8 +93,8 @@
 1. `scripts/check.sh` 全绿；
 2. `cargo doc --workspace --no-deps` 无警告；
 3. 更新 `CHANGELOG.md`：将「未发布」改为 `## [x.y.z] - YYYY-MM-DD`，并新开「未发布」空段；
-4. 更新 `README.md` 中的组件清单 / 暂缓项；同步 `website/`：版本号（4 个页面页头）、`website/data/components.js`、`website/sync-assets.mjs` 后检查 `node website/check.mjs`；
-5. 打标签（如 `rune-components-v0.2.0`）并归档官网静态目录（`website/` 可直接部署到任意静态托管 / GitHub Pages，无需构建步骤）。
+4. 更新 `README.md` 中的组件清单 / 暂缓项；同步官网：`website/src/catalog/mod.rs` 的 `VERSION`、受影响组件元数据与指南文案，运行 `cargo test -p rune-website`；
+5. 打标签（如 `rune-components-v0.2.0`）；官网用 `node scripts/website.mjs --build-only --release` 构建 `target/website/` 静态产物（托管方需把无扩展名路径回退到 `index.html`），可部署到任意静态托管。
 
 ### 5.3 Rune rev 升级 SOP
 
@@ -104,7 +103,7 @@
 3. **测试**：`cargo test --workspace`、`cargo check -p rune-tokens --features kit`；
 4. **回归**：重新构建 Gallery，运行 `node examples/gallery/check.mjs`（15 条脚本断言），刷新 `target/snaps/` 并与上一版快照对比，差异需逐张确认；
 5. **文档**：CHANGELOG `### Changed` 记录 rev 变化与行为差异；如有 API 变化更新 README / 官网；
-6. **官网**：`node website/sync-assets.mjs` + `node website/check.mjs`。
+6. **官网**：`cargo test -p rune-website`，并抽查 `node scripts/website.mjs` 浏览器预览。
 
 ---
 
@@ -119,13 +118,13 @@
 | 3. 全目标检查 | `cargo check --workspace --all-targets` | 无 error（警告应在提交前清零） |
 | 4. 构建 Gallery | `cargo build -p rune-gallery` | 成功 |
 | 5. 交互回归 | `node examples/gallery/check.mjs` | 15 条脚本全部通过，断言全部成立 |
-| 6. 官网校验 | `node website/check.mjs` | 链接、锚点、资产、组件清单一致 |
+| 6. 官网校验 | `cargo test -p rune-website` + `cargo run -p rune-website -- --scene components --tree target/snaps/website-components.json` | 目录 / 路由 / 指南 / README 一致，无头场景渲染通过 |
 
 补充检查（周常 / 发布前人工执行）：
 
 - `cargo clippy --workspace --all-targets`（无新增告警）；
 - 明暗主题各抽 3 张快照检查（对比度、截断、空态）；
-- `node website/serve.mjs` 后在浏览器打开 4 个页面，切换主题并搜索组件。
+- `node scripts/website.mjs` 后在浏览器检查首页、组件总览、组件详情、指南与 Token 页，切换主题并搜索组件。
 
 ### 6.1 单个组件的完成定义（DoD 摘要）
 
@@ -134,34 +133,35 @@
 - [ ] 稳定 key；禁用态保留在 a11y 树；键盘可达（Enter / Space / 方向键 / Esc 按需）；
 - [ ] 有 `#[cfg(test)]` 或脚本断言覆盖主路径与边界（禁用、空态、清空 / 重置）；
 - [ ] Gallery story + 脚本（交互组件）+ 明暗快照已人工确认；
-- [ ] README / CHANGELOG / 官网组件数据同步。
+- [ ] README / CHANGELOG / 官网组件数据（`website/src/catalog/`）同步。
 
 ---
 
 ## 7. 官网维护
 
-官网为**零依赖静态站点**（`website/`，无构建步骤），任意静态服务器可直接托管。
+官网是 **`rune-website`**——用组件库自身构建的 Rune 应用（`website/`，同一套视图可桌面运行与 wasm 浏览器预览），不再有独立的静态 HTML / CSS / JS。
 
-| 目录 / 文件 | 作用 | 维护方式 |
+| 路径 | 作用 | 维护方式 |
 |---|---|---|
-| `index.html` | 首页：卖点、数据、分类入口、代码示例、截图 | 版本级更新数字与截图 |
-| `components.html` | 组件目录（按分类，支持搜索过滤） | 数据源 `data/components.js`，组件变化时同提交更新 |
-| `guide.html` | 上手指南：安装、最小示例、主题、表单、浮层、Gallery / 测试 | 用法 / API 变化时更新 |
-| `maintenance.html` | 维护摘要（本计划的对外版本）与路线图 | 与本文件同步 |
-| `styles.css` / `site.js` | 双主题样式与交互（主题切换、侧栏高亮、组件搜索、代码复制） | 视觉 / 交互调整时 |
-| `data/components.js` | 组件清单（分类、名称、说明、状态、备注） | `website/check.mjs` 校验与 README 一致 |
-| `assets/` | Gallery 快照（明暗主题） | `node website/sync-assets.mjs` 从 `target/snaps/` 复制 |
-| `serve.mjs` | 本地预览服务器（默认 `http://127.0.0.1:4173`，`PORT` 可覆盖） | 需要时 |
-| `check.mjs` | 站内链接 / 锚点 / 资产 / 数据校验 | 每次改站后运行 |
+| `website/src/catalog/mod.rs` + `part1.rs` / `part2.rs` | 组件目录（10 分类 / 128 项的 id、名称、状态、摘要、API、示例映射）与 `VERSION` | 组件变化时同提交更新；`cargo test -p rune-website` 校验与 README / CHANGELOG 一致 |
+| `website/src/content/guide.rs` + `pages/guide.rs` | 上手指南（8 章：安装、最小示例、主题、表单、浮层、Gallery、测试、暂缓项） | 用法 / API 变化时更新 |
+| `website/src/demos/` | 40 个组件的实时交互示例（按域分文件） | 组件行为变化时同步；`DemoId::key` 必须与目录 `id` 一致 |
+| `website/src/pages/` | 首页、组件总览、组件详情、指南、Token 与 404 | 布局 / 文案调整时 |
+| `website/src/{view,ui,state,route}.rs` | 顶栏 / 页脚 / 命令面板 / URL 路由 / 主题与示例状态 | 交互与导航调整时 |
+| `website/web/index.html` | wasm 加载页 | 需要时 |
+| `scripts/website.mjs` | 构建 wasm（`wasm32-unknown-unknown` + wasm-bindgen）并本地预览（默认 `http://127.0.0.1:4173`，SPA fallback） | 需要时 |
 
 **官网更新流程**：
 
-1. 在仓库根目录下重新渲染所需场景快照：`./target/debug/rune-gallery.exe --scene <name> --snap target/snaps/<name>.png`；
-2. `node website/sync-assets.mjs` 将白名单快照复制进 `website/assets/`；
-3. 若组件有增删改：更新 `website/data/components.js` 与 `README.md` 清单；
-4. 若版本号变化：更新 4 个 HTML 页头的版本徽标与 `maintenance.html` 的当前版本表；
-5. `node website/check.mjs` 通过后，`node website/serve.mjs` 本地预览（建议明暗主题、移动宽度各看一次）；
-6. 与代码同提交，随版本发布部署。
+1. 组件有增删改：更新 `website/src/catalog/`（同步 `README.md` 清单与 `CHANGELOG.md`）；需要实时示例时在 `website/src/demos/` 增加 demo 并挂到 `ComponentMeta::demo`；
+2. 版本号变化：更新 `website/src/catalog/mod.rs` 的 `VERSION` 与 `CHANGELOG.md` 的 `[version]` 段；
+3. 用法 / API 变化：更新 `website/src/content/guide.rs`；
+4. 运行 `cargo test -p rune-website`；
+5. 视觉改动：`cargo run -p rune-website -- --scene <name> --snap target/snaps/website-<name>.png` 重渲首页 / 组件 / 详情 / 指南 / Token 场景（明暗各一）并人工抽查；
+6. 浏览器实测：`node scripts/website.mjs`（或先 `--build-only` 再 `--serve-only`）后检查导航、主题切换、搜索与示例交互、刷新直达与前进后退；
+7. 与代码同提交，随版本发布。
+
+**部署**：`node scripts/website.mjs --build-only --release` 生成 `target/website/`（`index.html`、`app.js`、`app_bg.wasm`、`snippets/`），上传到任意静态托管，并把无扩展名路径回退到 `index.html`（`.wasm` 以 `application/wasm` 提供）。
 
 **内容规范**：客观、可验证；不写未实现能力（未实现项放「暂缓细节 / 路线图」并标注）；代码示例必须能对应仓库中的真实 API。
 
@@ -175,6 +175,7 @@
 | ✅ v0.2.0 | P0 细节补齐（复制 / 计数 / 刻度 / 分组 / 虚拟滚动 / 子菜单 / 拖拽重排 / 计时进度 / Table 进阶）+ P1–P3 全部组件 + 动效对齐 + DataGrid | 已完成（2026-12-28） |
 | ✅ v0.3.0 | 滚动条交互与动效、DataGrid 列宽拖拽 / 列设置 / 内联编辑、CodeEditor 自动缩进与括号配对、RichTextEditor 所见即所得、Charts 悬停十字线、Upload 系统文件选择器、BackTop 滚动观察、GitHub Actions CI 接入 | 已完成（2026-12-29） |
 | ✅ v0.3.x | 后续增强：DataGrid 列重排 / 冻结列 / 导出 / 服务端分页、CodeEditor 折叠、RichTextEditor 表格 / 图片 / 嵌入、Calendar 三视图 / 禁用日期、TimePicker 12 小时三列、Upload 校验、无障碍与键盘补齐、clippy 清零（2026-12-29） | 已完成 |
+| ✅ 官网 | 官网重写为 `rune-website`（用组件库自身构建的 Rune 应用：实时示例、无头场景、wasm 预览） | 已完成（2026-12-30） |
 | ⏭ 后续增强 | Charts 缩放与其余图表悬停、快照 diff、i18n 语言包、主题包 | v0.4 |
 | ⏭ 工程化 | Ubuntu CI 矩阵与系统依赖、`cargo doc` 发布、i18n 语言包、主题包 | 随 v0.4 |
 
@@ -187,8 +188,8 @@
 | 风险 | 表现 | 应对 |
 |---|---|---|
 | Rune pre-release API 变动 | 升级 rev 后 headless / `El` 调用点编译失败 | §5.3 SOP；适配集中在 `rune-tokens`（`from_kit`）、`primitives`、`overlay` |
-| 文档 / 官网漂移 | README 说已实现、官网没写；或反之 | 同提交更新；`website/check.mjs` 核对组件清单；发布检查单 |
-| 视觉回归 | 改主题 / token 后对比度或布局退化 | `rune-tokens` 对比度单测；快照人工抽查；`sync-assets.mjs` 同步官网图 |
+| 文档 / 官网漂移 | README 说已实现、官网没写；或反之 | 同提交更新；`cargo test -p rune-website` 核对组件清单；发布检查单 |
+| 视觉回归 | 改主题 / token 后对比度或布局退化 | `rune-tokens` 对比度单测；快照人工抽查；官网无头快照抽查（`--scene <name> --snap target/snaps/...`） |
 | 脚本断言过时 | 改 UI 后 `check.mjs` 失败 | 脚本即回归护栏：改行为必须同步改断言并在 CHANGELOG 说明 |
 | 范围蔓延 | 维护者被 P1/P2 拖入 | 以设计文档优先级 + 本计划路线图为准，新需求先改文档再排期 |
 | 官网无构建链导致重复劳动 | 多页面手工改同一内容 | 共享 `styles.css` / `site.js` / `data/components.js`；页面结构保持模板一致，数据集中 |

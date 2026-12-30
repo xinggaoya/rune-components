@@ -14,7 +14,7 @@
 - Lint: `cargo clippy --workspace --all-targets`（提交前清零警告）
 - 格式: `cargo fmt --all`（无自定义 rustfmt / clippy 配置，使用默认规则）
 - 交互回归: `node examples/gallery/check.mjs`（需先 `cargo build -p rune-gallery`）
-- 官网校验 / 同步资产 / 预览: `node website/check.mjs`、`node website/sync-assets.mjs`、`node website/serve.mjs`
+- 官网校验 / 预览: `cargo test -p rune-website`（目录 / 路由 / 指南 / README 一致性）、`node scripts/website.mjs`（构建 wasm 预览 `http://127.0.0.1:4173/`，需 `wasm32-unknown-unknown` 与 `wasm-bindgen-cli`）、`cargo run -p rune-website`（桌面运行）
 
 ## Project layout
 
@@ -23,8 +23,8 @@
 - `crates/rune-components/` — 原语与全部组件，按域拆模块：`input/`、`choice/`、`form/`、`display/`、`navigation/`、`overlay/`、`primitives/` 及顶层 `button`、`layout`、`charts`、`heavy` 等
 - `examples/gallery/` — 组件画廊（14 页面 × 明暗主题、40 个无头场景）；`scripts/*.json` 为 16 条交互回归脚本
 - `examples/web-preview/` — Web 端启动预览示例（`rune-web-preview`，`cdylib` + `wasm-bindgen(start)` 入口；`web/index.html` 加载页）
-- `website/` — 零依赖静态官网，无构建步骤；`data/components.js` 组件清单（128 项 / 10 分类），`assets/` 为 Gallery 快照白名单副本
-- `scripts/check.sh` — 统一质量门禁；`scripts/web-preview.mjs` — 构建 wasm 预览并本地静态服务
+- `website/` — 官网（`rune-website`，用组件库自身构建的 Rune 应用）：`src/catalog/` 组件清单（128 项 / 10 分类）、`src/demos/` 40 个实时示例、`src/pages/` 首页 / 组件 / 详情 / 指南 / Token、`src/content/guide.rs` 指南；`cargo run -p rune-website` 桌面运行，`node scripts/website.mjs` 构建 wasm 预览 4173
+- `scripts/check.sh` — 统一质量门禁；`scripts/web-preview.mjs`（web-preview 示例，4174）与 `scripts/website.mjs`（官网，4173，含 SPA fallback）— 构建 wasm 预览并本地静态服务
 - `docs/` — `component-library-design.md`（设计规范）、`maintenance-plan.md`（维护流程、DoD、发布与 Rune 升级 SOP）
 - `.github/workflows/ci.yml` — Windows + Git Bash 上运行 `scripts/check.sh`
 
@@ -40,8 +40,8 @@
 
 - 单测：`cargo test --workspace`（表单状态 / 规则、TableState / DataGrid、日期与掩码、HSV、QR、TreeState、分页、token 对比度、图标校验等，`#[cfg(test)]` 与状态机同文件）。
 - 交互回归：`node examples/gallery/check.mjs` 运行 `examples/gallery/scripts/*.json` 并断言输出；新交互组件需补 story、脚本与断言。
-- 无头快照：`cargo run -p rune-gallery -- --list-scenes`、`--scene forms --snap forms.png`、`--script … --tree out.json`；快照输出在 `target/snaps/`，涉及官网截图时运行 `node website/sync-assets.mjs`。
-- 新增 / 修改组件需同步：README 组件清单、`CHANGELOG.md` 的 `[Unreleased]`、`website/data/components.js`，并跑通 `bash scripts/check.sh`。
+- 无头快照：`cargo run -p rune-gallery -- --list-scenes`、`--scene forms --snap forms.png`、`--script … --tree out.json`；官网同构：`cargo run -p rune-website -- --list-scenes`、`--scene home --snap target/snaps/website-home.png`（快照输出按传入路径，建议 `target/snaps/`）。
+- 新增 / 修改组件需同步：README 组件清单、`CHANGELOG.md` 的 `[Unreleased]`、`website/src/catalog/`（组件元数据与状态），并跑通 `bash scripts/check.sh`。
 - 发布前额外检查：`cargo doc --workspace --no-deps` 无警告；明暗快照抽查。
 
 ## PR & commit conventions

@@ -201,7 +201,7 @@ impl<'a> FindBar<'a> {
             }
             _ => false,
         });
-        bar = bar.on_key_handler(key_handler);
+        bar = bar.on_key_preview_handler(key_handler);
         let mut card = bar;
         card = t.elevate(card, rune_tokens::ElevationLevel::Floating);
         card.transition(rune::Transition::offset(0.0, -8.0))

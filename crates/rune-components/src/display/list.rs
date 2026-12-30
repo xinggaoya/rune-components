@@ -6,7 +6,7 @@ use rune::{Color, El, Key, Tx, TxHandler, col, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::Theme;
 
-use crate::style::hairline;
+use crate::style::{hairline, hover_motion};
 
 /// A single interactive list row: optional leading element, title, description and trailing
 /// element.
@@ -132,6 +132,7 @@ impl ListRow {
         if let Some(trailing) = self.trailing {
             visual = visual.child(trailing);
         }
+        let visual = hover_motion(visual);
 
         let mut el = if self.interactive {
             HeadlessButton::new(visual)

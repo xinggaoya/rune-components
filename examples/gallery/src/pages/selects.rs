@@ -1,7 +1,8 @@
 //! Selects page: single select, multi-select and combobox.
 
-use rune::{El, Tx, col, text};
+use rune::{El, Tx, col, el, row, text};
 use rune_components::{Combobox, MultiSelect, Select, SelectOption, Theme};
+use rune_tokens::ControlSize;
 
 use crate::state::State;
 use crate::ui::{columns, page, panel};
@@ -42,7 +43,7 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
         "Searchable single select, multi-select with clear, and an editable combobox.",
         vec![
             columns(select_demo(s, t, layer), multi_select_demo(s, t, layer)),
-            combobox_demo(s, t, layer),
+            columns(state_demo(t, layer), combobox_demo(s, t, layer)),
         ],
     )
 }
@@ -61,6 +62,12 @@ fn select_demo(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
     .on_search_edit(|s: &mut State| &mut s.select_search)
     .on_toggle(|s: &mut State| s.role_open = !s.role_open)
     .on_close(|s: &mut State| s.role_open = false)
+    .clearable(true)
+    .on_clear(|s: &mut State| {
+        s.role.clear();
+        s.role_open = false;
+        s.select_search.clear();
+    })
     .on_choose(|s: &mut State, value, _: &mut Tx| {
         s.role = value.to_owned();
         s.role_open = false;
@@ -129,6 +136,39 @@ fn multi_select_demo(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
                 .font(t.typography.small)
                 .color(t.colors.text_muted)
                 .key("langs-value"),
+        ],
+    ))
+}
+
+fn state_demo(t: &Theme, layer: &mut Vec<El>) -> El {
+    let options = || ROLES.iter().map(|(value, label)| SelectOption::new(*value, *label));
+    let small = Select::new("size-small", options())
+        .label("Small")
+        .size(ControlSize::Small)
+        .selected(Some("design"))
+        .build(t, layer);
+    let large = Select::new("size-large", options())
+        .label("Large")
+        .size(ControlSize::Large)
+        .selected(Some("engineering"))
+        .build(t, layer);
+    let loading = Select::new("loading-select", options())
+        .label("Loading")
+        .loading(true)
+        .selected(Some("product"))
+        .build(t, layer);
+    col().grow(1.0).child(panel(
+        t,
+        "Sizes & states",
+        vec![
+            row()
+                .key("size-row")
+                .w_full()
+                .gap(8.0)
+                .items_end()
+                .child(el().grow(1.0).min_w(0.0).child(small))
+                .child(el().grow(1.0).min_w(0.0).child(large)),
+            loading,
         ],
     ))
 }

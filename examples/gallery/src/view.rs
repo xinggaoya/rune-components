@@ -154,7 +154,7 @@ fn header(s: &State, t: &Theme) -> El {
                 .child(icon(&ic::LAYOUT_GRID, 16.0).color(Color::WHITE)),
         )
         .child(text("Rune Components").font(t.typography.subheading).color(c.text))
-        .child(Badge::new("v0.2").tone(Tone::Neutral).build(t))
+        .child(Badge::new("v0.3.0").tone(Tone::Neutral).build(t))
         .child(el().grow(1.0))
         .child(
             text(format!("{} · {}", t.name, s.page.title()))

@@ -23,6 +23,8 @@ pub struct MultiSelect<'a> {
     label: Option<String>,
     open: bool,
     disabled: bool,
+    size: ControlSize,
+    loading: bool,
     width: Option<f32>,
     placement: Placement,
     popup_width: Option<f32>,
@@ -52,6 +54,8 @@ impl<'a> MultiSelect<'a> {
             label: None,
             open: false,
             disabled: false,
+            size: ControlSize::Regular,
+            loading: false,
             width: None,
             placement: Placement::BottomStart,
             popup_width: None,
@@ -86,6 +90,18 @@ impl<'a> MultiSelect<'a> {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding, radius and typography (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Shows a spinner in place of the chevron and suppresses toggling while true.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
         self
     }
 
@@ -188,30 +204,46 @@ impl<'a> MultiSelect<'a> {
             (selected_labels[0].clone(), if self.disabled { c.text_disabled } else { c.text })
         } else {
             (
-                format!("{} · {} selected", selected_labels[0], selected_labels.len()),
+                fill_template(
+                    &t.labels.multi_selected_summary,
+                    &[
+                        ("{first}", &selected_labels[0]),
+                        ("{count}", &selected_labels.len().to_string()),
+                    ],
+                ),
                 if self.disabled { c.text_disabled } else { c.text },
             )
         };
 
-        let mut trigger_visual = focus_box(t, self.disabled);
-        if !self.disabled {
+        let blocked = self.disabled || self.loading;
+        let icon_side = t.icon_size(self.size).clamp(12.0, 16.0);
+        let mut trigger_visual = focus_box(t, self.disabled, self.size);
+        if !blocked {
             trigger_visual = trigger_visual.hover_border(c.border_strong);
         }
-        trigger_visual = trigger_visual
-            .child(el().grow(1.0).min_w(0.0).child(text(summary).font(t.typography.ui).color(ink).truncate()))
-            .child(chevron(t, self.open, self.disabled));
+        trigger_visual = trigger_visual.child(el().grow(1.0).min_w(0.0).child(
+            text(summary).font(trigger_font(t, self.size)).color(ink).truncate(),
+        ));
+        if self.loading {
+            trigger_visual = trigger_visual.child(crate::style::spinner(icon_side, c.text_subtle));
+        } else {
+            trigger_visual = trigger_visual.child(chevron(t, self.open, self.disabled, self.size));
+        }
 
         let mut toggle_acts = Acts::new();
-        if let Some(toggle) = &self.on_toggle {
+        if !self.loading
+            && let Some(toggle) = &self.on_toggle
+        {
             toggle(&mut toggle_acts);
         }
         let trigger_label = self.label.clone().unwrap_or_else(|| t.labels.select_options.clone());
         let mut trigger = HeadlessButton::new(trigger_visual)
             .label(trigger_label)
-            .disabled(self.disabled)
+            .disabled(blocked)
             .with_acts(toggle_acts)
             .build()
-            .role("combobox");
+            .role("combobox")
+            .busy(self.loading);
         trigger = match self.width {
             Some(w) => trigger.w(w),
             None => trigger.w_full(),
@@ -229,7 +261,7 @@ impl<'a> MultiSelect<'a> {
             .label(self.label.clone().unwrap_or_else(|| t.labels.options.clone()))
             .trigger(trigger);
 
-        if self.open {
+        if self.open && !blocked {
             let query = self.search_edit.map(|e| e.text.clone()).unwrap_or_default();
             let mut content = panel(t, self.popup_width.or(Some(240.0))).padding(6.0).gap(6.0);
             if let Some(edit) = self.search_edit {
@@ -275,7 +307,11 @@ impl<'a> MultiSelect<'a> {
                     .fill(c.surface)
                     .border(1.0, c.border_subtle)
                     .child(text(label).font(t.typography.small).color(if enabled { c.text_muted } else { c.text_disabled }));
-                let button = if enabled { button.hover_fill(c.surface_hover) } else { button };
+                let button = if enabled {
+                    hover_motion(button.hover_fill(c.surface_hover).press_fill(c.surface_active))
+                } else {
+                    button
+                };
                 let button = acts.apply(button.focusable(enabled).press_on_return(), enabled);
                 content = content.child(row().key("footer").w_full().padding(2.0).child(t.focus(button)));
             }

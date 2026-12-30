@@ -124,6 +124,9 @@ impl Checkbox {
             .fill(fill)
             .border(1.5, border)
             .a11y_hidden();
+        if !self.disabled {
+            box_el = box_el.group_border(if on { c.accent_hover } else { c.accent });
+        }
         let mark_transition = Transition::scale(0.6).allow_small_scale();
         if self.indeterminate {
             box_el = box_el.child(glyph(&rune_icons::MINUS, size - 6.0, mark).key("mark").transition(mark_transition));
@@ -160,7 +163,10 @@ impl Checkbox {
         }
         if self.disabled {
             el = el.opacity(0.6);
+        } else {
+            el = el.hover_group();
         }
+        el = crate::style::hover_motion_within(el);
         el = t.focus(el).radius(t.radius.xs + 1.0);
         if let Some(key) = self.key {
             el = el.key(key);

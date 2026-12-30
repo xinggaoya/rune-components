@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, HasPopup, Icon, Tx, TxHandler, col, el, row, text};
+use rune::{El, HasPopup, Icon, Key, KeyEvent, KeyHandler, StateAccess, Tx, TxHandler, col, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton, Placement, Popover as HeadlessPopover};
 use rune_tokens::{ControlSize, ElevationLevel, Labels, Theme};
 

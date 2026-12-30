@@ -47,7 +47,7 @@ impl Kbd {
             }
             None => (c.surface, c.border, c.text_muted),
         };
-        let mut row = row().key("kbd").items_center().gap(3.0);
+        let mut row = row().items_center().gap(3.0);
         for (index, key) in self.keys.iter().enumerate() {
             if index > 0 {
                 row = row.child(text("+").font(t.typography.caption).color(c.text_subtle));

@@ -4,7 +4,7 @@ use rune::{Color, El, Icon, Tx, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton, format_shortcut};
 use rune_tokens::{ControlSize, Theme};
 
-use crate::style::{glyph, icon_gap, spinner};
+use crate::style::{glyph, hover_motion, icon_gap, spinner};
 
 /// Visual emphasis of a [`Button`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -213,7 +213,6 @@ impl Button {
 
         let icon_sz = t.icon_size(self.size);
         let mut surface = row()
-            .key("surface")
             .h(t.button_height(self.size))
             .px(t.button_padding_x(self.size))
             .gap(icon_gap(self.size))
@@ -252,6 +251,7 @@ impl Button {
         if self.full_width {
             surface = surface.w_full();
         }
+        let surface = hover_motion(surface);
 
         let acts = if self.loading { Acts::new() } else { self.acts };
         let mut el = HeadlessButton::new(surface)
@@ -416,7 +416,6 @@ impl IconButton {
         let side = t.icon_button_size(self.size);
         let icon_sz = t.icon_size(self.size);
         let mut visual = el()
-            .key("surface")
             .size(side, side)
             .center()
             .radius(t.control_radius(self.size))
@@ -433,7 +432,7 @@ impl IconButton {
             }
         }
         let mark = if self.loading { &rune_icons::LOADER } else { self.icon };
-        visual = visual.child(glyph(mark, icon_sz, tint));
+        let visual = hover_motion(visual.child(glyph(mark, icon_sz, tint)));
 
         let label = if self.label.trim().is_empty() { t.labels.button.clone() } else { self.label.clone() };
         let acts = if self.loading { Acts::new() } else { self.acts };
@@ -551,7 +550,6 @@ impl Link {
             label = label.border_sides([0.0, 0.0, 1.0, 0.0], color.alpha(if self.disabled { 0.4 } else { 0.5 })).pb(0.5);
         }
         let mut visual = row()
-            .key("surface")
             .gap(4.0)
             .items_center()
             .radius(t.radius.xs)
@@ -568,6 +566,7 @@ impl Link {
                 .child(visual)
                 .child(glyph(&rune_icons::EXTERNAL_LINK, icon_sz, color));
         }
+        let visual = hover_motion(visual);
         let mut el = visual.role("link").focusable(!self.disabled).press_on_return();
         if self.disabled {
             el = el.disabled(true);

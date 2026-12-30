@@ -218,6 +218,7 @@ impl<'a> MonthField<'a> {
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
+        visual = crate::style::hover_motion(visual);
         visual = visual.child(
             text(label_text)
                 .key("value")

@@ -5,7 +5,7 @@
 - 仓库：<https://github.com/xinggaoya/rune-components>（Apache-2.0 License）
 - 设计文档：[`docs/component-library-design.md`](docs/component-library-design.md)
 - 维护流程：[`docs/maintenance-plan.md`](docs/maintenance-plan.md)
-- 官网（本地预览）：`node website/serve.mjs`
+- 官网（本地预览）：`node scripts/website.mjs`（构建 wasm 并在 http://127.0.0.1:4173/ 预览）；桌面运行 `cargo run -p rune-website`
 
 ## 目录结构
 
@@ -19,7 +19,8 @@ rune-components/               # 仓库根目录即组件库 workspace
 │   └── maintenance-plan.md    # 维护文档计划：文档体系、维护节奏、变更流程、发布与官网维护
 ├── scripts/
 │   ├── check.sh               # 统一质量门禁（单测 + kit 互操作 + gallery 回归 + 官网校验）
-│   └── web-preview.mjs        # 构建 rune-web-preview wasm 并本地预览
+│   ├── web-preview.mjs        # 构建 rune-web-preview wasm 并本地预览
+│   └── website.mjs            # 构建 rune-website wasm 并本地预览官网（4173）
 ├── crates/
 │   ├── rune-tokens/           # Theme：Palette / Typography / Radius / Spacing / Elevation / Motion / Metrics / Labels
 │   │                          #   内置 Aurora Light / Dark、from_palette(PaletteSeed)、from_kit(&Kit)（feature = "kit"）
@@ -30,10 +31,9 @@ rune-components/               # 仓库根目录即组件库 workspace
 │   │   ├── scripts/           # --script 交互回归脚本（16 条）
 │   │   └── check.mjs          # 交互回归 runner：运行脚本并断言输出
 │   └── web-preview/           # Web 端启动预览示例（wasm32 + wasm-bindgen,桌面与浏览器共用视图）
-└── website/                   # 零依赖静态官网（首页 / 组件目录 / 指南 / 维护计划）
-    ├── assets/                # 由 sync-assets.mjs 从 Gallery 快照同步
-    ├── data/components.js     # 组件清单（128 项 / 10 分类）
-    ├── sync-assets.mjs · check.mjs · serve.mjs
+└── website/                   # 官网（rune-website：用组件库自身构建的 Rune 应用，桌面 + wasm 预览）
+    ├── src/                   # catalog/（10 分类 128 项）· content/（指南）· demos/（40 个实时示例）· pages/（5 页）
+    └── web/index.html         # wasm 加载页
 ```
 
 `rune-components` 源码按域拆分：`button`、`toggle_group`、`button_group`、`copy_button`、`charts`、`heavy`、`layout`、`input/`（text、number、masked、tags、color_picker、transfer、date、cascader、advanced）、`choice/`（checkbox、radio、switch、slider、rating）、`form/`（rule、state、form）、`display/`（card、badge、alert、divider、empty、list、progress、skeleton、accordion、table、tree、data_grid、media、qr、misc）、`navigation/`（tabs、misc）、`overlay/`（popover、tooltip、menu、select、dialog、toast、feedback、command_palette）、`primitives/`。
@@ -210,12 +210,13 @@ cargo run -p rune-web-preview  # Web 预览示例（桌面窗口）
 node scripts/web-preview.mjs   # 构建 wasm 并在 http://127.0.0.1:4174/ 预览
 cargo test --workspace         # 单测
 bash scripts/check.sh          # 全量门禁（需 Git Bash / POSIX shell + Node）
-node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
+cargo run -p rune-website      # 桌面运行官网
+node scripts/website.mjs       # 构建官网 wasm 并在 http://127.0.0.1:4173/ 预览
 ```
 
 ## 全部组件
 
-以下清单与官网组件目录 `website/data/components.js`（128 项 / 10 分类）一致，由 `website/check.mjs` 校验。
+以下清单与官网组件目录 `website/src/catalog/`（128 项 / 10 分类）一致，由 `cargo test -p rune-website` 校验。
 
 **Foundation（基础与主题）**：`Theme`、`Icon / IconRegistry`（101 个图标）、`AspectRatio`、`VisuallyHidden`（`visually_hidden` / `sr_only`）、`FocusScope`、`OverlayHost`（`overlay_root`）、`Presence`、`ScrollArea`（内置 overlay 滚动条、`key`、`on_scroll` 滚动观察）、`Collapse`、`Stack / Cluster / Center`。
 
@@ -223,13 +224,13 @@ node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
 
 **Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、粘贴拆分、去重、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all、勾选标记缩放过渡）、`RadioGroup`（选中圆点过渡）、`Switch`（滑块弹簧位移）、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap；Slider 悬停 / 拖动数值气泡）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制与冲突校验）、`FindBar`（查找条，Esc 关闭 / Enter 下一项 / Shift+Enter 上一项）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器 + 数量 / 大小校验）、`Mentions`（@ 提及 + `mention_query`）。
 
-**Selectors & Date/Time（选择器与日期时间）**：`Select`、`MultiSelect`、`Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动）、`Cascader`、`TreeSelect`、`Calendar`（日 / 月 / 年三视图）、`DatePicker` / `DateRangePicker` / `DateTimePicker`（禁用日期、月 / 年切换、`size(ControlSize)`、`on_clear` 同时清空 `CalendarState` 与清除按钮 key `{key}-clear`）、`TimePicker`（12 小时制 1–12 + AM/PM 三列、`size` / `on_clear`）、`MonthPicker`、`MonthField`（表单式月份选择：触发器 + Popover + 月份网格，打开同步选中值年份、选月自动关闭、清空与 `size`）、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
+**Selectors & Date/Time（选择器与日期时间）**：`Select` / `MultiSelect` / `Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动；统一支持 `.size(ControlSize)` 与 `.loading(bool)`，`Select` 支持 `.clearable(true)` + `.on_clear(…)` 清除按钮，`MultiSelect` 多选摘要走 `Labels::multi_selected_summary` / `Labels::zh_cn()`）、`Cascader`（`.searchable(&TextEdit)` + `.on_search_edit(…)` 路径搜索、`ArrowDown` 进入结果与 Enter 选中、`.size`、清空触发 `on_change`）、`TreeSelect`、`Calendar`（日 / 月 / 年三视图；方向键 / Home / End / PageUp / PageDown 跨月键盘导航、禁用日期自动跳过、单一 Tab 停靠点）、`DatePicker` / `DateRangePicker` / `DateTimePicker`（禁用日期、月 / 年切换、`size(ControlSize)`、`on_clear` 同时清空 `CalendarState` 与清除按钮 key `{key}-clear`，共享日历键盘导航）、`TimePicker`（12 小时制 1–12 + AM/PM 三列、`size` / `on_clear`、列内方向键聚焦组）、`MonthPicker`、`MonthField`（表单式月份选择：触发器 + Popover + 月份网格，打开同步选中值年份、选月自动关闭、清空与 `size`）、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
 
-**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`（`Badge::on_press` / `on_press_tx` 可点击徽章）、`Divider`、`List / ListRow`（`ListItem::on_press` / `on_press_tx` / `interactive`）、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择、内置横向滚动 `horizontal_scroll` / `min_width`，固定列宽自动计算最小内容宽度与 `{key}-scroll` / `{key}-scrollbar-x`）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）。
+**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`（`Badge::on_press` / `on_press_tx` 可点击徽章）、`Divider`、`List / ListRow`（`ListItem::on_press` / `on_press_tx` / `interactive`）、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择、内置横向滚动 `horizontal_scroll` / `min_width`，固定列宽自动计算最小内容宽度与 `{key}-scroll` / `{key}-scrollbar-x`）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组；Tree 支持 Right 展开 / 进入首个子节点、Left 折叠 / 回到父节点）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）。
 
 **Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
 
-**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`（拖拽手柄与档位吸附）、`Popconfirm`、`HoverCard`（打开 / 关闭延迟与悬停桥接）、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`、`Tooltip`、`Popover`。
+**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`（拖拽手柄与档位吸附）、`Popconfirm`、`HoverCard`（打开 / 关闭延迟与悬停桥接）、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`（`.delay_ms(ms)` 延迟显示，避免短暂加载闪烁）、`Tooltip`、`Popover`。
 
 **Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`（`scroll_to(key)` 平滑回顶，配合 `ScrollArea::on_scroll` 观察显隐）、`NavigationStack / MasterDetail`。
 
@@ -241,7 +242,8 @@ node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
 
 - 浮层进出场过渡：Popover / Select / Combobox / Dropdown / Menubar 使用 `Transition::scale(0.97)`，Dialog 面板缩放 0.96 + 遮罩淡入，Toast / Notification 偏移滑入，Drawer / Sheet 沿边缘滑入，Alert 纵向 8pt 偏移进出场。
 - 循环动效：`Spinner` 与 `Button` 加载图标持续旋转（`LoopSpec::rotation(0.85)`）；不确定态 `Progress` 以 36% 宽亮色滑块往复滑动；`Skeleton / SkeletonGroup` 柔光扫过；均以 `.essential(true)` 在 Reduce Motion 下保留加载指示。
-- 微交互：Button / IconButton 按压缩放（`press_scale`），Rating 星级悬停放大，CopyButton / TextInput 复制按钮图标交叉淡入对勾（`Live::pulse` 保持 1.4s）；Checkbox 勾选标记与 Radio 选中圆点以 `Transition::scale(...).allow_small_scale()` 缩放淡入淡出；List / Table / Tree / TreeTable / Accordion / Tabs / Transfer 交互行与折叠头、标签、关闭按钮补充按压填充；Kanban 箭头按钮按压反馈。
+- 微交互：Button / IconButton 按压缩放（`press_scale`），Rating 星级悬停放大，CopyButton / TextInput 复制按钮图标交叉淡入对勾（`Live::pulse` 保持 1.4s）；Checkbox / Radio / Switch 使用 `hover_group` 让整行悬停时同步高亮控件描边，勾选标记与选中圆点以 `Transition::scale(...).allow_small_scale()` 缩放淡入淡出；List / Table / Tree / TreeTable / Accordion / Tabs / Transfer 交互行与折叠头、标签、关闭按钮补充按压填充；Kanban 箭头按钮按压反馈。
+- 状态过渡：`OverlayHost` 根节点统一设置 `hover_motion_within`，Button / IconButton / Link / CopyButton、输入框与触发器边框、Select / Menu 选项、Tabs、Accordion、List、Table、Tree、Calendar 日期格等悬停状态层以 0.12s ease-out 淡入、0.10s ease-out 淡出，Reduce Motion 下自动收敛。
 - 控件状态动画：Switch 滑块以 `motion.control` 弹簧在轨道内位移；Sidebar 折叠 / 展开以 `motion.disclosure` 弹簧动画宽度；Carousel 当前指示点在 8pt / 18pt 间平滑变宽；Slider 悬停或拖动时上方显示数值气泡（`Live` 0.1s ease-out 淡入，拖动期间保持）。
 - TimelineEditor 标尺支持点击或拖动 seek（`on_seek` 秒数回调，播放头圆点手柄跟随）；MediaViewer 的 `on_reset` 同时绑定重置按钮与视口双击。
 - Tabs 拖拽重排与 Kanban 卡片拖拽使用 `Live` 偏移实时跟手，松手后按槽位回调排序。
@@ -263,9 +265,9 @@ node website/serve.mjs         # 本地预览官网 http://127.0.0.1:4173/
 - `DataGrid` 支持客户端筛选 / 多列排序 / 分页 / 聚合，也可通过 `.server_rows(total)` 配合 `on_sort` / `on_page` 接管服务端分页；列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出与内联编辑均可用。
 - `RichTextEditor` 基于 Rune 富文本 `TextEdit`（marks / blocks），绑定请使用 `TextEdit::new(..).rich()` 或 `TextEdit::from_html(..)`；工具栏支持表格模板插入、图片与嵌入块 pill。`CodeEditor` 提供行号同步滚动、语法高亮、自动缩进、括号配对与基于 concealed 区间的真实折叠（`.folding(false)` 可关闭）。
 - `Upload` 通过 `.pick()` 接入系统文件对话框（受 `multiple` 与 `accept` 过滤，所选路径与拖拽共用 `on_drop`）；Web / 移动端等无本地路径选择器的平台返回错误时不改变列表。`.max_files()` / `.max_file_size()` 提供行内与汇总校验反馈。
-- `BackTop` 的显隐由 `ScrollArea::on_scroll` 或应用状态驱动，`LoadingOverlay` 的延迟由应用状态驱动；`Carousel::autoplay(seconds)` 由 `CarouselAutoplay::poll` 配合 `AppSpec::poll` 驱动。
+- `BackTop` 的显隐由 `ScrollArea::on_scroll` 或应用状态驱动；`LoadingOverlay::delay_ms(ms)` 通过 `enter_delay` 延迟显示；`Carousel::autoplay(seconds)` 由 `CarouselAutoplay::poll` 配合 `AppSpec::poll` 驱动。
 - `QRCode` 支持字节模式、ECC L、版本 1–6（最多 134 字节）；`Markdown` 不渲染原始 HTML。
-- `Cascader` 无搜索过滤；`Charts` 的 `LineChart / AreaChart / BarChart` 支持悬停十字线 / 高亮带与 tooltip，其余图表为静态矢量渲染。
+- `Cascader` 搜索过滤匹配叶子路径标签与值（大小写不敏感），结果列表最多 260pt 高并滚动；`Charts` 的 `LineChart / AreaChart / BarChart` 支持悬停十字线 / 高亮带与 tooltip，其余图表为静态矢量渲染。
 - `Toast` / `Notification` 的自动消失由应用配合 `Timeout` 与 `AppSpec::poll` 驱动，组件渲染计时进度条。
 - `TextArea` 的 `max_rows` 内部滚动由文本输入自身处理，不叠加 overlay 滚动条。
 ## Gallery
@@ -286,7 +288,7 @@ cargo run -p rune-gallery -- --scene navigation \
 |---|---|---|
 | `actions.json` | actions | Button、SegmentedControl、ToggleGroup、Link |
 | `inputs.json` | inputs | TextInput 输入 / 清空、CheckboxGroup、RadioGroup |
-| `selects.json` | selects | Select 搜索选择、MultiSelect 勾选 / 清空、Combobox 输入筛选选择 |
+| `selects.json` | selects | Select 搜索选择与清除、MultiSelect 勾选 / 清空、Combobox 输入筛选选择 |
 | `form-errors.json` / `form-fill.json` | forms | 空提交校验（3 项必填 + 错误汇总）、填写后提交成功 + Toast |
 | `form-widgets.json` | forms | FormList 增删行、表单内 Select、Reset |
 | `navigation.json` | navigation | Tabs 切换 / 关闭 / 恢复、Accordion 展开、Table 排序与行选择 |
@@ -324,15 +326,16 @@ cargo install wasm-bindgen-cli --version 0.2.131 --locked
 
 ## 官网与维护
 
-- **官网**（`website/`，零依赖静态站，无构建步骤）：`index.html` 首页、`components.html` 组件目录（搜索 + 分类筛选，128 项 / 10 分类）、`guide.html` 上手指南、`maintenance.html` 维护摘要与路线图。支持明暗主题切换、移动端折叠导航。
+- **官网**（`website/`，`rune-website`）：整站由 `rune-components` 自身构建的 Rune 应用，参考 Ant Design 官方文档布局——顶部导航 + 首页 / 组件总览（搜索过滤，128 项 / 10 分类卡片）/ 组件详情（40 个实时交互示例 + API 签名 + 同分类导航）/ 上手指南 / 设计 Token 页，支持明暗主题切换、CommandPalette 搜索与 URL 路由（刷新直达、前进后退）。同一套视图可桌面运行（`cargo run -p rune-website`），也可由 `node scripts/website.mjs` 构建 wasm32 在浏览器预览（`http://127.0.0.1:4173/`，支持 SPA fallback 与 `--scene` 无头快照）。
 - **维护文档计划**：见 [`docs/maintenance-plan.md`](docs/maintenance-plan.md)（文档体系、变更级/周常/版本级/季度节奏、组件 DoD、Rune rev 升级 SOP、质量门禁、官网更新流程、路线图、风险）。用户可见变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ```sh
 bash scripts/check.sh               # 统一门禁：单测 → kit 互操作 → 全目标检查 → 构建 → 16 条脚本回归 → 官网校验
 node examples/gallery/check.mjs     # 仅跑交互回归（需先 cargo build -p rune-gallery）
-node website/sync-assets.mjs        # 把白名单 Gallery 快照同步到 website/assets/
-node website/check.mjs              # 官网链接 / 锚点 / 资产 / 组件清单校验
-node website/serve.mjs              # 本地预览 http://127.0.0.1:4173/
+cargo test -p rune-website          # 官网目录 / 路由 / 指南 / README 一致性校验
+cargo run -p rune-website           # 桌面运行官网
+node scripts/website.mjs            # 构建官网 wasm 并在 http://127.0.0.1:4173/ 预览
+cargo run -p rune-website -- --scene home --snap target/snaps/website-home.png  # 官网无头快照
 ```
 
 ## 测试
@@ -343,4 +346,4 @@ cargo test --workspace          # rune-tokens 对比度/派生、rune-icons 校�
 cargo check -p rune-tokens --features kit   # rune-kit Kit → Theme 互操作
 ```
 
-无头交互回归见上方 Gallery 脚本；快照输出在 `target/snaps/`（`website/assets/` 为官网使用的白名单副本）。
+无头交互回归见上方 Gallery 脚本；快照输出在 `target/snaps/`。

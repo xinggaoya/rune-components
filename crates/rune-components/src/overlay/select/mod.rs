@@ -16,7 +16,7 @@ use rune_headless::{Acts, Button as HeadlessButton, EditActs, Placement, Popover
 use rune_tokens::{ControlSize, ElevationLevel, Theme};
 
 use crate::primitives::ScrollArea;
-use crate::style::{glyph, key_slug};
+use crate::style::{fill_template, glyph, hover_motion, key_slug};
 
 /// One option in a [`Select`], [`MultiSelect`] or [`Combobox`].
 #[derive(Clone, Debug)]
@@ -126,21 +126,32 @@ fn matches(option: &SelectOption, query: &str) -> bool {
         || option.description.as_deref().is_some_and(|d| d.to_lowercase().contains(&q))
 }
 
-fn chevron(t: &Theme, open: bool, disabled: bool) -> El {
+fn chevron(t: &Theme, open: bool, disabled: bool, size: ControlSize) -> El {
     let icon_static: &'static Icon = if open { &rune_icons::CHEVRON_UP } else { &rune_icons::CHEVRON_DOWN };
-    glyph(icon_static, 14.0, if disabled { t.colors.text_disabled } else { t.colors.text_subtle })
+    let side = t.icon_size(size).clamp(12.0, 16.0);
+    glyph(icon_static, side, if disabled { t.colors.text_disabled } else { t.colors.text_subtle })
 }
 
-fn focus_box(t: &Theme, disabled: bool) -> El {
-    row()
-        .w_full()
-        .h(t.field_height(ControlSize::Regular))
-        .px(t.field_padding_x(ControlSize::Regular))
-        .gap(8.0)
-        .items_center()
-        .radius(t.control_radius(ControlSize::Regular))
-        .fill(t.colors.surface)
-        .border(1.0, if disabled { t.colors.border_disabled } else { t.colors.border })
+fn trigger_font(t: &Theme, size: ControlSize) -> TextStyle {
+    match size {
+        ControlSize::Mini | ControlSize::Small => t.typography.small,
+        ControlSize::Regular => t.typography.ui,
+        ControlSize::Large | ControlSize::ExtraLarge => t.typography.body,
+    }
+}
+
+fn focus_box(t: &Theme, disabled: bool, size: ControlSize) -> El {
+    hover_motion(
+        row()
+            .w_full()
+            .h(t.field_height(size))
+            .px(t.field_padding_x(size))
+            .gap(8.0)
+            .items_center()
+            .radius(t.control_radius(size))
+            .fill(t.colors.surface)
+            .border(1.0, if disabled { t.colors.border_disabled } else { t.colors.border }),
+    )
 }
 
 fn panel(t: &Theme, width: Option<f32>) -> El {
@@ -216,7 +227,9 @@ fn option_row(
             rune::Color::TRANSPARENT
         });
     if !option.disabled {
-        visual = visual.hover_fill(if selected && mode == OptionKind::Single { c.accent_soft_hover } else { c.surface_hover });
+        visual = visual
+            .hover_fill(if selected && mode == OptionKind::Single { c.accent_soft_hover } else { c.surface_hover })
+            .press_fill(if selected && mode == OptionKind::Single { c.accent_soft } else { c.surface_active });
     }
     let ink = if option.disabled {
         c.text_disabled
@@ -248,6 +261,7 @@ fn option_row(
     if mode == OptionKind::Single && selected {
         visual = visual.child(glyph(&rune_icons::CHECK, 14.0, if option.disabled { c.text_disabled } else { c.text_accent }));
     }
+    let visual = hover_motion(visual);
     let mut acts = Acts::new();
     if let Some(select) = select {
         select(&option.value, &mut acts);

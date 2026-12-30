@@ -179,6 +179,7 @@ impl ShortcutRecorder {
         if !self.disabled && !self.recording {
             field = field.hover_border(c.border_strong);
         }
+        field = crate::style::hover_motion(field);
         field = match (&self.value, self.recording) {
             (_, true) => field.child(
                 text(t.labels.press_keys.clone())

@@ -7,7 +7,7 @@ use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::{Radius, Theme};
 
 use crate::primitives::{ScrollAxis, with_scroll_bar};
-use crate::style::{fill_template, glyph, key_slug};
+use crate::style::{fill_template, glyph, hover_motion, key_slug};
 
 /// One tab in a [`Tabs`] strip.
 #[derive(Clone, Debug)]
@@ -211,6 +211,7 @@ impl Tabs {
             if self.stretch {
                 visual = visual.grow(1.0);
             }
+            let visual = hover_motion(visual);
 
             let mut acts = Acts::new();
             if let Some(select) = &self.on_select {

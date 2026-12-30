@@ -6,7 +6,7 @@ use rune::{Align, El, HasPopup, Icon, Side, Transition, Tx, TxHandler, col, el, 
 use rune_headless::{Acts, Button as HeadlessButton, Dismiss, Placement, Popover as HeadlessPopover, format_shortcut};
 use rune_tokens::{ElevationLevel, Theme};
 
-use crate::style::{glyph, key_slug};
+use crate::style::{glyph, hover_motion, key_slug};
 
 /// One actionable row in a menu.
 #[derive(Clone)]
@@ -185,6 +185,7 @@ fn push_item(
             if item.disabled { c.text_disabled } else { c.text_subtle },
         ));
     }
+    let visual = hover_motion(visual);
     let mut acts = Acts::new();
     if is_submenu {
         if let Some(factory) = on_submenu.filter(|_| !item.disabled) {

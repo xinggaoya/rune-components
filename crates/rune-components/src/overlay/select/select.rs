@@ -22,6 +22,9 @@ pub struct Select<'a> {
     label: Option<String>,
     open: bool,
     disabled: bool,
+    size: ControlSize,
+    loading: bool,
+    clearable: bool,
     width: Option<f32>,
     placement: Placement,
     popup_width: Option<f32>,
@@ -32,6 +35,7 @@ pub struct Select<'a> {
     on_toggle: Option<Rc<dyn Fn(&mut Acts)>>,
     on_close: Option<CloseFactory>,
     on_choose: Option<SelectFn>,
+    clear_act: Option<Rc<dyn Fn(&mut Acts)>>,
 }
 
 impl<'a> Select<'a> {
@@ -44,6 +48,9 @@ impl<'a> Select<'a> {
             label: None,
             open: false,
             disabled: false,
+            size: ControlSize::Regular,
+            loading: false,
+            clearable: false,
             width: None,
             placement: Placement::BottomStart,
             popup_width: None,
@@ -54,6 +61,7 @@ impl<'a> Select<'a> {
             on_toggle: None,
             on_close: None,
             on_choose: None,
+            clear_act: None,
         }
     }
 
@@ -81,6 +89,24 @@ impl<'a> Select<'a> {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding, radius and typography (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Shows a spinner in place of the chevron and suppresses toggling while true.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    /// Shows a clear button in the trigger while a value is selected (pair with [`Select::on_clear`]).
+    pub fn clearable(mut self, clearable: bool) -> Self {
+        self.clearable = clearable;
         self
     }
 
@@ -148,6 +174,12 @@ impl<'a> Select<'a> {
         self
     }
 
+    /// Called when the trigger clear button is pressed.
+    pub fn on_clear<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.clear_act = Some(toggle_act(f));
+        self
+    }
+
     pub fn build(self, t: &Theme, layer: &mut Vec<El>) -> El {
         let c = &t.colors;
         let selected_label = self
@@ -164,24 +196,51 @@ impl<'a> Select<'a> {
         };
 
         let trigger_label = self.label.clone().unwrap_or_else(|| label_text.clone());
-        let mut trigger_visual = focus_box(t, self.disabled);
-        if !self.disabled {
+        let blocked = self.disabled || self.loading;
+        let icon_side = t.icon_size(self.size).clamp(12.0, 16.0);
+        let mut trigger_visual = focus_box(t, self.disabled, self.size);
+        if !blocked {
             trigger_visual = trigger_visual.hover_border(c.border_strong);
         }
         trigger_visual = trigger_visual
-            .child(el().grow(1.0).min_w(0.0).child(text(label_text).font(t.typography.ui).color(label_ink).truncate()))
-            .child(chevron(t, self.open, self.disabled));
+            .child(el().grow(1.0).min_w(0.0).child(text(label_text).font(trigger_font(t, self.size)).color(label_ink).truncate()));
+        if self.clearable && selected_label.is_some() && !blocked {
+            let mut clear_acts = Acts::new();
+            if let Some(clear) = &self.clear_act {
+                clear(&mut clear_acts);
+            }
+            let x = row()
+                .key(format!("{}-clear", self.key))
+                .role("button")
+                .label(t.labels.clear.clone())
+                .size(20.0, 20.0)
+                .center()
+                .radius(t.radius.sm)
+                .hover_fill(c.surface_hover)
+                .press_fill(c.surface_active)
+                .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let x = hover_motion(x);
+            trigger_visual = trigger_visual.child(clear_acts.apply(x.focusable(true).press_on_return(), true));
+        }
+        if self.loading {
+            trigger_visual = trigger_visual.child(crate::style::spinner(icon_side, c.text_subtle));
+        } else {
+            trigger_visual = trigger_visual.child(chevron(t, self.open, self.disabled, self.size));
+        }
 
         let mut toggle_acts = Acts::new();
-        if let Some(toggle) = &self.on_toggle {
+        if !self.loading
+            && let Some(toggle) = &self.on_toggle
+        {
             toggle(&mut toggle_acts);
         }
         let mut trigger = HeadlessButton::new(trigger_visual)
             .label(trigger_label)
-            .disabled(self.disabled)
+            .disabled(blocked)
             .with_acts(toggle_acts)
             .build()
-            .role("combobox");
+            .role("combobox")
+            .busy(self.loading);
         trigger = match self.width {
             Some(w) => trigger.w(w),
             None => trigger.w_full(),
@@ -200,7 +259,7 @@ impl<'a> Select<'a> {
             .label(self.label.clone().unwrap_or_else(|| t.labels.options.clone()))
             .trigger(trigger);
 
-        if self.open {
+        if self.open && !blocked {
             let query = self.search_edit.map(|e| e.text.clone()).unwrap_or_default();
             let mut content = panel(t, self.popup_width.or(Some(240.0))).padding(6.0).gap(6.0);
             if let Some(edit) = self.search_edit {
@@ -229,3 +288,68 @@ impl<'a> Select<'a> {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+    use crate::primitives::OverlayHost;
+
+    struct PickState {
+        selected: Option<String>,
+        cleared: usize,
+        open: bool,
+        loading: bool,
+    }
+
+    fn pick_view(s: &PickState, _: &mut Cx<PickState>) -> El {
+        let t = Theme::dark();
+        let mut layer = Vec::new();
+        let select = Select::new("pick", ["a", "b"])
+            .selected(s.selected.clone())
+            .clearable(true)
+            .loading(s.loading)
+            .size(ControlSize::Small)
+            .open(s.open)
+            .on_toggle(|s: &mut PickState| s.open = !s.open)
+            .on_clear(|s: &mut PickState| {
+                s.selected = None;
+                s.cleared += 1;
+            })
+            .build(&t, &mut layer);
+        OverlayHost::new(col().key("root").size(320.0, 180.0).padding(12.0).child(select)).overlays(layer).build()
+    }
+
+    #[test]
+    fn select_clear_button_size_and_loading_state() {
+        let mut rt = Runtime::new(
+            PickState { selected: Some("a".to_owned()), cleared: 0, open: false, loading: false },
+            pick_view,
+            (340.0, 200.0),
+            Env::new(true, 1.0),
+        );
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let trigger = rt.presented("pick-trigger").expect("select trigger");
+        assert!(
+            (trigger.0[3] - Theme::dark().field_height(ControlSize::Small)).abs() < 0.6,
+            "trigger height follows size: {trigger:?}"
+        );
+        rt.click("pick-clear");
+        rt.frame(2.0 / 60.0);
+        assert_eq!(rt.state.selected, None);
+        assert_eq!(rt.state.cleared, 1);
+        assert!(!rt.state.open, "clearing does not toggle the dropdown");
+
+        let mut loading = Runtime::new(
+            PickState { selected: Some("a".to_owned()), cleared: 0, open: false, loading: true },
+            pick_view,
+            (340.0, 200.0),
+            Env::new(true, 1.0),
+        );
+        loading.frame(0.0);
+        loading.frame(1.0 / 60.0);
+        loading.click("pick-trigger");
+        loading.frame(2.0 / 60.0);
+        assert!(!loading.state.open, "loading select ignores trigger presses");
+    }
+}

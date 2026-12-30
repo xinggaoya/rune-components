@@ -6,6 +6,8 @@ use rune::{Color, El, Tx, row, text};
 use rune_headless::{Acts, Toggle as HeadlessToggle};
 use rune_tokens::{ControlSize, ElevationLevel, Theme};
 
+use crate::style::hover_motion;
+
 /// Single-choice segmented control (a recessed track with a raised active segment).
 ///
 /// ```ignore
@@ -107,7 +109,7 @@ impl SegmentedControl {
                 segment = segment.border(1.0, c.border_subtle);
                 segment = t.elevate(segment, ElevationLevel::Raised);
             } else if !self.disabled {
-                segment = segment.hover_fill(c.surface_hover);
+                segment = segment.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
             if stretch {
                 segment = segment.grow(1.0);
@@ -120,6 +122,7 @@ impl SegmentedControl {
                 c.text_muted
             };
             segment = segment.child(text(option.clone()).font(font).color(color).truncate());
+            let segment = hover_motion(segment);
 
             let mut acts = Acts::new();
             if let Some(pick) = &self.pick {
@@ -231,8 +234,11 @@ impl ToggleGroup {
                 .radius(radius)
                 .fill(if on { c.accent_soft } else { Color::TRANSPARENT });
             if !self.disabled {
-                visual = visual.hover_fill(if on { c.accent_soft_hover } else { c.surface_hover });
+                visual = visual
+                    .hover_fill(if on { c.accent_soft_hover } else { c.surface_hover })
+                    .press_fill(if on { c.accent_soft } else { c.surface_active });
             }
+            let mut visual = hover_motion(visual);
             let color = if self.disabled {
                 c.text_disabled
             } else if on {

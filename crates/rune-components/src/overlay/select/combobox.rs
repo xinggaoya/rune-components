@@ -24,6 +24,8 @@ pub struct Combobox<'a> {
     placeholder: Option<String>,
     open: bool,
     disabled: bool,
+    size: ControlSize,
+    loading: bool,
     width: Option<f32>,
     placement: Placement,
     max_height: f32,
@@ -52,6 +54,8 @@ impl<'a> Combobox<'a> {
             placeholder: None,
             open: false,
             disabled: false,
+            size: ControlSize::Regular,
+            loading: false,
             width: None,
             placement: Placement::BottomStart,
             max_height: 240.0,
@@ -105,6 +109,18 @@ impl<'a> Combobox<'a> {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding, radius and typography (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Shows a spinner in place of the chevron and suppresses filtering while true.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
         self
     }
 
@@ -177,11 +193,13 @@ impl<'a> Combobox<'a> {
 
     pub fn build(self, t: &Theme, layer: &mut Vec<El>) -> El {
         let c = &t.colors;
-        let height = t.field_height(ControlSize::Regular);
-        let style = t.typography.ui;
+        let blocked = self.disabled || self.loading;
+        let height = t.field_height(self.size);
+        let style = trigger_font(t, self.size);
         let ink = if self.disabled { c.text_disabled } else { c.text };
         let hint = c.text_subtle;
         let placeholder = self.placeholder.clone().unwrap_or_default();
+        let field_label = self.label.clone().unwrap_or_else(|| t.labels.combobox.clone());
         let raw = text_input(self.edit, style)
             .key("input")
             .grow(1.0)
@@ -189,12 +207,13 @@ impl<'a> Combobox<'a> {
             .min_w(0.0)
             .color(ink)
             .placeholder(placeholder.clone(), hint)
-            .caret(ink, c.selection);
+            .caret(ink, c.selection)
+            .label(field_label);
         let field = TextField::wrap(raw)
             .single_line()
             .label_opt(self.label.clone())
             .placeholder_text(placeholder)
-            .disabled(self.disabled)
+            .disabled(blocked)
             .with_edits(self.edits)
             .build();
 
@@ -202,16 +221,36 @@ impl<'a> Combobox<'a> {
         if let Some(toggle) = &self.on_toggle {
             toggle(&mut toggle_acts);
         }
+        let icon_side = t.icon_size(self.size).clamp(12.0, 16.0);
+        let toggle_side = (height - 8.0).max(16.0);
         let toggle_button = row()
             .key("chevron")
             .role("button")
-            .label(if self.open { t.labels.collapse.clone() } else { t.labels.expand.clone() })
-            .size(22.0, 22.0)
+            .label(if self.loading {
+                t.labels.loading.clone()
+            } else if self.open {
+                t.labels.collapse.clone()
+            } else {
+                t.labels.expand.clone()
+            })
+            .size(toggle_side, toggle_side)
             .center()
             .radius(t.radius.sm)
-            .child(chevron(t, self.open, self.disabled));
-        let toggle_button = if self.disabled { toggle_button } else { toggle_button.hover_fill(c.surface_hover) };
-        let toggle_button = toggle_acts.apply(toggle_button.focusable(!self.disabled).press_on_return(), !self.disabled);
+            .child(if self.loading {
+                crate::style::spinner(icon_side, c.text_subtle)
+            } else {
+                chevron(t, self.open, self.disabled, self.size)
+            });
+        let toggle_button = if blocked {
+            toggle_button
+        } else {
+            hover_motion(toggle_button.hover_fill(c.surface_hover).press_fill(c.surface_active))
+        };
+        let toggle_button = if self.loading {
+            toggle_button
+        } else {
+            toggle_acts.apply(toggle_button.focusable(!self.disabled).press_on_return(), !self.disabled)
+        };
 
         let mut box_el = row()
             .key(format!("{}-trigger", self.key))
@@ -219,16 +258,24 @@ impl<'a> Combobox<'a> {
             .pr(4.0)
             .gap(2.0)
             .items_center()
-            .radius(t.control_radius(ControlSize::Regular))
+            .radius(t.control_radius(self.size))
             .fill(c.surface)
             .border(1.0, if self.disabled { c.border_disabled } else { c.border })
             .focus_within_ring(1.0, -1.0, c.border_focus);
-        if !self.disabled {
+        if !blocked {
             box_el = box_el.hover_border(c.border_strong);
         }
-        box_el = box_el.child(el().pl(t.field_padding_x(ControlSize::Regular)).grow(1.0).min_w(0.0).child(field)).child(t.focus(toggle_button));
-        box_el = box_el.role("combobox").has_popup(HasPopup::Listbox).expanded(self.open).label(self.label.clone().unwrap_or_else(|| t.labels.combobox.clone()));
-        if self.open {
+        box_el = hover_motion(box_el);
+        box_el = box_el
+            .child(el().pl(t.field_padding_x(self.size)).grow(1.0).min_w(0.0).child(field))
+            .child(t.focus(toggle_button));
+        box_el = box_el
+            .role("combobox")
+            .has_popup(HasPopup::Listbox)
+            .expanded(self.open && !blocked)
+            .busy(self.loading)
+            .label(self.label.clone().unwrap_or_else(|| t.labels.combobox.clone()));
+        if self.open && !blocked {
             // Keyboard navigation over the filtered, enabled options: arrows / Home / End move the
             // highlight (through `on_active`), Enter chooses the highlighted option.
             let navigable: Vec<String> = visible_options(&self.options, &self.edit.text)
@@ -277,7 +324,7 @@ impl<'a> Combobox<'a> {
                 tx.scroll_into_view(format!("option-{}", key_slug(&value)));
                 true
             });
-            box_el = box_el.on_key_handler(key_handler);
+            box_el = box_el.on_key_preview_handler(key_handler);
         }
         let trigger = match self.width {
             Some(w) => box_el.w(w),
@@ -319,5 +366,68 @@ impl<'a> Combobox<'a> {
             pop = pop.on_close_handler(close);
         }
         pop.transition(Transition::scale(0.97)).build(layer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Key, KeyEvent, Mods, Runtime};
+    use crate::primitives::OverlayHost;
+
+    struct ComboState {
+        edit: TextEdit,
+        open: bool,
+        active: Option<String>,
+        chosen: Option<String>,
+    }
+
+    fn combo_view(s: &ComboState, _: &mut Cx<ComboState>) -> El {
+        let t = Theme::dark();
+        let mut layer = Vec::new();
+        let combo = Combobox::new(
+            "city",
+            &s.edit,
+            [
+                SelectOption::new("berlin", "Berlin"),
+                SelectOption::new("tokyo", "Tokyo"),
+                SelectOption::new("toronto", "Toronto"),
+            ],
+        )
+        .open(s.open)
+        .active(s.active.clone())
+        .on_edit(|s: &mut ComboState| &mut s.edit)
+        .on_active(|s: &mut ComboState, value, _| s.active = value.map(str::to_owned))
+        .on_toggle(|s: &mut ComboState| s.open = !s.open)
+        .on_close(|s: &mut ComboState| s.open = false)
+        .on_choose(|s: &mut ComboState, value, _| s.chosen = Some(value.to_owned()))
+        .build(&t, &mut layer);
+        OverlayHost::new(col().key("root").size(320.0, 180.0).padding(12.0).child(combo)).overlays(layer).build()
+    }
+
+    #[test]
+    fn combobox_arrow_and_enter_work_while_the_input_is_focused() {
+        let mut rt = Runtime::new(
+            ComboState { edit: TextEdit::new("to"), open: true, active: None, chosen: None },
+            combo_view,
+            (340.0, 220.0),
+            Env::new(true, 1.0),
+        );
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.open, "popup starts open");
+        rt.key(KeyEvent { key: Key::Tab, mods: Mods::NONE });
+        rt.frame(2.0 / 60.0);
+        rt.frame(3.0 / 60.0);
+        assert_eq!(rt.presented_focus_key(), Some("input"), "Tab focuses the text input");
+        assert!(rt.state.open, "focusing the field keeps the popup open");
+        rt.key(KeyEvent { key: Key::Down, mods: Mods::NONE });
+        rt.frame(4.0 / 60.0);
+        rt.frame(5.0 / 60.0);
+        assert_eq!(rt.state.active.as_deref(), Some("tokyo"), "ArrowDown highlights the first filtered option");
+        rt.key(KeyEvent { key: Key::Enter, mods: Mods::NONE });
+        rt.frame(6.0 / 60.0);
+        rt.frame(7.0 / 60.0);
+        assert_eq!(rt.state.chosen.as_deref(), Some("tokyo"), "Enter chooses the highlighted option");
     }
 }

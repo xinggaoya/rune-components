@@ -278,6 +278,7 @@ impl<'a> MaskedInput<'a> {
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }
+        box_el = crate::style::hover_motion(box_el);
         box_el = box_el.child(el().grow(1.0).min_w(0.0).child(field));
         let mut root = col().key(self.key.clone().unwrap_or_else(|| "masked-input".to_owned())).w_full().gap(0.0);
         root = match self.width {

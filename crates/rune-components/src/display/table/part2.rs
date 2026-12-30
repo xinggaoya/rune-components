@@ -514,6 +514,7 @@ impl<'a> Table<'a> {
                     if !(is_selected && self.selectable) {
                         row_el = row_el.hover_fill(c.surface_hover).press_fill(c.surface_active);
                     }
+                    row_el = hover_motion(row_el);
                     if self.selectable {
                         let mut acts = Acts::new();
                         if let Some(select) = &self.on_select {

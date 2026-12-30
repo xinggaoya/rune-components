@@ -4,16 +4,18 @@ use super::*;
 pub(super) type CloseFactory = Rc<dyn Fn() -> TxHandler>;
 
 pub(super) fn trigger_box(t: &Theme, key: &str, disabled: bool, size: ControlSize) -> El {
-    row()
-        .key(key)
-        .w_full()
-        .h(t.field_height(size))
-        .px(t.field_padding_x(size))
-        .gap(8.0)
-        .items_center()
-        .radius(t.control_radius(size))
-        .fill(t.colors.surface)
-        .border(1.0, if disabled { t.colors.border_disabled } else { t.colors.border })
+    crate::style::hover_motion(
+        row()
+            .key(key)
+            .w_full()
+            .h(t.field_height(size))
+            .px(t.field_padding_x(size))
+            .gap(8.0)
+            .items_center()
+            .radius(t.control_radius(size))
+            .fill(t.colors.surface)
+            .border(1.0, if disabled { t.colors.border_disabled } else { t.colors.border }),
+    )
 }
 
 pub(super) fn trigger_font(t: &Theme, size: ControlSize) -> rune::TextStyle {
@@ -122,7 +124,8 @@ impl<'a> DatePicker<'a> {
     /// Binds the [`CalendarState`] in app state so day and month presses mutate it.
     pub fn on_state<S: 'static>(mut self, f: impl for<'b> Fn(&'b mut S) -> &'b mut CalendarState + 'static) -> Self {
         let lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut CalendarState> = Rc::new(f);
-        self.actions = Some(CalendarActions::from_lens(lens, CalendarMode::Single));
+        let calendar_key = format!("{}-cal", self.key);
+        self.actions = Some(CalendarActions::from_lens(lens, CalendarMode::Single, &calendar_key));
         self
     }
 
@@ -189,7 +192,9 @@ impl<'a> DatePicker<'a> {
                 .center()
                 .radius(t.radius.sm)
                 .hover_fill(c.surface_hover)
+                .press_fill(c.surface_active)
                 .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let x = crate::style::hover_motion(x);
             let mut clear_btn = x.focusable(true).press_on_return();
             if let Some(actions) = &self.actions {
                 clear_btn = clear_btn.chain_on_press(actions.clear.clone());
@@ -236,7 +241,7 @@ impl<'a> DatePicker<'a> {
                 CalendarMode::Single,
                 true,
                 true,
-                self.disabled_dates.as_deref(),
+                self.disabled_dates.as_ref(),
                 self.actions.as_ref(),
                 self.on_select.as_ref(),
                 self.on_close.as_ref(),
@@ -295,5 +300,80 @@ mod tests {
         rt.frame(2.0 / 60.0);
         assert!(rt.state.cal.selected().is_none(), "clear button also clears CalendarState");
         assert_eq!(rt.state.cleared, 1, "app on_clear callback still runs");
+    }
+
+    #[test]
+    fn calendar_keyboard_navigates_days_weeks_months_and_years() {
+        use rune::{Key, KeyEvent, Mods};
+
+        struct CalApp {
+            cal: CalendarState,
+        }
+
+        fn cal_view(s: &CalApp, _: &mut Cx<CalApp>) -> El {
+            let t = Theme::dark();
+            col().key("root").size(360.0, 360.0).padding(12.0).child(
+                Calendar::new("cal", &s.cal, Date { year: 2026, month: 12, day: 28 })
+                    .on_state(|s: &mut CalApp| &mut s.cal)
+                    .build(&t),
+            )
+        }
+
+        fn press(rt: &mut Runtime<CalApp>, time: &mut f64, key: Key, mods: Mods) {
+            rt.key(KeyEvent { key, mods });
+            for _ in 0..2 {
+                *time += 1.0 / 60.0;
+                rt.frame(*time);
+            }
+        }
+
+        let today = Date { year: 2026, month: 12, day: 28 };
+        let mut rt = Runtime::new(CalApp { cal: CalendarState::new(today) }, cal_view, (380.0, 380.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let mut time = 2.0 / 60.0;
+        for _ in 0..4 {
+            press(&mut rt, &mut time, Key::Tab, Mods::NONE);
+        }
+        press(&mut rt, &mut time, Key::Right, Mods::NONE);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2026, month: 12, day: 29 }), "Right moves one day");
+        press(&mut rt, &mut time, Key::Down, Mods::NONE);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2027, month: 1, day: 5 }), "Down moves one week across the month boundary");
+        assert_eq!((rt.state.cal.view_year, rt.state.cal.view_month), (2027, 1), "view follows the cursor across months");
+        press(&mut rt, &mut time, Key::Home, Mods::NONE);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2027, month: 1, day: 4 }), "Home moves to the week start");
+        press(&mut rt, &mut time, Key::End, Mods::NONE);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2027, month: 1, day: 10 }), "End moves to the week end");
+        press(&mut rt, &mut time, Key::PageDown, Mods::NONE);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2027, month: 2, day: 10 }));
+        press(&mut rt, &mut time, Key::PageUp, Mods::SHIFT);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2026, month: 2, day: 10 }), "Shift+PageUp moves one year back");
+        press(&mut rt, &mut time, Key::Left, Mods::NONE);
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2026, month: 2, day: 9 }));
+    }
+
+    #[test]
+    fn calendar_clicking_a_non_cursor_day_selects_it() {
+        struct CalClickApp {
+            cal: CalendarState,
+        }
+
+        fn view(s: &CalClickApp, _: &mut Cx<CalClickApp>) -> El {
+            let t = Theme::dark();
+            col().key("root").size(360.0, 360.0).padding(12.0).child(
+                Calendar::new("cal", &s.cal, Date { year: 2026, month: 12, day: 28 })
+                    .on_state(|s: &mut CalClickApp| &mut s.cal)
+                    .build(&t),
+            )
+        }
+
+        let today = Date { year: 2026, month: 12, day: 28 };
+        let mut rt = Runtime::new(CalClickApp { cal: CalendarState::new(today) }, view, (380.0, 380.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        rt.click("cal-day-2026-12-15");
+        rt.frame(2.0 / 60.0);
+        assert_eq!(rt.state.cal.selected(), Some(Date { year: 2026, month: 12, day: 15 }), "non-tab-stop days stay clickable");
+        assert_eq!(rt.state.cal.focused(), Some(Date { year: 2026, month: 12, day: 15 }), "clicking moves the keyboard cursor");
     }
 }

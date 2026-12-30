@@ -210,6 +210,7 @@ impl<'a> TreeSelect<'a> {
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
+        visual = crate::style::hover_motion(visual);
         visual = visual.child(text(summary).font(t.typography.ui).color(ink).grow(1.0).truncate());
         if self.state.selected().is_some() && !self.disabled
             && let Some(actions) = &self.actions {

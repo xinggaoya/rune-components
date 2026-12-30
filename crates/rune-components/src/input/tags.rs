@@ -328,6 +328,7 @@ impl<'a> TagsInput<'a> {
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }
+        box_el = crate::style::hover_motion(box_el);
 
         let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
         for tag in self.tags.iter() {

@@ -9,9 +9,10 @@ use rune_tokens::{ControlSize, ElevationLevel, Theme};
 
 use crate::{TreeNode, TreeState};
 use crate::primitives::ScrollArea;
-use crate::style::{glyph, key_slug};
+use crate::style::{glyph, hover_motion, key_slug};
 
 mod core;
+mod search;
 mod part1;
 mod part2;
 pub use core::*;

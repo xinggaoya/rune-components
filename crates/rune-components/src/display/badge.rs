@@ -4,7 +4,7 @@ use rune::{Color, El, Icon, Tx, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::{Radius, Theme, Tone};
 
-use crate::style::glyph;
+use crate::style::{glyph, hover_motion};
 
 /// How a [`Badge`] fills its shape.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -114,6 +114,7 @@ impl Badge {
             badge = badge.child(glyph(icon, 11.0, ink));
         }
         badge = badge.child(text(self.label).font(t.typography.caption).color(ink));
+        let badge = hover_motion(badge);
         let mut el = if interactive {
             let button = HeadlessButton::new(badge).label(label).with_acts(self.acts).build().role("button");
             t.focus(button)
@@ -237,8 +238,9 @@ impl Tag {
                 .radius(t.radius.xs)
                 .child(glyph(&rune_icons::X, 10.0, tc.fg));
             if !self.disabled {
-                button = button.hover_fill(t.colors.hover);
+                button = button.hover_fill(t.colors.hover).press_fill(t.colors.surface_active);
             }
+            let button = crate::style::hover_motion(button);
             let button = HeadlessButton::new(button)
                 .label(label)
                 .disabled(self.disabled)

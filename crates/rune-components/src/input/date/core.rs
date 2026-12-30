@@ -156,6 +156,8 @@ pub struct CalendarState {
     pub(super) range_start: Option<Date>,
     pub(super) range_end: Option<Date>,
     pub(super) anchor: Option<Date>,
+    /// Keyboard focus cursor inside the day grid; independent of the selected date.
+    pub(super) focused: Option<Date>,
 }
 
 impl CalendarState {
@@ -169,26 +171,52 @@ impl CalendarState {
             range_start: None,
             range_end: None,
             anchor: None,
+            focused: Some(today),
         }
     }
 
     /// Opens on a specific month.
     pub fn at(year: i32, month: u32) -> Self {
+        let view_month = month.clamp(1, 12);
         Self {
             view_year: year,
-            view_month: month.clamp(1, 12),
+            view_month,
             view: CalendarView::Day,
             selected: None,
             range_start: None,
             range_end: None,
             anchor: None,
+            focused: Some(Date { year, month: view_month, day: 1 }),
         }
     }
 
+    /// Moves the visible month, keeping the keyboard cursor on the same day-of-month
+    /// (clamped to the new month's length).
     pub fn show_month(&mut self, year: i32, month: u32) {
         self.view_year = year;
         self.view_month = month.clamp(1, 12);
         self.view = CalendarView::Day;
+        self.sync_focus_to_view();
+    }
+
+    /// Date that owns the day grid's single Tab stop (the keyboard cursor).
+    pub fn focused(&self) -> Option<Date> {
+        self.focused
+    }
+
+    /// Moves keyboard focus to `date`, switching the visible month when needed.
+    pub fn focus(&mut self, date: Date) {
+        self.focused = Some(date);
+        if self.view == CalendarView::Day && (self.view_year != date.year || self.view_month != date.month) {
+            self.view_year = date.year;
+            self.view_month = date.month;
+        }
+    }
+
+    fn sync_focus_to_view(&mut self) {
+        let day = self.focused.map(|d| d.day).unwrap_or(1);
+        let day = day.clamp(1, days_in_month(self.view_year, self.view_month).max(1));
+        self.focused = Some(Date { year: self.view_year, month: self.view_month, day });
     }
 
     /// Switches the calendar between day, month and year grids.
@@ -229,6 +257,7 @@ impl CalendarState {
             CalendarView::Month => {
                 self.view_month = value.clamp(1, 12) as u32;
                 self.view = CalendarView::Day;
+                self.sync_focus_to_view();
             }
             CalendarView::Year => {
                 self.view_year = value;
@@ -251,6 +280,7 @@ impl CalendarState {
     /// Selects a single date and moves the view to its month.
     pub fn select(&mut self, date: Date) {
         self.selected = Some(date);
+        self.focused = Some(date);
         self.show_month(date.year, date.month);
     }
 
@@ -266,6 +296,7 @@ impl CalendarState {
 
     /// Picks a date in range mode; returns the completed range once both ends are chosen.
     pub fn pick_range(&mut self, date: Date) -> Option<DateRange> {
+        self.focused = Some(date);
         match (self.anchor, self.range_end) {
             (None, _) => {
                 self.anchor = Some(date);
@@ -334,12 +365,15 @@ pub(super) struct CalendarActions {
     pub(super) toggle_view: ActionFn,
     pub(super) pick_view: ViewPickFn,
     pub(super) clear: TxHandler,
+    /// Moves the keyboard cursor and requests focus on the matching day cell.
+    pub(super) move_focus: Rc<dyn Fn(Date) -> TxHandler>,
 }
 
 impl CalendarActions {
     pub(super) fn from_lens<S: 'static>(
         lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut CalendarState>,
         mode: CalendarMode,
+        calendar_key: &str,
     ) -> CalendarActions {
         let p = lens.clone();
         let prev = Rc::new(move |acts: &mut Acts| {
@@ -387,12 +421,23 @@ impl CalendarActions {
                 tx.instant();
             });
         });
+        let m = lens.clone();
+        let cal_key = calendar_key.to_owned();
+        let move_focus: Rc<dyn Fn(Date) -> TxHandler> = Rc::new(move |date: Date| {
+            let m = m.clone();
+            let target = format!("{cal_key}-day-{}", date.iso());
+            TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                m(s).focus(date);
+                tx.focus(target.clone(), true);
+                tx.instant();
+            })
+        });
         let c = lens;
         let clear = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
             c(s).clear();
             tx.instant();
         });
-        CalendarActions { prev, next, pick, toggle_view, pick_view, clear }
+        CalendarActions { prev, next, pick, toggle_view, pick_view, clear, move_focus }
     }
 }
 
@@ -459,7 +504,8 @@ impl<'a> Calendar<'a> {
     pub fn on_state<S: 'static>(mut self, f: impl for<'b> Fn(&'b mut S) -> &'b mut CalendarState + 'static) -> Self {
         let lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut CalendarState> = Rc::new(f);
         let mode = self.mode;
-        self.actions = Some(CalendarActions::from_lens(lens, mode));
+        let calendar_key = self.key.clone();
+        self.actions = Some(CalendarActions::from_lens(lens, mode, &calendar_key));
         self
     }
 
@@ -482,7 +528,7 @@ impl<'a> Calendar<'a> {
             self.mode,
             self.show_outside_days,
             self.week_starts_monday,
-            self.disabled.as_deref(),
+            self.disabled.as_ref(),
             self.actions.as_ref(),
             self.on_select.as_ref(),
             None,
@@ -521,5 +567,23 @@ mod tests {
         state.select(Date { year: 2026, month: 4, day: 2 });
         assert_eq!(state.view, CalendarView::Day);
         assert_eq!(state.view_month, 4);
+    }
+
+    #[test]
+    fn calendar_cursor_moves_months_and_clamps_day() {
+        let mut state = CalendarState::new(Date { year: 2026, month: 1, day: 31 });
+        assert_eq!(state.focused(), Some(Date { year: 2026, month: 1, day: 31 }));
+        state.next_month();
+        assert_eq!(state.focused(), Some(Date { year: 2026, month: 2, day: 28 }));
+        state.focus(Date { year: 2026, month: 12, day: 15 });
+        assert_eq!((state.view_year, state.view_month), (2026, 12));
+        state.select(Date { year: 2027, month: 3, day: 4 });
+        assert_eq!(state.focused(), Some(Date { year: 2027, month: 3, day: 4 }));
+        state.toggle_view();
+        state.pick_view(11);
+        assert_eq!(state.focused(), Some(Date { year: 2027, month: 11, day: 4 }));
+        state.clear();
+        assert_eq!(state.selected(), None);
+        assert_eq!(state.focused(), Some(Date { year: 2027, month: 11, day: 4 }), "clear keeps the keyboard cursor");
     }
 }

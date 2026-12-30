@@ -104,7 +104,7 @@ impl Switch {
         }
         // A keyed spacer swells on the shared spring so the knob glides between the ends without
         // rebuilding or hand-tracking a live offset.
-        let track = row()
+        let mut track = row()
             .key("track")
             .size(width, height)
             .padding(pad)
@@ -112,7 +112,11 @@ impl Switch {
             .radius(Radius::FULL)
             .fill(track_fill)
             .border(1.0, track_border)
-            .a11y_hidden()
+            .a11y_hidden();
+        if !self.disabled {
+            track = track.group_border(if self.checked { c.accent_hover } else { c.accent });
+        }
+        let track = track
             .child(el().key("spacer").h(1.0).w(0.0).animated_width(if self.checked { travel } else { 0.0 }, t.motion.control))
             .child(thumb);
 
@@ -140,7 +144,10 @@ impl Switch {
         }
         if self.disabled {
             el = el.opacity(0.6);
+        } else {
+            el = el.hover_group();
         }
+        el = crate::style::hover_motion_within(el);
         el = t.focus(el);
         if let Some(key) = self.key {
             el = el.key(key);

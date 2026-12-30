@@ -21,7 +21,8 @@ cargo build -p rune-gallery
 step "5/6 gallery interaction regression (examples/gallery/check.mjs)"
 node examples/gallery/check.mjs
 
-step "6/6 website check (website/check.mjs)"
-node website/check.mjs
+step "6/6 website checks (cargo test -p rune-website + headless scene)"
+cargo test -p rune-website
+cargo run -p rune-website -- --scene components --tree target/snaps/website-components.json
 
 printf '\nAll checks passed.\n'

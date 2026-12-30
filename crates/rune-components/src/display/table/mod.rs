@@ -11,7 +11,7 @@ use rune_tokens::{ControlSize, Theme};
 use crate::button::{IconButton, IconButtonVariant};
 use crate::choice::Checkbox;
 use crate::display::Empty;
-use crate::style::{fill_template, glyph, key_slug};
+use crate::style::{fill_template, glyph, hover_motion, key_slug};
 
 mod core;
 mod part1;

@@ -96,7 +96,8 @@ impl<'a> DateTimePicker<'a> {
 
     pub fn on_state<S: 'static>(mut self, f: impl for<'b> Fn(&'b mut S) -> &'b mut CalendarState + 'static) -> Self {
         let lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut CalendarState> = Rc::new(f);
-        self.actions = Some(CalendarActions::from_lens(lens, CalendarMode::Single));
+        let calendar_key = format!("{}-cal", self.key);
+        self.actions = Some(CalendarActions::from_lens(lens, CalendarMode::Single, &calendar_key));
         self
     }
 
@@ -178,7 +179,9 @@ impl<'a> DateTimePicker<'a> {
                 .center()
                 .radius(t.radius.sm)
                 .hover_fill(c.surface_hover)
+                .press_fill(c.surface_active)
                 .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let x = crate::style::hover_motion(x);
             let mut clear_btn = x.focusable(true).press_on_return();
             if let Some(actions) = &self.actions {
                 clear_btn = clear_btn.chain_on_press(actions.clear.clone());
@@ -224,7 +227,7 @@ impl<'a> DateTimePicker<'a> {
                 CalendarMode::Single,
                 true,
                 true,
-                self.disabled_dates.as_deref(),
+                self.disabled_dates.as_ref(),
                 self.actions.as_ref(),
                 self.on_select.as_ref(),
                 None,

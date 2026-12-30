@@ -121,13 +121,18 @@ impl RadioGroup {
         for option in self.options {
             let selected = self.selected.as_deref() == Some(option.value.as_str());
             let disabled = self.disabled || option.disabled;
-            let mut circle = el()
+            let circle = el()
                 .size(size, size)
                 .center()
                 .radius(Radius::FULL)
                 .fill(if selected { c.accent } else { c.surface })
                 .border(1.5, if selected { c.accent } else if disabled { c.border_disabled } else { c.border_strong })
                 .a11y_hidden();
+            let mut circle = if disabled {
+                circle
+            } else {
+                circle.group_border(if selected { c.accent_hover } else { c.accent })
+            };
             if selected {
                 circle = circle.child(
                     el().key("dot")
@@ -175,7 +180,10 @@ impl RadioGroup {
             }
             if disabled {
                 item = item.opacity(0.6);
+            } else {
+                item = item.hover_group();
             }
+            item = crate::style::hover_motion_within(item);
             item = t.focus(item);
             group = group.child(item);
         }

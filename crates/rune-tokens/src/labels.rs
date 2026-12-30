@@ -40,6 +40,9 @@ pub struct Labels {
     pub decrease: String,
     pub select_placeholder: String,
     pub multi_placeholder: String,
+    /// Summary of a multi-select trigger with several values; `{first}` is the first label and
+    /// `{count}` is the number of selected values.
+    pub multi_selected_summary: String,
     pub sort_ascending: String,
     pub sort_descending: String,
     pub sort_none: String,
@@ -270,6 +273,7 @@ impl Labels {
         l.decrease = s("减少");
         l.select_placeholder = s("请选择");
         l.multi_placeholder = s("请选择多项");
+        l.multi_selected_summary = s("{first} · 已选 {count} 项");
         l.sort_ascending = s("升序");
         l.sort_descending = s("降序");
         l.sort_none = s("未排序");
@@ -468,6 +472,7 @@ impl Default for Labels {
             decrease: s("Decrease"),
             select_placeholder: s("Select…"),
             multi_placeholder: s("Select items…"),
+            multi_selected_summary: s("{first} · {count} selected"),
             sort_ascending: s("Ascending"),
             sort_descending: s("Descending"),
             sort_none: s("Not sorted"),

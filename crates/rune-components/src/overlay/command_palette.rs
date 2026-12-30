@@ -262,8 +262,9 @@ impl<'a> CommandPalette<'a> {
                 .radius(t.radius.sm)
                 .fill(if active { c.accent_soft } else { rune::Color::TRANSPARENT });
             if !item.disabled && !active {
-                visual = visual.hover_fill(c.surface_hover);
+                visual = visual.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
+            let mut visual = crate::style::hover_motion(visual);
             if let Some(icon) = item.icon {
                 visual = visual.child(glyph(icon, 15.0, if item.disabled { c.text_disabled } else if active { c.text_accent } else { c.text_muted }));
             }
@@ -398,7 +399,7 @@ impl<'a> CommandPalette<'a> {
                 _ => false,
             }
         });
-        panel = t.elevate(panel, ElevationLevel::Overlay).transition(Transition::scale(0.97)).on_key_handler(key_handler);
+        panel = t.elevate(panel, ElevationLevel::Overlay).transition(Transition::scale(0.97)).on_key_preview_handler(key_handler);
         panel = panel.key(format!("{}-panel", self.key));
 
         let mut dialog = HeadlessDialog::new(&self.key)

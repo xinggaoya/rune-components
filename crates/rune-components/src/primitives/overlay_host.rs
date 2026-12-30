@@ -2,6 +2,8 @@
 
 use rune::{El, el};
 
+use crate::style::hover_motion_within;
+
 /// Full-window root that stacks overlays (dialogs, popovers, menus, toasts) above `base` in
 /// paint and hit order.
 pub struct OverlayHost {
@@ -33,7 +35,7 @@ impl OverlayHost {
     }
 
     pub fn build(self) -> El {
-        let mut root = el().key(self.key).w_full().h_full();
+        let mut root = hover_motion_within(el().key(self.key).w_full().h_full());
         if let Some(base) = self.base {
             root = root.child(base.w_full().h_full());
         }

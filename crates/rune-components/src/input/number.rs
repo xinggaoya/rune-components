@@ -444,6 +444,7 @@ impl<'a> NumberInput<'a> {
         if !self.disabled && !lit {
             box_el = box_el.hover_border(c.border_strong);
         }
+        box_el = crate::style::hover_motion(box_el);
         box_el = box_el.child(value_row);
         if let Some(trailing) = self.trailing {
             box_el = box_el.child(trailing);

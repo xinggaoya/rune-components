@@ -88,7 +88,8 @@ impl<'a> DateRangePicker<'a> {
     /// Binds the [`CalendarState`] in app state (range mode).
     pub fn on_state<S: 'static>(mut self, f: impl for<'b> Fn(&'b mut S) -> &'b mut CalendarState + 'static) -> Self {
         let lens: Rc<dyn for<'b> Fn(&'b mut S) -> &'b mut CalendarState> = Rc::new(f);
-        self.actions = Some(CalendarActions::from_lens(lens, CalendarMode::Range));
+        let calendar_key = format!("{}-cal", self.key);
+        self.actions = Some(CalendarActions::from_lens(lens, CalendarMode::Range, &calendar_key));
         self
     }
 
@@ -154,7 +155,9 @@ impl<'a> DateRangePicker<'a> {
                 .center()
                 .radius(t.radius.sm)
                 .hover_fill(c.surface_hover)
+                .press_fill(c.surface_active)
                 .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let x = crate::style::hover_motion(x);
             let mut clear_btn = x.focusable(true).press_on_return();
             if let Some(actions) = &self.actions {
                 clear_btn = clear_btn.chain_on_press(actions.clear.clone());
@@ -201,7 +204,7 @@ impl<'a> DateRangePicker<'a> {
                 CalendarMode::Range,
                 true,
                 true,
-                self.disabled_dates.as_deref(),
+                self.disabled_dates.as_ref(),
                 self.actions.as_ref(),
                 self.on_select.as_ref(),
                 None,

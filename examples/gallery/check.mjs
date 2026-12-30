@@ -68,7 +68,7 @@ const cases = [
     scene: 'selects',
     script: 'selects.json',
     check(tree) {
-      expect(texts(tree, /Selected: Engineering/).length === 1, 'select filters by search and picks Engineering');
+      expect(texts(tree, /Selected: —/).length === 1, 'select clear button clears the chosen value');
       expect(texts(tree, /Selected: none/).length === 1, 'multi-select clear-all empties the selection');
       expect(texts(tree, /Chosen city: Tokyo/).length === 1, 'combobox filters and chooses Tokyo');
       expect(!hasKey(tree, 'role-select-content') && !hasKey(tree, 'lang-select-content') && !hasKey(tree, 'city-combo-content'), 'popups close after choosing');

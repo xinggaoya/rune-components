@@ -7,7 +7,7 @@ use rune_headless::{Acts, Button as HeadlessButton};
 use rune_tokens::Theme;
 
 use crate::primitives::Collapse;
-use crate::style::glyph;
+use crate::style::{glyph, hover_motion};
 
 /// One section of an [`Accordion`].
 pub struct AccordionItem {
@@ -153,6 +153,7 @@ impl Accordion {
             if !item.disabled {
                 header_visual = header_visual.hover_fill(c.surface_hover).press_fill(c.surface_active);
             }
+            let header_visual = hover_motion(header_visual);
             let header = HeadlessButton::new(header_visual)
                 .label(item.title.clone())
                 .disabled(item.disabled)

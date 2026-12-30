@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rune-tokens", "crates/rune-icons", "crates/rune-components", "examples/gallery", "examples/web-preview"]
+members = ["crates/rune-tokens", "crates/rune-icons", "crates/rune-components", "examples/gallery", "examples/web-preview", "website"]
 
 [workspace.package]
 version = "0.3.0"

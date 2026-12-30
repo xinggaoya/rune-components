@@ -8,6 +8,10 @@
 
 ### Added
 
+- **选择器一致性与新增能力**：`Select` / `MultiSelect` / `Combobox` 统一新增 `.size(ControlSize)` 与 `.loading(bool)`（加载时以旋转 spinner 取代箭头并抑制展开 / 筛选，标记 `busy`）；`Select` 新增 `.clearable(bool)` + `.on_clear(...)` 清除按钮（key `{key}-clear`）；`MultiSelect` 多选摘要迁入 `Labels::multi_selected_summary` 模板并补充 `Labels::zh_cn()` 中文文案。
+- **Cascader 搜索与尺寸**：新增 `.searchable(&TextEdit)` / `.on_search_edit(...)` / `.size(ControlSize)`；按路径标签或值大小写不敏感匹配叶子路径，结果显示完整 `A / B / C` 路径，支持 `ArrowDown` 进入结果列表、`Enter` 选择首项与结果列表方向键导航；清空会触发 `on_change(Vec::new())`；组件状态转为 stable。
+- **Calendar 键盘网格导航**：`CalendarState` 新增 `focused()` / `focus(date)` 键盘游标；`Calendar` 与 `DatePicker` / `DateRangePicker` / `DateTimePicker` 支持方向键（日 / 周）、`Home` / `End`（周首尾）、`PageUp` / `PageDown`（月）、`Shift+PageUp/PageDown`（年），自动跳过禁用日期、跨月切换视图，日期格仅保留单一 Tab 停靠点，RTL 下左右方向镜像；月 / 年选择网格与 `TimePicker` 三列改用 `focus_group` 方向键导航。
+- **Tree 方向键展开折叠**：`Tree` 支持 `Right` 展开折叠节点或进入首个子节点、`Left` 折叠或回到父节点；展开按钮触发 `on_toggle` 的键盘路径（公开 API 签名不变）。
 - **Table 横向滚动**：`Table` 默认启用内置横向滚动（`.horizontal_scroll(bool)` / `.min_width(f32)`）；固定列宽总和 + 未设宽列的最小宽度会自动换算为内容最小宽度，外层用 `ScrollArea::horizontal` 包裹 `{key}-grid`（视口 `{key}-scroll`、滚动条 `{key}-scrollbar-x`），宽表不再被 `clip_rounded` 裁掉右侧列，分页保持在卡片内不随内容横向滚走。
 - **MonthField**：新增表单式月份选择组件（触发器 + Popover + `MonthPicker`），支持 `.label` / `.placeholder` / `.width` / `.size(ControlSize)` / `.disabled` / `.placement` / `.on_state` / `.on_toggle` / `.on_close` / `.on_select` / `.on_clear`，打开时自动把 `MonthPickerState.year` 同步为已选年份，选月后自动关闭（`.close_on_select(bool)`），清除按钮 key 为 `{key}-clear`。
 - **Labels 中文本地化**：`Labels::zh_cn()` 一键提供全部内置简体中文文案（含月份 / 星期 / 日期模板、时间上午下午、表单校验与无障碍名称）；新增 `select_month` 文案字段。
@@ -20,6 +24,7 @@
 - **Checkbox / RadioGroup**：勾选标记与选中圆点使用 `Transition::scale(...).allow_small_scale()` 缩放 + 淡入淡出进出场。
 - **Tests**：新增 `spinner_rotates_and_indeterminate_progress_sweeps`、`skeleton_shimmer_sweeps_across_the_placeholder`、`switch_knob_glides_between_ends`、`slider_bubble_appears_on_hover_and_stays_up_while_dragging`、`checkbox_mark_scales_and_fades_in_and_out`、`radio_dot_scales_in_when_selection_moves`、`alert_transitions_out_when_removed`、`carousel_active_dot_width_animates_between_slides`、`sidebar_collapse_animates_its_width`、`timeline_ruler_click_and_drag_seeks`、`media_viewer_reset_restores_zoom_and_pan` 等 11 项单测。
 - **Web 预览示例**：新增 `examples/web-preview`（`rune-web-preview`，`cdylib` + `#[wasm_bindgen(start)]` 入口，同一视图支持桌面窗口与浏览器）与 `scripts/web-preview.mjs`（`cargo build --target wasm32-unknown-unknown` → `wasm-bindgen --target web` → 本地静态预览，支持 `--release` / `--port` / `--build-only` / `--serve-only`）；README 与 AGENTS.md 补充 Web 预览说明。
+- **官网重写（`rune-website`）**：`website/` 改为用 `rune-components` 自身构建的 Rune 应用（`AppSpec` + 主题 + 浮层宿主），参考 Ant Design 官方文档布局提供首页、组件总览（10 分类 / 128 项，搜索过滤）、组件详情（40 个实时交互示例 + API 签名 + 同分类导航与相邻组件）、上手指南、设计 Token 页；支持明暗主题（localStorage 偏好）、URL 路由（刷新直达 / 前进后退）、顶栏 CommandPalette 搜索与 `--scene` 无头场景；新增 `scripts/website.mjs`（wasm32 构建 + 4173 本地预览 + SPA fallback）与 `cargo test -p rune-website`（目录完整性、README / CHANGELOG 一致性、路由、指南章节、示例映射）。
 
 ### Added
 
@@ -31,6 +36,8 @@
 
 ### Changed
 
+- **状态过渡与悬停反馈**：新增共享 `hover_motion` / `hover_motion_within`（0.12s ease-out 进入 / 0.10s ease-out 退出）；`OverlayHost` 根节点统一继承 hover 曲线，Button / IconButton / CopyButton、输入框与选择器 / 日期触发器、Select / Menu / Cascader 选项与搜索结果、Tabs / Accordion / List / Table / Tree / Badge / ToggleGroup / CommandPalette、Calendar 日期格、日期清除按钮与 Tag 移除按钮等接入；Checkbox / Radio / Switch 增加 `hover_group` 描边高亮；Calendar 日期格与月 / 年网格、TimePicker 选项补充 hover / press 填充。
+- **Gallery**：选择器页新增尺寸 / 加载状态示例并让单选 Select 启用清除按钮；`selects` 交互脚本覆盖清除后返回空状态；`inputs-extra` 的 Cascader 启用搜索过滤；页头版本徽标更新为 `v0.3.0`。
 - **工程结构**：将 14 个超过 800 行的源文件拆分为模块目录，当前全部 Rust 源码文件 ≤ 800 行；`lib.rs` 重导出改为一行一个并按名称排序；新增 `Loader` / `Keybind` / `TabStrip` / `Sidenav` / `Affix` 别名导出与 `CarouselAutoplay`；workspace 版本统一为 `0.3.0`；`cargo clippy --workspace --all-targets` 清零（回调类型集中为擦除闭包，允许 `clippy::type_complexity`）。
 - **Token 化**：组件内剩余英文文案迁移到 `Labels`（含日期月份 / 星期、默认组件名、上传状态、富文本动作与无障碍模板），QRCode / Avatar / Select 勾选图标 / Switch 滑块改用主题 token 或 `readable_ink`。
 - **API 说明**：`DataGridColumnAction` 新增 `MoveColumn(String, i32)` 变体；`TableState` / `DataGridState` 内部改用 `Cell` / `RefCell` 跟踪分页与列顺序，公开方法保持兼容；`NotificationRegion::build_with(&Theme)` 为推荐入口，`build()` 使用默认 `Labels`。
@@ -48,9 +55,12 @@
 - **Rating / SplitView / Labels**：Rating 支持键盘调整；SplitView 分隔条可聚焦并用方向键 / Home / End 调整；`Labels` 新增 `resize_panes`。
 - **文档**：README 与官网上手指南改为公开仓库的 Git 依赖接入方式，补全最小可运行应用、三种组件形态、主题 / 图标 / 表单用法、本地克隆与 Gallery / 官网运行说明，并在官网页脚补充 GitHub 入口。
 - **许可证**：项目许可证由 MIT 改为 Apache-2.0，新增根目录 `LICENSE` 文件（Apache License 2.0 全文），并同步 `Cargo.toml` 的 `license` 字段与 README 标注。
+- **质量门禁与文档**：`scripts/check.sh` 第 6 步由 `node website/check.mjs` 改为 `cargo test -p rune-website` + 官网无头场景冒烟；README / AGENTS.md / 维护计划的官网命令、组件清单同步点（`website/src/catalog/`）与官网维护流程同步为新站口径。
 
 ### Fixed
 
+- **重复 key 与过时状态**：移除 `Button` / `IconButton` / `Link` 根节点固定的 `surface` key 与 `Kbd` 固定的 `kbd` key，未显式指定 key 的相邻按钮 / 键帽不再触发重复 key 警告；`LoadingOverlay` 的 `delay_ms` 延迟显示已在实现中存在，README 边界说明同步修正、组件说明移除 partial 标注；MultiSelect 不再硬编码英文摘要。
+- **文本输入内快捷键**：Combobox / CommandPalette / Mentions / FindBar / Cascader 搜索框的键盘处理由冒泡阶段 `on_key_handler` 改为捕获阶段 `on_key_preview_handler`，文本输入框聚焦时方向键 / Home / End / Enter 仍可触发选项高亮、选择与查找操作。
 - **DatePicker / DateRangePicker / DateTimePicker 清除**：`on_clear` 现在会同步清空绑定的 `CalendarState`（选中日期与区间两端），再执行应用回调；清除按钮 key 统一为 `{key}-clear`（不再使用裸 `clear`）。
 - **MonthPicker**：上一年 / 下一年按钮的无障碍名称改用 `labels.prev_year` / `labels.next_year`（此前误用月份文案）。
 - **Gallery / 文档**：`inputs-extra` 页新增 `MonthField` story 与 `month-field.json` 交互脚本；组件目录增至 128 项、脚本 16 条；README 补充 `Labels::zh_cn()` 与 wasm32 release 构建提示。
@@ -87,6 +97,7 @@
 ### Removed
 
 - **仓库整理**：移除根目录默认 `rune-demo`（`rune-kit` 任务管理示例工程及其脚本与独立构建配置）；组件库 workspace 由 `rune-components/` 子目录提升至仓库根目录，CI、文档、维护计划与官网路径同步更新。
+- **旧静态官网**：移除旧版零依赖静态站（`index.html` / `components.html` / `guide.html` / `maintenance.html`、`styles.css`、`site.js`、`data/components.js`、`assets/` 快照与 `serve.mjs` / `check.mjs` / `sync-assets.mjs`）；维护摘要不再上站，内容保留在 `docs/maintenance-plan.md`。
 
 ## [0.3.0] - 2026-12-29
 
