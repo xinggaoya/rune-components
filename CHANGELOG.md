@@ -6,8 +6,16 @@
 
 全组件交互细节与动效补全：加载 / 骨架屏 / 进度循环动效、表单控件状态反馈过渡、Slider 悬浮数值气泡、列表行按压反馈、时间轴 seek 与媒体视图复位等。
 
+第二轮补全导航、图表与展示组件：Menu 子菜单键盘导航、全类型图表悬停与折线 / 柱状图缩放平移、Combobox 非阻塞外部点击、Markdown 扩展、Image 能力与 QRCode 全版本 ECC 编码。
+
 ### Added
 
+- **Menu 子菜单键盘导航**：`Menu` 子菜单支持 `ArrowRight` 打开并聚焦首个子项、`ArrowLeft` 关闭并回焦父项，与鼠标悬停展开共存；子菜单面板记录父项关联以正确归还焦点。
+- **Charts 全类型悬停与缩放平移**：`PieChart / DonutChart`（按角度与半径命中扇区）、`ScatterChart`（最近数据点标记）、`RadarChart`（顶点标记）、`Heatmap`（单元格高亮）、`Gauge`（中心读数提示）与 `Sparkline`（悬停圆点与数值提示）接管悬停高亮与浮层 tooltip（`Live` 同帧更新不触发重建）；`LineChart / AreaChart / BarChart` 新增 `.zoom(f32)` / `.pan(f32)` 类别窗口切片并与悬停索引同步。
+- **Markdown 扩展**：`MarkdownOptions` 新增 `tasks / images / strikethrough / footnotes`（默认开启）；支持 GFM 任务列表 `- [ ]` / `- [x]`（checkbox 语义）、独立图片行渲染为 `figure` 与行内图片、`~~删除线~~`、`<https://…>` 自动链接，以及 `[^id]` 脚注定义 / 引用区块。
+- **Image 能力补全**：新增 `.cover()`（`SurfaceFit::Fill`）、`.stretch()`、`.fit(SurfaceFit)`、`.aspect_ratio(f32)` 与 `.caption(…)`；加载态改用 `busy` 语义。
+- **QRCode 全版本与 ECC**：新增 `QrEcc::{Low, Medium, Quartile, High}`、`QRCode::ecc(…)` 与 `encode_qr_with(text, ecc)`；支持字节模式、版本 1–40 自动选版、RS 分块交织、8 种 mask 评分与标准格式 / 版本信息；`QrMatrix` 新增 `version()` / `ecc()`。
+- **Tests（导航 / 图表 / 展示）**：新增 `submenu_keyboard_right_enters_and_left_returns`、`pie_scatter_radar_and_heatmap_show_hover_tips`、`sparkline_hover_shows_marker_and_value_tip`、`zoom_and_pan_window_line_and_bar_categories`、`markdown_extensions_parse_tasks_images_strikethrough_and_footnotes` 与 4 项 QR 编码单测，并扩展 Combobox 外部点击断言（组件库单测 80 项通过）。
 - **选择器一致性与新增能力**：`Select` / `MultiSelect` / `Combobox` 统一新增 `.size(ControlSize)` 与 `.loading(bool)`（加载时以旋转 spinner 取代箭头并抑制展开 / 筛选，标记 `busy`）；`Select` 新增 `.clearable(bool)` + `.on_clear(...)` 清除按钮（key `{key}-clear`）；`MultiSelect` 多选摘要迁入 `Labels::multi_selected_summary` 模板并补充 `Labels::zh_cn()` 中文文案。
 - **Cascader 搜索与尺寸**：新增 `.searchable(&TextEdit)` / `.on_search_edit(...)` / `.size(ControlSize)`；按路径标签或值大小写不敏感匹配叶子路径，结果显示完整 `A / B / C` 路径，支持 `ArrowDown` 进入结果列表、`Enter` 选择首项与结果列表方向键导航；清空会触发 `on_change(Vec::new())`；组件状态转为 stable。
 - **Calendar 键盘网格导航**：`CalendarState` 新增 `focused()` / `focus(date)` 键盘游标；`Calendar` 与 `DatePicker` / `DateRangePicker` / `DateTimePicker` 支持方向键（日 / 周）、`Home` / `End`（周首尾）、`PageUp` / `PageDown`（月）、`Shift+PageUp/PageDown`（年），自动跳过禁用日期、跨月切换视图，日期格仅保留单一 Tab 停靠点，RTL 下左右方向镜像；月 / 年选择网格与 `TimePicker` 三列改用 `focus_group` 方向键导航。
@@ -36,6 +44,8 @@
 
 ### Changed
 
+- **Combobox 非阻塞外部点击**：弹层移除默认全屏遮罩，改用 `on_any_press_handler` 判定面板外点击并关闭；点击输入框保持展开并聚焦，面板外点击事件仍穿透到下层控件。
+- **组件状态**：`Image`、`QRCode`、`Markdown` 能力补齐后由部分完善转为稳定，官网目录与 README 同步更新。
 - **状态过渡与悬停反馈**：新增共享 `hover_motion` / `hover_motion_within`（0.12s ease-out 进入 / 0.10s ease-out 退出）；`OverlayHost` 根节点统一继承 hover 曲线，Button / IconButton / CopyButton、输入框与选择器 / 日期触发器、Select / Menu / Cascader 选项与搜索结果、Tabs / Accordion / List / Table / Tree / Badge / ToggleGroup / CommandPalette、Calendar 日期格、日期清除按钮与 Tag 移除按钮等接入；Checkbox / Radio / Switch 增加 `hover_group` 描边高亮；Calendar 日期格与月 / 年网格、TimePicker 选项补充 hover / press 填充。
 - **Gallery**：选择器页新增尺寸 / 加载状态示例并让单选 Select 启用清除按钮；`selects` 交互脚本覆盖清除后返回空状态；`inputs-extra` 的 Cascader 启用搜索过滤；页头版本徽标更新为 `v0.3.0`。
 - **工程结构**：将 14 个超过 800 行的源文件拆分为模块目录，当前全部 Rust 源码文件 ≤ 800 行；`lib.rs` 重导出改为一行一个并按名称排序；新增 `Loader` / `Keybind` / `TabStrip` / `Sidenav` / `Affix` 别名导出与 `CarouselAutoplay`；workspace 版本统一为 `0.3.0`；`cargo clippy --workspace --all-targets` 清零（回调类型集中为擦除闭包，允许 `clippy::type_complexity`）。
@@ -59,6 +69,8 @@
 
 ### Fixed
 
+- **ScatterChart 宽度塌陷**：根容器补上 `.w_full()`，修复默认列布局下散点图绘制宽度退化。
+- **Combobox 交互**：修复点击输入框被遮罩拦截 / 关闭并吞掉外部点击的问题。
 - **重复 key 与过时状态**：移除 `Button` / `IconButton` / `Link` 根节点固定的 `surface` key 与 `Kbd` 固定的 `kbd` key，未显式指定 key 的相邻按钮 / 键帽不再触发重复 key 警告；`LoadingOverlay` 的 `delay_ms` 延迟显示已在实现中存在，README 边界说明同步修正、组件说明移除 partial 标注；MultiSelect 不再硬编码英文摘要。
 - **文本输入内快捷键**：Combobox / CommandPalette / Mentions / FindBar / Cascader 搜索框的键盘处理由冒泡阶段 `on_key_handler` 改为捕获阶段 `on_key_preview_handler`，文本输入框聚焦时方向键 / Home / End / Enter 仍可触发选项高亮、选择与查找操作。
 - **DatePicker / DateRangePicker / DateTimePicker 清除**：`on_clear` 现在会同步清空绑定的 `CalendarState`（选中日期与区间两端），再执行应用回调；清除按钮 key 统一为 `{key}-clear`（不再使用裸 `clear`）。

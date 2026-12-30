@@ -252,6 +252,7 @@ impl<'a> Combobox<'a> {
             toggle_acts.apply(toggle_button.focusable(!self.disabled).press_on_return(), !self.disabled)
         };
 
+        let outside_panel: Rc<std::cell::Cell<bool>> = Rc::new(std::cell::Cell::new(false));
         let mut box_el = row()
             .key(format!("{}-trigger", self.key))
             .h(height)
@@ -330,8 +331,26 @@ impl<'a> Combobox<'a> {
             Some(w) => box_el.w(w),
             None => box_el.w_full(),
         };
-
         let close = self.on_close.as_ref().map(|f| f());
+        let trigger = if let Some(close_trigger) = close.clone() {
+            let outside = outside_panel.clone();
+            trigger.on_any_press_handler(AnyPressHandler::from_erased(
+                move |state: StateAccess<'_>, btn, p, tx: &mut Tx| {
+                    if !matches!(
+                        btn,
+                        rune::PointerButton::Primary | rune::PointerButton::Secondary | rune::PointerButton::Middle
+                    ) {
+                        return;
+                    }
+                    let inside_trigger = p.x >= 0.0 && p.y >= 0.0 && p.x <= p.w && p.y <= p.h;
+                    if !inside_trigger && outside.get() {
+                        close_trigger.clone().call(state, tx);
+                    }
+                },
+            ))
+        } else {
+            trigger
+        };
         let mut pop = HeadlessPopover::new(&self.key)
             .role("group")
             .has_popup(Some(HasPopup::Listbox))
@@ -343,11 +362,14 @@ impl<'a> Combobox<'a> {
             .wrap_trigger(false)
             .label(self.label.clone().unwrap_or_else(|| t.labels.suggestions.clone()))
             .trigger(trigger);
+        if let Some(esc) = close.clone() {
+            pop = pop.dismiss(Dismiss::escape_only_handler(esc));
+        }
 
-        if self.open {
+        if self.open && !blocked {
             let query = self.edit.text.clone();
             let selected_now = self.selected.clone();
-            let content = panel(t, Some(240.0)).padding(6.0).child(options_panel(
+            let mut content = panel(t, Some(240.0)).padding(6.0).child(options_panel(
                 t,
                 &self.key,
                 &self.options,
@@ -360,10 +382,21 @@ impl<'a> Combobox<'a> {
                 self.active.as_deref(),
                 self.row_height,
             ));
+            if close.is_some() {
+                let outside = outside_panel.clone();
+                let observer = AnyPressHandler::from_erased(move |_state: StateAccess<'_>, btn, p, _tx: &mut Tx| {
+                    if !matches!(
+                        btn,
+                        rune::PointerButton::Primary | rune::PointerButton::Secondary | rune::PointerButton::Middle
+                    ) {
+                        return;
+                    }
+                    let inside_panel = p.x >= 0.0 && p.y >= 0.0 && p.x <= p.w && p.y <= p.h;
+                    outside.set(!inside_panel);
+                });
+                content = content.on_any_press_handler(observer);
+            }
             pop = pop.content(content);
-        }
-        if let Some(close) = close {
-            pop = pop.on_close_handler(close);
         }
         pop.transition(Transition::scale(0.97)).build(layer)
     }
@@ -380,6 +413,7 @@ mod tests {
         open: bool,
         active: Option<String>,
         chosen: Option<String>,
+        outside_clicks: usize,
     }
 
     fn combo_view(s: &ComboState, _: &mut Cx<ComboState>) -> El {
@@ -402,13 +436,19 @@ mod tests {
         .on_close(|s: &mut ComboState| s.open = false)
         .on_choose(|s: &mut ComboState, value, _| s.chosen = Some(value.to_owned()))
         .build(&t, &mut layer);
-        OverlayHost::new(col().key("root").size(320.0, 180.0).padding(12.0).child(combo)).overlays(layer).build()
+        let outside = crate::button::Button::new("Outside")
+            .on_press(|s: &mut ComboState| s.outside_clicks += 1)
+            .build(&t)
+            .key("outside");
+        OverlayHost::new(col().key("root").size(320.0, 180.0).padding(12.0).gap(12.0).child(combo).child(outside))
+            .overlays(layer)
+            .build()
     }
 
     #[test]
     fn combobox_arrow_and_enter_work_while_the_input_is_focused() {
         let mut rt = Runtime::new(
-            ComboState { edit: TextEdit::new("to"), open: true, active: None, chosen: None },
+            ComboState { edit: TextEdit::new("to"), open: true, active: None, chosen: None, outside_clicks: 0 },
             combo_view,
             (340.0, 220.0),
             Env::new(true, 1.0),
@@ -416,11 +456,11 @@ mod tests {
         rt.frame(0.0);
         rt.frame(1.0 / 60.0);
         assert!(rt.state.open, "popup starts open");
-        rt.key(KeyEvent { key: Key::Tab, mods: Mods::NONE });
+        rt.click("input");
         rt.frame(2.0 / 60.0);
         rt.frame(3.0 / 60.0);
-        assert_eq!(rt.presented_focus_key(), Some("input"), "Tab focuses the text input");
-        assert!(rt.state.open, "focusing the field keeps the popup open");
+        assert_eq!(rt.presented_focus_key(), Some("input"), "clicking the field focuses the input");
+        assert!(rt.state.open, "clicking the field keeps the popup open");
         rt.key(KeyEvent { key: Key::Down, mods: Mods::NONE });
         rt.frame(4.0 / 60.0);
         rt.frame(5.0 / 60.0);
@@ -429,5 +469,10 @@ mod tests {
         rt.frame(6.0 / 60.0);
         rt.frame(7.0 / 60.0);
         assert_eq!(rt.state.chosen.as_deref(), Some("tokyo"), "Enter chooses the highlighted option");
+        rt.click("outside");
+        rt.frame(8.0 / 60.0);
+        rt.frame(9.0 / 60.0);
+        assert!(!rt.state.open, "clicking outside closes the popup");
+        assert_eq!(rt.state.outside_clicks, 1, "outside press passes through to its target");
     }
 }

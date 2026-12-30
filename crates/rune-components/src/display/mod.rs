@@ -24,7 +24,7 @@ pub use divider::{Divider, DividerOrientation};
 pub use empty::Empty;
 pub use list::{List, ListItem, ListRow};
 pub use media::{Carousel, CarouselAutoplay, CodeBlock, Markdown, MarkdownOptions, TokenKind, Watermark, highlight_spans};
-pub use qr::{QRCode, QrMatrix, encode_qr};
+pub use qr::{QRCode, QrEcc, QrMatrix, encode_qr, encode_qr_with};
 pub use misc::{
     Avatar, AvatarGroup, AvatarShape, Descriptions, Image, ImageState, Kbd, Keybind, Result, ResultStatus, Statistic,
     Timeline, TimelineItem, Trend, VirtualGrid, VirtualList,

@@ -14,6 +14,8 @@ mod core;
 mod part1;
 mod part2;
 mod part3;
+mod part4;
 pub use core::*;
 pub use part1::*;
 pub use part2::*;
+pub use part4::*;

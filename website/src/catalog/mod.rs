@@ -9,6 +9,7 @@ use crate::demos::DemoId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ComponentStatus {
     Stable,
+    #[allow(dead_code)]
     Partial,
 }
 

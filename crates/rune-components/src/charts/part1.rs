@@ -18,6 +18,8 @@ pub struct LineChart {
     pub(super) grid: bool,
     pub(super) legend: bool,
     pub(super) y_range: Option<(f64, f64)>,
+    pub(super) zoom: f32,
+    pub(super) pan: f32,
 }
 
 impl LineChart {
@@ -32,7 +34,21 @@ impl LineChart {
             grid: true,
             legend: true,
             y_range: None,
+            zoom: 1.0,
+            pan: 0.0,
         }
+    }
+
+    /// Shows a window of categories: `1.0` shows all, `2.0` half, clamped to `1..=count`.
+    pub fn zoom(mut self, zoom: f32) -> Self {
+        self.zoom = if zoom.is_finite() { zoom.max(1.0) } else { 1.0 };
+        self
+    }
+
+    /// Normalised window position (`0.0` = start, `1.0` = end) used when zoomed.
+    pub fn pan(mut self, pan: f32) -> Self {
+        self.pan = if pan.is_finite() { pan.clamp(0.0, 1.0) } else { 0.0 };
+        self
     }
 
     pub fn height(mut self, height: f32) -> Self {
@@ -69,14 +85,17 @@ impl LineChart {
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
         let colors = palette(t);
-        let entries: Vec<(String, Color)> = self
-            .series
+        let total_count = self.labels.len().max(self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).max(1);
+        let (start, len) = data_window(total_count, self.zoom, self.pan);
+        let labels: Vec<String> = (0..len).map(|i| self.labels.get(start + i).cloned().unwrap_or_default()).collect();
+        let series = window_series(&self.series, start, len);
+        let entries: Vec<(String, Color)> = series
             .iter()
             .enumerate()
             .map(|(i, s)| (s.name.clone(), s.color.unwrap_or(colors[i % colors.len()])))
             .collect();
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for s in &self.series {
+        for s in &series {
             for v in s.values.iter().filter(|v| v.is_finite()) {
                 lo = lo.min(*v);
                 hi = hi.max(*v);
@@ -90,14 +109,14 @@ impl LineChart {
             Some((min, max)) if min.is_finite() && max.is_finite() && max > min => (min, max),
             _ => nice_range(lo, hi),
         };
-        let count = self.labels.len().max(self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).max(1);
-        let series = self.series.clone();
+        let count = len;
         let show_area = self.area;
         let show_dots = self.dots;
         let show_grid = self.grid;
         let grid_color = c.border_subtle;
         let dot_ring = c.surface;
         let legend_entries = entries.clone();
+        let hover_series = series.clone();
         let chart = el()
             .key(format!("{}-canvas", self.key))
             .w_full()
@@ -147,7 +166,7 @@ impl LineChart {
         let hover_rows: Vec<(String, Color, Vec<f64>)> = entries
             .iter()
             .enumerate()
-            .map(|(i, (name, color))| (name.clone(), *color, self.series.get(i).map(|s| s.values.clone()).unwrap_or_default()))
+            .map(|(i, (name, color))| (name.clone(), *color, hover_series.get(i).map(|s| s.values.clone()).unwrap_or_default()))
             .collect();
         let hover = Rc::new(LineHover {
             count,
@@ -181,7 +200,7 @@ impl LineChart {
                     .a11y_hidden(),
             );
         }
-        for card in hover.tips.cards(t, &self.key, &self.labels, &hover_rows) {
+        for card in hover.tips.cards(t, &self.key, &labels, &hover_rows) {
             plot = plot.child(card);
         }
         let (move_hover, leave_hover) = (hover.clone(), hover);
@@ -200,10 +219,10 @@ impl LineChart {
                 }),
         );
         let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(plot);
-        if !self.labels.is_empty() {
+        if !labels.is_empty() {
             let mut axis = row().w_full().justify_between().px(10.0);
             for index in 0..count {
-                let label = self.labels.get(index).cloned().unwrap_or_default();
+                let label = labels.get(index).cloned().unwrap_or_default();
                 axis = axis.child(text(label).font(t.typography.caption).color(c.text_subtle));
             }
             root = root.child(axis);
@@ -228,6 +247,8 @@ pub struct BarChart {
     pub(super) grid: bool,
     pub(super) legend: bool,
     pub(super) stacked: bool,
+    pub(super) zoom: f32,
+    pub(super) pan: f32,
 }
 
 impl BarChart {
@@ -240,7 +261,21 @@ impl BarChart {
             grid: true,
             legend: true,
             stacked: false,
+            zoom: 1.0,
+            pan: 0.0,
         }
+    }
+
+    /// Shows a window of categories: `1.0` shows all, `2.0` half, clamped to `1..=count`.
+    pub fn zoom(mut self, zoom: f32) -> Self {
+        self.zoom = if zoom.is_finite() { zoom.max(1.0) } else { 1.0 };
+        self
+    }
+
+    /// Normalised window position (`0.0` = start, `1.0` = end) used when zoomed.
+    pub fn pan(mut self, pan: f32) -> Self {
+        self.pan = if pan.is_finite() { pan.clamp(0.0, 1.0) } else { 0.0 };
+        self
     }
 
     pub fn height(mut self, height: f32) -> Self {
@@ -267,14 +302,18 @@ impl BarChart {
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
         let colors = palette(t);
-        let labels_count = self.labels.len().max(self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).max(1);
-        let entries: Vec<(String, Color)> = self.series.iter().enumerate().map(|(i, s)| (s.name.clone(), s.color.unwrap_or(colors[i % colors.len()]))).collect();
+        let total_count = self.labels.len().max(self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).max(1);
+        let (start, len) = data_window(total_count, self.zoom, self.pan);
+        let labels: Vec<String> = (0..len).map(|i| self.labels.get(start + i).cloned().unwrap_or_default()).collect();
+        let series = window_series(&self.series, start, len);
+        let labels_count = len;
+        let entries: Vec<(String, Color)> = series.iter().enumerate().map(|(i, s)| (s.name.clone(), s.color.unwrap_or(colors[i % colors.len()]))).collect();
         let max_pos = if self.stacked {
             (0..labels_count)
-                .map(|i| self.series.iter().map(|s| s.values.get(i).copied().unwrap_or(0.0).max(0.0)).sum::<f64>())
+                .map(|i| series.iter().map(|s| s.values.get(i).copied().unwrap_or(0.0).max(0.0)).sum::<f64>())
                 .fold(0.0, f64::max)
         } else {
-            self.series
+            series
                 .iter()
                 .flat_map(|s| s.values.iter())
                 .cloned()
@@ -284,7 +323,7 @@ impl BarChart {
         let min_neg = if self.stacked {
             0.0
         } else {
-            self.series
+            series
                 .iter()
                 .flat_map(|s| s.values.iter())
                 .cloned()
@@ -294,10 +333,10 @@ impl BarChart {
         let top_val = if max_pos > 0.0 { max_pos * 1.1 } else { 1.0 };
         let bottom_val = if min_neg < 0.0 { min_neg * 1.1 } else { 0.0 };
         let span = top_val - bottom_val;
-        let series = self.series.clone();
         let stacked = self.stacked;
         let show_grid = self.grid;
         let grid_color = c.border_subtle;
+        let hover_series = series.clone();
         let chart = el()
             .key(format!("{}-canvas", self.key))
             .w_full()
@@ -344,7 +383,7 @@ impl BarChart {
         let hover_rows: Vec<(String, Color, Vec<f64>)> = entries
             .iter()
             .enumerate()
-            .map(|(i, (name, color))| (name.clone(), *color, self.series.get(i).map(|s| s.values.clone()).unwrap_or_default()))
+            .map(|(i, (name, color))| (name.clone(), *color, hover_series.get(i).map(|s| s.values.clone()).unwrap_or_default()))
             .collect();
         let hover = Rc::new(BarHover {
             count: labels_count,
@@ -361,7 +400,7 @@ impl BarChart {
                 .fill(c.hover)
                 .a11y_hidden(),
         );
-        for card in hover.tips.cards(t, &self.key, &self.labels, &hover_rows) {
+        for card in hover.tips.cards(t, &self.key, &labels, &hover_rows) {
             plot = plot.child(card);
         }
         let (move_hover, leave_hover) = (hover.clone(), hover);
@@ -380,10 +419,10 @@ impl BarChart {
                 }),
         );
         let mut root = col().key(self.key.clone()).w_full().gap(6.0).child(plot);
-        if !self.labels.is_empty() {
+        if !labels.is_empty() {
             let mut axis = row().w_full().px(10.0).gap(0.0);
             for index in 0..labels_count {
-                let label = self.labels.get(index).cloned().unwrap_or_default();
+                let label = labels.get(index).cloned().unwrap_or_default();
                 axis = axis.child(el().grow(1.0).justify_center().child(text(label).font(t.typography.caption).color(c.text_subtle)));
             }
             root = root.child(axis);

@@ -10,11 +10,27 @@ pub struct MarkdownOptions {
     pub code_blocks: bool,
     /// Render GFM pipe tables (default `true`).
     pub tables: bool,
+    /// Render GFM task list markers (`- [ ]` / `- [x]`, default `true`).
+    pub tasks: bool,
+    /// Render Markdown image syntax as figures / labelled inline text (default `true`).
+    pub images: bool,
+    /// Render `~~strikethrough~~` spans (default `true`).
+    pub strikethrough: bool,
+    /// Render `[^id]` footnote references and `[^id]: text` definitions (default `true`).
+    pub footnotes: bool,
 }
 
 impl Default for MarkdownOptions {
     fn default() -> Self {
-        Self { headings: true, code_blocks: true, tables: true }
+        Self {
+            headings: true,
+            code_blocks: true,
+            tables: true,
+            tasks: true,
+            images: true,
+            strikethrough: true,
+            footnotes: true,
+        }
     }
 }
 
@@ -48,7 +64,25 @@ impl Markdown {
 
     pub fn build(self, t: &Theme) -> El {
         let mut root = col().key(self.key.unwrap_or_else(|| "markdown".to_owned())).w_full().gap(10.0);
-        let lines: Vec<&str> = self.source.lines().collect();
+        let mut footnotes: Vec<(String, String)> = Vec::new();
+        let source = if self.options.footnotes {
+            let mut kept = Vec::new();
+            for line in self.source.lines() {
+                let trimmed = line.trim();
+                if let Some(rest) = trimmed.strip_prefix("[^")
+                    && let Some((id, body)) = rest.split_once("]:")
+                    && !id.trim().is_empty()
+                {
+                    footnotes.push((id.trim().to_owned(), body.trim().to_owned()));
+                    continue;
+                }
+                kept.push(line);
+            }
+            kept.join("\n")
+        } else {
+            self.source.clone()
+        };
+        let lines: Vec<&str> = source.lines().collect();
         let mut i = 0usize;
         while i < lines.len() {
             let line = lines[i];
@@ -88,10 +122,19 @@ impl Markdown {
                         3 => t.typography.subheading,
                         _ => t.typography.body_strong,
                     };
-                    root = root.child(inline_text(content, style, t).key(format!("h-{}", i)).pt(if level <= 2 { 8.0 } else { 4.0 }));
+                    root = root
+                        .child(inline_text_opts(content, style, t, self.options).key(format!("h-{}", i)).pt(if level <= 2 { 8.0 } else { 4.0 }));
                     i += 1;
                     continue;
                 }
+            // Standalone image figure.
+            if self.options.images
+                && let Some((alt, url)) = parse_image(trimmed)
+            {
+                root = root.child(figure(t, &alt, &url).key(format!("img-{i}")));
+                i += 1;
+                continue;
+            }
             // Horizontal rule.
             if matches!(trimmed, "---" | "***" | "___") {
                 root = root.child(el().w_full().h(1.0).fill(t.colors.border_subtle).my(4.0));
@@ -130,7 +173,7 @@ impl Markdown {
                         .gap(10.0)
                         .items_start()
                         .child(el().w(3.0).radius(Radius::FULL).fill(t.colors.accent).min_h(18.0))
-                        .child(inline_text(&body, t.typography.body, t).color(t.colors.text_muted).grow(1.0).min_w(0.0).wrap()),
+                        .child(inline_text_opts(&body, t.typography.body, t, self.options).color(t.colors.text_muted).grow(1.0).min_w(0.0).wrap()),
                 );
                 continue;
             }
@@ -145,14 +188,35 @@ impl Markdown {
                         break;
                     }
                     item_no += 1;
+                    let (task, content) = if !ordered && self.options.tasks {
+                        match task_marker(content) {
+                            Some((checked, rest)) => (Some(checked), rest),
+                            None => (None, content),
+                        }
+                    } else {
+                        (None, content)
+                    };
                     let bullet = if ordered {
                         text(format!("{item_no}."))
                             .font(t.typography.body)
                             .color(t.colors.text_muted)
                             .min_w(18.0)
+                    } else if let Some(checked) = task {
+                        let mark = if checked {
+                            row()
+                                .size(15.0, 15.0)
+                                .center()
+                                .radius(t.radius.xs)
+                                .fill(t.colors.accent)
+                                .child(glyph(&rune_icons::CHECK, 10.0, t.colors.text_on_accent))
+                        } else {
+                            el().size(15.0, 15.0).radius(t.radius.xs).fill(t.colors.surface).border(1.5, t.colors.border_strong)
+                        };
+                        mark.mt(3.0).role("checkbox").checked(checked)
                     } else {
                         el().size(6.0, 6.0).radius(Radius::FULL).fill(t.colors.text_subtle).mt(8.0)
                     };
+                    let ink = if task == Some(true) { t.colors.text_muted } else { t.colors.text };
                     list = list.child(
                         row()
                             .key(format!("item-{i}"))
@@ -160,7 +224,13 @@ impl Markdown {
                             .gap(8.0)
                             .items_start()
                             .child(bullet)
-                            .child(inline_text(content, t.typography.body, t).grow(1.0).min_w(0.0).wrap()),
+                            .child(
+                                inline_text_opts(content, t.typography.body, t, self.options)
+                                    .color(ink)
+                                    .grow(1.0)
+                                    .min_w(0.0)
+                                    .wrap(),
+                            ),
                     );
                     i += 1;
                 }
@@ -177,6 +247,7 @@ impl Markdown {
                     || current.starts_with('>')
                     || current.starts_with('|')
                     || matches!(current, "---" | "***" | "___")
+                    || (self.options.images && parse_image(current).is_some())
                     || list_marker(current).is_some();
                 if boundary {
                     if !para.is_empty() {
@@ -195,11 +266,85 @@ impl Markdown {
                 i += 1;
             }
             if !para.is_empty() {
-                root = root.child(inline_text(&para, t.typography.body, t).color(t.colors.text).wrap().w_full());
+                root = root.child(
+                    inline_text_opts(&para, t.typography.body, t, self.options)
+                        .color(t.colors.text)
+                        .wrap()
+                        .w_full(),
+                );
             }
+        }
+        if !footnotes.is_empty() {
+            root = root.child(el().key("footnotes-rule").w_full().h(1.0).fill(t.colors.border_subtle).mt(4.0));
+            let mut list = col().key("footnotes").w_full().gap(4.0);
+            for (index, (id, body)) in footnotes.iter().enumerate() {
+                list = list.child(
+                    row()
+                        .key(format!("footnote-{index}"))
+                        .w_full()
+                        .gap(8.0)
+                        .items_start()
+                        .child(
+                            text(format!("[{id}]"))
+                                .font(t.typography.caption)
+                                .color(t.colors.text_accent)
+                                .min_w(24.0),
+                        )
+                        .child(
+                            inline_text_opts(body, t.typography.small, t, self.options)
+                                .color(t.colors.text_muted)
+                                .grow(1.0)
+                                .min_w(0.0)
+                                .wrap(),
+                        ),
+                );
+            }
+            root = root.child(list);
         }
         root
     }
+}
+
+/// Parses a standalone Markdown image line `![alt](url)`.
+pub(super) fn parse_image(line: &str) -> Option<(String, String)> {
+    let rest = line.trim().strip_prefix("![")?;
+    let close = rest.find("](")?;
+    let end = rest[close + 2..].find(')')?;
+    let alt = rest[..close].trim();
+    let url = rest[close + 2..close + 2 + end].trim();
+    if url.is_empty() {
+        return None;
+    }
+    Some((alt.to_owned(), url.to_owned()))
+}
+
+/// Parses a GFM task marker at the start of list item content.
+pub(super) fn task_marker(content: &str) -> Option<(bool, &str)> {
+    if let Some(rest) = content.strip_prefix("[x] ").or_else(|| content.strip_prefix("[X] ")) {
+        Some((true, rest.trim_start()))
+    } else {
+        content.strip_prefix("[ ] ").map(|rest| (false, rest.trim_start()))
+    }
+}
+
+fn figure(t: &Theme, alt: &str, url: &str) -> El {
+    row()
+        .w_full()
+        .gap(10.0)
+        .items_center()
+        .padding(10.0)
+        .radius(t.radius.md)
+        .fill(t.colors.surface_sunken)
+        .border(1.0, t.colors.border_subtle)
+        .child(glyph(&rune_icons::IMAGE, 18.0, t.colors.text_subtle))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
+                .child(text(alt.to_owned()).font(t.typography.ui_strong).color(t.colors.text).truncate())
+                .child(text(url.to_owned()).font(t.typography.caption).color(t.colors.text_subtle).truncate()),
+        )
 }
 
 pub(super) fn parse_heading(line: &str) -> Option<(usize, &str)> {
@@ -253,11 +398,13 @@ pub(super) fn render_table(t: &Theme, key: &str, header: &[String], rows: &[Vec<
     table
 }
 
-/// Splits inline Markdown into plain text (markers stripped) and its styled spans.
-pub(super) fn parse_inline(source: &str, t: &Theme) -> (String, usize, Vec<Span>) {
+/// Splits inline Markdown into plain text (markers stripped), styled spans and strikethrough
+/// byte ranges.
+pub(super) fn parse_inline(source: &str, t: &Theme, options: MarkdownOptions) -> (String, Vec<Span>, Vec<(usize, usize)>) {
     let c = &t.colors;
     let mut plain = String::new();
     let mut spans: Vec<Span> = Vec::new();
+    let mut strikes: Vec<(usize, usize)> = Vec::new();
     let bytes = source.as_bytes();
     let mut i = 0usize;
     while i < bytes.len() {
@@ -278,6 +425,33 @@ pub(super) fn parse_inline(source: &str, t: &Theme) -> (String, usize, Vec<Span>
                 i += end + 4;
                 continue;
             }
+        if options.images
+            && rest.starts_with("![")
+            && let Some(close) = rest.find("](")
+            && let Some(end) = rest[close + 2..].find(')') {
+                let start = plain.len();
+                let alt = rest[2..close].trim();
+                plain.push_str(alt);
+                if plain.len() > start {
+                    spans.push(Span::new(start, plain.len()).color(c.text_accent));
+                }
+                i += close + 2 + end + 1;
+                continue;
+            }
+        if options.footnotes
+            && let Some(after) = rest.strip_prefix("[^")
+            && let Some(end) = after.find(']') {
+                let id = &after[..end];
+                if !id.is_empty() {
+                    let start = plain.len();
+                    plain.push('[');
+                    plain.push_str(id);
+                    plain.push(']');
+                    spans.push(Span::new(start, plain.len()).color(c.text_accent).weight(600.0));
+                    i += 2 + end + 1;
+                    continue;
+                }
+            }
         if rest.starts_with('[')
             && let Some(close) = rest.find("](")
                 && let Some(end) = rest[close + 2..].find(')') {
@@ -287,6 +461,18 @@ pub(super) fn parse_inline(source: &str, t: &Theme) -> (String, usize, Vec<Span>
                     i += close + 2 + end + 1;
                     continue;
                 }
+        if options.strikethrough
+            && let Some(after) = rest.strip_prefix("~~")
+            && let Some(end) = after.find("~~") {
+                let start = plain.len();
+                plain.push_str(&after[..end]);
+                if plain.len() > start {
+                    spans.push(Span::new(start, plain.len()).color(c.text_muted));
+                    strikes.push((start, plain.len()));
+                }
+                i += 2 + end + 2;
+                continue;
+            }
         if rest.starts_with('*') && !rest.starts_with("**")
             && let Some(end) = rest[1..].find('*') {
                 let start = plain.len();
@@ -295,17 +481,34 @@ pub(super) fn parse_inline(source: &str, t: &Theme) -> (String, usize, Vec<Span>
                 i += end + 2;
                 continue;
             }
+        if rest.starts_with('<')
+            && let Some(end) = rest[1..].find('>') {
+                let url = &rest[1..1 + end];
+                if url.starts_with("http://") || url.starts_with("https://") {
+                    let start = plain.len();
+                    plain.push_str(url);
+                    spans.push(Span::new(start, plain.len()).color(c.text_accent).underline(c.text_accent));
+                    i += 1 + end + 1;
+                    continue;
+                }
+            }
         let ch = rest.chars().next().unwrap_or(' ');
         plain.push(ch);
         i += ch.len_utf8();
     }
-    (plain, 0, spans)
+    (plain, spans, strikes)
 }
 
-/// Builds a `text` element with spans for inline `code`, **bold**, *italic* and [links](url).
-pub(super) fn inline_text(source: &str, style: TextStyle, t: &Theme) -> El {
-    let (plain, _, spans) = parse_inline(source, t);
-    text(plain).font(style).color(t.colors.text).spans(spans)
+/// Builds a `text` element with spans for inline `code`, **bold**, *italic*, [links](url),
+/// `~~strikethrough~~`, footnote references, images and autolinks.
+pub(super) fn inline_text_opts(source: &str, style: TextStyle, t: &Theme, options: MarkdownOptions) -> El {
+    let (plain, spans, strikes) = parse_inline(source, t, options);
+    let el = text(plain).font(style).color(t.colors.text).spans(spans);
+    if strikes.is_empty() {
+        el
+    } else {
+        el.strikes(strikes.into_iter().map(|(a, b)| (a, b, None)))
+    }
 }
 
 #[cfg(test)]
@@ -326,8 +529,25 @@ mod tests {
     fn markdown_build_terminates_on_unrecognized_marker_lines() {
         let t = Theme::dark();
         let _ = Markdown::new("#hashtag\n\n| raw | pipe |\n\n###\n\nplain paragraph").build(&t);
-        let options = MarkdownOptions { headings: false, code_blocks: true, tables: false };
+        let options = MarkdownOptions { headings: false, code_blocks: true, tables: false, ..Default::default() };
         let _ = Markdown::new("# heading\n| cell |\nplain paragraph").options(options).build(&t);
+    }
+
+    #[test]
+    fn markdown_extensions_parse_tasks_images_strikethrough_and_footnotes() {
+        assert_eq!(task_marker("[x] done"), Some((true, "done")));
+        assert_eq!(task_marker("[ ] todo"), Some((false, "todo")));
+        assert!(task_marker("- plain").is_none());
+        assert_eq!(
+            parse_image("![Chart](https://example.com/a.png)"),
+            Some(("Chart".to_owned(), "https://example.com/a.png".to_owned()))
+        );
+        let t = Theme::dark();
+        let (plain, spans, strikes) = parse_inline("See ~~old~~ and [^1]", &t, MarkdownOptions::default());
+        assert_eq!(plain, "See old and [1]");
+        assert_eq!(strikes, vec![(4, 7)]);
+        assert!(spans.len() >= 2);
+        let _ = Markdown::new("- [x] done\n- [ ] todo\n\n![Chart](img.png)\n\nSee ~~old~~[^1].\n\n[^1]: note text").build(&t);
     }
 }
 

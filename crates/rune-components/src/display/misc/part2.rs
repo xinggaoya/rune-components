@@ -136,6 +136,8 @@ pub struct Image<'a> {
     pub(super) height: f32,
     pub(super) fit: SurfaceFit,
     pub(super) rounded: Option<f32>,
+    pub(super) aspect: Option<f32>,
+    pub(super) caption: Option<String>,
     pub(super) on_retry: Option<Rc<dyn Fn(&mut Acts)>>,
     pub(super) key: Option<String>,
 }
@@ -151,6 +153,8 @@ impl<'a> Image<'a> {
             height: 180.0,
             fit: SurfaceFit::Fit,
             rounded: None,
+            aspect: None,
+            caption: None,
             on_retry: None,
             key: None,
         }
@@ -167,9 +171,42 @@ impl<'a> Image<'a> {
         self
     }
 
-    /// Keeps the pixels' own aspect ratio inside the frame.
+    /// Keeps the whole image visible inside the frame (letterboxed, default).
     pub fn contain(mut self) -> Self {
         self.fit = SurfaceFit::Fit;
+        self
+    }
+
+    /// Scales uniformly so the frame is fully covered, cropping overflow (object-fit: cover).
+    pub fn cover(mut self) -> Self {
+        self.fit = SurfaceFit::Fill;
+        self
+    }
+
+    /// Stretches the image to the frame's exact size without preserving aspect ratio.
+    pub fn stretch(mut self) -> Self {
+        self.fit = SurfaceFit::Stretch;
+        self
+    }
+
+    /// Explicit fit mode ([`SurfaceFit::Fit`], [`SurfaceFit::Fill`], [`SurfaceFit::Stretch`]).
+    pub fn fit(mut self, fit: SurfaceFit) -> Self {
+        self.fit = fit;
+        self
+    }
+
+    /// Fixes the frame's width-over-height ratio (e.g. `16.0 / 9.0`); the height follows the
+    /// available width instead of using [`Image::height`].
+    pub fn aspect_ratio(mut self, ratio: f32) -> Self {
+        if ratio.is_finite() && ratio > 0.0 {
+            self.aspect = Some(ratio);
+        }
+        self
+    }
+
+    /// Optional caption rendered under the frame inside the same root key.
+    pub fn caption(mut self, caption: impl Into<String>) -> Self {
+        self.caption = Some(caption.into());
         self
     }
 
@@ -206,13 +243,19 @@ impl<'a> Image<'a> {
 
     pub fn build(self, t: &Theme) -> El {
         let c = &t.colors;
+        let root_key = self.key.unwrap_or_else(|| "image".to_owned());
+        let frame_key = if self.caption.is_some() { format!("{root_key}-frame") } else { root_key.clone() };
         let mut frame = el()
-            .key(self.key.unwrap_or_else(|| "image".to_owned()))
-            .h(self.height)
+            .key(frame_key)
             .w_full()
             .center()
             .fill(c.surface_sunken)
             .border(1.0, c.border_subtle);
+        if let Some(ratio) = self.aspect {
+            frame = frame.aspect_ratio(ratio);
+        } else {
+            frame = frame.h(self.height);
+        }
         if let Some(w) = self.width {
             frame = frame.w(w);
         }
@@ -221,10 +264,12 @@ impl<'a> Image<'a> {
         }
         match self.state {
             ImageState::Loading => {
+                let skeleton = Skeleton::new().height(self.height).radius(0.0).build(t);
                 frame = frame
                     .role("img")
                     .label(self.alt.clone())
-                    .child(el().absolute(0.0, 0.0).w_full().h_full().child(Skeleton::new().height(self.height).radius(0.0).build(t)));
+                    .busy(true)
+                    .child(el().absolute(0.0, 0.0).w_full().h_full().child(skeleton));
             }
             ImageState::Error => {
                 frame = frame.role("group").label(self.alt.clone());
@@ -252,7 +297,15 @@ impl<'a> Image<'a> {
                 }
             }
         }
-        frame
+        match self.caption {
+            Some(caption) => col()
+                .key(root_key)
+                .w_full()
+                .gap(4.0)
+                .child(frame)
+                .child(text(caption).font(t.typography.caption).color(c.text_muted).truncate()),
+            None => frame,
+        }
     }
 }
 

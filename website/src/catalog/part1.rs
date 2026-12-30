@@ -600,9 +600,9 @@ pub(super) static CATEGORIES: [Category; 5] = [
             ComponentMeta {
                 id: "image",
                 name: "Image",
-                status: ComponentStatus::Partial,
-                summary: "图片框：加载骨架、失败态与重试、适应模式与圆角；像素由应用解码传入。",
-                api: "Image::new(\"Hero\").pixels(&pixels).state(ImageState::Loaded)",
+                status: ComponentStatus::Stable,
+                summary: "图片框：加载骨架、失败态与重试、cover / stretch / fit 适应模式、固定宽高比、caption 与圆角；像素由应用解码传入。",
+                api: "Image::new(\"Hero\").pixels(&pixels).state(ImageState::Loaded).cover().aspect_ratio(16.0 / 9.0)",
                 demo: None,
             },
             ComponentMeta {
@@ -632,9 +632,9 @@ pub(super) static CATEGORIES: [Category; 5] = [
             ComponentMeta {
                 id: "qr-code",
                 name: "QRCode",
-                status: ComponentStatus::Partial,
-                summary: "矢量二维码（字节模式、ECC L、版本 1–6，最多 134 字节）。",
-                api: "QRCode::new(\"https://…\").size(160.0).build(&theme)",
+                status: ComponentStatus::Stable,
+                summary: "矢量二维码：字节模式、ECC L/M/Q/H、版本 1–40 自动选版与标准 mask 评分。",
+                api: "QRCode::new(\"https://…\").ecc(QrEcc::Medium).size(160.0).build(&theme)",
                 demo: None,
             },
             ComponentMeta {
@@ -656,9 +656,9 @@ pub(super) static CATEGORIES: [Category; 5] = [
             ComponentMeta {
                 id: "markdown",
                 name: "Markdown",
-                status: ComponentStatus::Partial,
-                summary: "Markdown 渲染：标题、列表、引用、表格、代码块与行内样式；不含 HTML 与脚注。",
-                api: "Markdown::new(source).build(&theme)",
+                status: ComponentStatus::Stable,
+                summary: "Markdown 渲染：标题、列表（含 GFM 任务列表）、引用、表格、代码块、行内样式、图片、删除线、自动链接与脚注；不渲染原始 HTML。",
+                api: "Markdown::new(source).options(MarkdownOptions::default()).build(&theme)",
                 demo: None,
             },
             ComponentMeta {

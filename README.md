@@ -226,15 +226,15 @@ node scripts/website.mjs       # 构建官网 wasm 并在 http://127.0.0.1:4173/
 
 **Selectors & Date/Time（选择器与日期时间）**：`Select` / `MultiSelect` / `Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动；统一支持 `.size(ControlSize)` 与 `.loading(bool)`，`Select` 支持 `.clearable(true)` + `.on_clear(…)` 清除按钮，`MultiSelect` 多选摘要走 `Labels::multi_selected_summary` / `Labels::zh_cn()`）、`Cascader`（`.searchable(&TextEdit)` + `.on_search_edit(…)` 路径搜索、`ArrowDown` 进入结果与 Enter 选中、`.size`、清空触发 `on_change`）、`TreeSelect`、`Calendar`（日 / 月 / 年三视图；方向键 / Home / End / PageUp / PageDown 跨月键盘导航、禁用日期自动跳过、单一 Tab 停靠点）、`DatePicker` / `DateRangePicker` / `DateTimePicker`（禁用日期、月 / 年切换、`size(ControlSize)`、`on_clear` 同时清空 `CalendarState` 与清除按钮 key `{key}-clear`，共享日历键盘导航）、`TimePicker`（12 小时制 1–12 + AM/PM 三列、`size` / `on_clear`、列内方向键聚焦组）、`MonthPicker`、`MonthField`（表单式月份选择：触发器 + Popover + 月份网格，打开同步选中值年份、选月自动关闭、清空与 `size`）、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
 
-**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`（`Badge::on_press` / `on_press_tx` 可点击徽章）、`Divider`、`List / ListRow`（`ListItem::on_press` / `on_press_tx` / `interactive`）、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择、内置横向滚动 `horizontal_scroll` / `min_width`，固定列宽自动计算最小内容宽度与 `{key}-scroll` / `{key}-scrollbar-x`）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组；Tree 支持 Right 展开 / 进入首个子节点、Left 折叠 / 回到父节点）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）。
+**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`（`Badge::on_press` / `on_press_tx` 可点击徽章）、`Divider`、`List / ListRow`（`ListItem::on_press` / `on_press_tx` / `interactive`）、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择、内置横向滚动 `horizontal_scroll` / `min_width`，固定列宽自动计算最小内容宽度与 `{key}-scroll` / `{key}-scrollbar-x`）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`（`.cover()` / `.stretch()` / `.fit(SurfaceFit)`、固定宽高比 `.aspect_ratio(f32)`、`.caption(…)` 说明文字、加载骨架与失败重试）、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组；Tree 支持 Right 展开 / 进入首个子节点、Left 折叠 / 回到父节点）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`（字节模式、ECC L/M/Q/H、版本 1–40 自动选版与 mask 评分）、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`（标题、列表 / GFM 任务列表、引用、表格、代码块、行内样式、独立图片 figure 与行内图片、删除线、自动链接、脚注；不渲染原始 HTML）、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）。
 
-**Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
+**Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单，`ArrowRight` 进入子菜单 / `ArrowLeft` 返回父项）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
 
 **Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`（拖拽手柄与档位吸附）、`Popconfirm`、`HoverCard`（打开 / 关闭延迟与悬停桥接）、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`（`.delay_ms(ms)` 延迟显示，避免短暂加载闪烁）、`Tooltip`、`Popover`。
 
 **Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`（`scroll_to(key)` 平滑回顶，配合 `ScrollArea::on_scroll` 观察显隐）、`NavigationStack / MasterDetail`。
 
-**Charts（图表）**：`LineChart / AreaChart`（悬停十字线、系列标记与 tooltip）、`BarChart`（分组 / 堆叠，悬停高亮带与 tooltip）、`PieChart / DonutChart`、`ScatterChart`、`RadarChart`、`Heatmap`、`Gauge`、`Sparkline`。
+**Charts（图表）**：`LineChart / AreaChart`（悬停十字线、系列标记与 tooltip；`.zoom(f32)` / `.pan(f32)` 类别窗口）、`BarChart`（分组 / 堆叠，悬停高亮带与 tooltip；`.zoom` / `.pan`）、`PieChart / DonutChart`（悬停扇区高亮与 tooltip）、`ScatterChart`（最近点悬停标记与 tooltip）、`RadarChart`（顶点悬停标记与 tooltip）、`Heatmap`（单元格悬停高亮与提示）、`Gauge`（悬停中心读数提示）、`Sparkline`（悬停圆点与数值提示）。
 
 **Editors & Heavy（编辑器与重型组件）**：`CodeEditor`（行号同步滚动、语法高亮、自动缩进、Tab 行缩进 / 反缩进、括号与引号自动配对、代码折叠）、`RichTextEditor`（基于 Rune 富文本模型的所见即所得编辑：粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表 / 表格 / 图片 / 嵌入块）、`Kanban`、`EventCalendar`、`Gantt`（依赖连线）、`NodeGraph`、`TimelineEditor`（标尺点击 / 拖动 seek）、`MediaViewer`（`on_reset` 与双击复位）、`DiffView`（unified / split）、`AnsiLog`（过滤 / 搜索 / `ansi_spans`）。
 
@@ -249,7 +249,7 @@ node scripts/website.mjs       # 构建官网 wasm 并在 http://127.0.0.1:4173/
 - Tabs 拖拽重排与 Kanban 卡片拖拽使用 `Live` 偏移实时跟手，松手后按槽位回调排序。
 - Collapse / Accordion 使用 `animated_height_auto` 高度弹簧；DataGrid 列设置面板同样以高度弹簧展开 / 收起。
 - 滚动条滑块悬停或按住时，用 0.14s ease-out 曲线加宽为 8pt 高亮胶囊并提亮，离开或松开后回落。
-- Charts 悬停通过 `Live` 同帧更新十字线 / 高亮带、系列圆点与浮层 tooltip，鼠标移动不触发视图重建。
+- Charts 悬停通过 `Live` 同帧更新高亮与浮层 tooltip（折线 / 面积 / 柱状图的十字线或高亮带、饼 / 环图扇区、散点最近点、雷达顶点、热力图单元格、仪表盘读数与迷你趋势线圆点），鼠标移动不触发视图重建；`LineChart / AreaChart / BarChart` 支持 `.zoom(f32)` / `.pan(f32)` 类别窗口并保持悬停索引同步。
 - DataGrid 列宽拖拽悬停显示分隔线、拖动时实时跟随强调色指示线、松手提交、双击复位；内联编辑点击进入并全选原值，Enter / 失焦提交、Esc 取消、Tab 移动。
 - RichTextEditor 工具栏实时高亮光标处已激活的格式（粗体 / 斜体 / 下划线 / 行内代码 / 标题 / 引用 / 列表）。
 
@@ -266,8 +266,10 @@ node scripts/website.mjs       # 构建官网 wasm 并在 http://127.0.0.1:4173/
 - `RichTextEditor` 基于 Rune 富文本 `TextEdit`（marks / blocks），绑定请使用 `TextEdit::new(..).rich()` 或 `TextEdit::from_html(..)`；工具栏支持表格模板插入、图片与嵌入块 pill。`CodeEditor` 提供行号同步滚动、语法高亮、自动缩进、括号配对与基于 concealed 区间的真实折叠（`.folding(false)` 可关闭）。
 - `Upload` 通过 `.pick()` 接入系统文件对话框（受 `multiple` 与 `accept` 过滤，所选路径与拖拽共用 `on_drop`）；Web / 移动端等无本地路径选择器的平台返回错误时不改变列表。`.max_files()` / `.max_file_size()` 提供行内与汇总校验反馈。
 - `BackTop` 的显隐由 `ScrollArea::on_scroll` 或应用状态驱动；`LoadingOverlay::delay_ms(ms)` 通过 `enter_delay` 延迟显示；`Carousel::autoplay(seconds)` 由 `CarouselAutoplay::poll` 配合 `AppSpec::poll` 驱动。
-- `QRCode` 支持字节模式、ECC L、版本 1–6（最多 134 字节）；`Markdown` 不渲染原始 HTML。
-- `Cascader` 搜索过滤匹配叶子路径标签与值（大小写不敏感），结果列表最多 260pt 高并滚动；`Charts` 的 `LineChart / AreaChart / BarChart` 支持悬停十字线 / 高亮带与 tooltip，其余图表为静态矢量渲染。
+- `QRCode` 支持字节模式、ECC L/M/Q/H 与版本 1–40 自动选版（标准 RS 分块交织、8 种 mask 评分、格式 / 版本信息 BCH），`QrMatrix` 可查询 `version()` / `ecc()`，也可用 `encode_qr_with(text, ecc)` 直接编码；`Markdown` 不渲染原始 HTML，支持 GFM 任务列表、独立图片 figure / 行内图片、`~~删除线~~`、`<https://…>` 自动链接与 `[^id]` 脚注，可用 `MarkdownOptions` 逐项关闭。
+- `Image` 提供 `.cover()`（填充裁切）/ `.stretch()` / `.fit(SurfaceFit)`、`.aspect_ratio(f32)` 与 `.caption(…)`，加载中可标记 `busy`；像素数据仍由应用解码后通过 `.pixels(…)` 传入。
+- `Combobox` 弹层不再覆盖全屏遮罩：点击输入框保持展开并聚焦，面板外点击关闭弹层且点击事件继续传递给下层控件。
+- `Cascader` 搜索过滤匹配叶子路径标签与值（大小写不敏感），结果列表最多 260pt 高并滚动；`Charts` 全类型支持悬停高亮与 tooltip，`LineChart / AreaChart / BarChart` 另通过 `.zoom(f32)` / `.pan(f32)` 控制类别窗口（缩放比例与起始偏移，均为受控参数）。
 - `Toast` / `Notification` 的自动消失由应用配合 `Timeout` 与 `AppSpec::poll` 驱动，组件渲染计时进度条。
 - `TextArea` 的 `max_rows` 内部滚动由文本输入自身处理，不叠加 overlay 滚动条。
 ## Gallery

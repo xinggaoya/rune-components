@@ -92,12 +92,39 @@ pub(super) fn chart_num(v: f64) -> String {
     }
 }
 
+/// Visible category window `(start, len)` for a zoom factor (`1.0` shows every category) and a
+/// normalised pan position (`0.0` start … `1.0` end).
+pub(super) fn data_window(count: usize, zoom: f32, pan: f32) -> (usize, usize) {
+    if count <= 1 {
+        return (0, count);
+    }
+    let zoom = if zoom.is_finite() { zoom.clamp(1.0, count as f32) } else { 1.0 };
+    let len = ((count as f32 / zoom).ceil() as usize).clamp(1, count);
+    let max_start = count - len;
+    let pan = if pan.is_finite() { pan.clamp(0.0, 1.0) } else { 0.0 };
+    let start = ((pan * max_start as f32).round() as usize).min(max_start);
+    (start, len)
+}
+
+/// Slices every series to the categories visible in the zoom window.
+pub(super) fn window_series(series: &[Series], start: usize, len: usize) -> Vec<Series> {
+    series
+        .iter()
+        .map(|s| Series {
+            name: s.name.clone(),
+            values: (0..len).map(|i| s.values.get(start + i).copied().unwrap_or(f64::NAN)).collect(),
+            color: s.color,
+        })
+        .collect()
+}
+
 pub(super) const TIP_W: f32 = 156.0;
 pub(super) const TIP_BASE_H: f32 = 48.0;
 pub(super) const TIP_ROW_H: f32 = 17.0;
 
 /// One hover tooltip card per category, shown and positioned through `Live` values so moving
 /// across the plot never rebuilds the view.
+#[derive(Clone)]
 pub(super) struct ChartTips {
     pub(super) rects: Vec<Live<[f32; 4]>>,
     pub(super) ops: Vec<Live<f32>>,
@@ -152,17 +179,22 @@ impl ChartTips {
     }
 
     pub(super) fn show(&self, at: usize, anchor_x: f32, width: f32) {
+        let right = anchor_x + 14.0 + TIP_W;
+        let left = anchor_x - 14.0 - TIP_W;
+        let x = if right > width - 4.0 { left.max(4.0) } else { right };
+        let x = x.min((width - TIP_W - 4.0).max(4.0));
+        self.show_at(at, x, 12.0);
+    }
+
+    /// Shows card `at` at a fixed local position (for grid / per-cell hover).
+    pub(super) fn show_at(&self, at: usize, x: f32, y: f32) {
         let last = self.last.get();
         if last != at && last < self.ops.len() {
             self.ops[last].set(0.0);
         }
         self.last.set(at);
         if at < self.rects.len() {
-            let right = anchor_x + 14.0 + TIP_W;
-            let left = anchor_x - 14.0 - TIP_W;
-            let x = if right > width - 4.0 { left.max(4.0) } else { right };
-            let x = x.min((width - TIP_W - 4.0).max(4.0));
-            self.rects[at].set([x, 12.0, TIP_W, self.height]);
+            self.rects[at].set([x, y, TIP_W, self.height]);
             self.ops[at].set(1.0);
         }
     }

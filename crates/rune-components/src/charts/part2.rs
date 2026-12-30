@@ -92,7 +92,67 @@ impl PieChart {
                 }
                 shape
             });
-        let mut root = row().key(self.key.clone()).gap(16.0).items_center().child(pie);
+        let slice_labels: Vec<String> = self.slices.iter().map(|s| s.label.clone()).collect();
+        let shares: Vec<f64> = self
+            .slices
+            .iter()
+            .map(|s| if total > 0.0 { s.value / total * 100.0 } else { 0.0 })
+            .collect();
+        let raw_values: Vec<f64> = self.slices.iter().map(|s| s.value).collect();
+        let tips = ChartTips::new(self.slices.len(), 2);
+        let tip_rows = vec![
+            ("Share %".to_owned(), c.info.solid, shares),
+            ("Value".to_owned(), c.accent, raw_values),
+        ];
+        let mut ranges: Vec<(usize, f32, f32)> = Vec::new();
+        if total > 0.0 {
+            let mut acc = 0.0f32;
+            for (i, slice) in self.slices.iter().enumerate() {
+                let sweep = (slice.value / total) as f32;
+                if sweep <= 0.0 {
+                    continue;
+                }
+                ranges.push((i, acc, (acc + sweep).min(1.0)));
+                acc += sweep;
+            }
+        }
+        let ranges = Rc::new(ranges);
+        let (ranges_move, tips_move) = (ranges.clone(), tips.clone());
+        let tips_leave = tips.clone();
+        let probe = el()
+            .key(format!("{}-hover", self.key))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .on_pointer_move_any(move |p, tx| {
+                tx.live_only();
+                let w = p.w.max(1.0);
+                let h = p.h.max(1.0);
+                let (cx, cy) = (w * 0.5, h * 0.5);
+                let (dx, dy) = (p.x - cx, p.y - cy);
+                let dist = (dx * dx + dy * dy).sqrt();
+                let r = w.min(h) * 0.5 - 2.0;
+                if dist > r || dist < hole {
+                    tips_move.hide();
+                    return;
+                }
+                let frac = (dy.atan2(dx) + PI / 2.0).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
+                if let Some(&(index, _, _)) = ranges_move.iter().find(|(_, a, b)| frac >= *a && frac < *b) {
+                    tips_move.show(index, p.x, w);
+                } else {
+                    tips_move.hide();
+                }
+            })
+            .on_hover_change_any(move |inside, tx| {
+                tx.live_only();
+                if !inside {
+                    tips_leave.hide();
+                }
+            });
+        let mut plot = el().key(format!("{}-plot", self.key)).size(size, size).child(pie);
+        for card in tips.cards(t, &self.key, &slice_labels, &tip_rows) {
+            plot = plot.child(card);
+        }
+        plot = plot.child(probe);
+        let mut root = row().key(self.key.clone()).gap(16.0).items_center().child(plot);
         if self.legend {
             let mut list = col().key("legend").gap(6.0);
             for (i, slice) in self.slices.iter().enumerate() {
@@ -174,6 +234,14 @@ impl ScatterChart {
         let (y0, y1) = nice_range(if y0.is_finite() { y0 } else { 0.0 }, if y1.is_finite() { y1 } else { 1.0 });
         let r = self.dot;
         let grid = c.border_subtle;
+        let hover_pts = pts.clone();
+        let hover_labels: Vec<String> = pts.iter().map(|(x, y)| format!("({}, {})", chart_num(*x), chart_num(*y))).collect();
+        let xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+        let ys: Vec<f64> = pts.iter().map(|p| p.1).collect();
+        let tips = ChartTips::new(pts.len(), 2);
+        let tip_rows = vec![("X".to_owned(), color, xs), ("Y".to_owned(), color, ys)];
+        let marker_rect = Live::new([0.0, 0.0, 12.0, 12.0]);
+        let marker_op = Live::new(0.0);
         let canvas = el()
             .key(format!("{}-canvas", self.key))
             .w_full()
@@ -197,7 +265,66 @@ impl ScatterChart {
                 }
                 shape
             });
-        let mut root = col().key(self.key.clone()).gap(4.0).child(canvas);
+        let mut plot = el()
+            .key(format!("{}-plot", self.key))
+            .w_full()
+            .h(self.height)
+            .child(canvas)
+            .child(
+                el().key(format!("{}-marker", self.key))
+                    .absolute(0.0, 0.0)
+                    .live_rect(&marker_rect)
+                    .live_opacity(&marker_op)
+                    .radius(Radius::FULL)
+                    .fill(c.surface)
+                    .border(2.0, color)
+                    .a11y_hidden(),
+            );
+        for card in tips.cards(t, &self.key, &hover_labels, &tip_rows) {
+            plot = plot.child(card);
+        }
+        let (tips_move, tips_leave) = (tips.clone(), tips.clone());
+        let (rect_move, rect_leave) = (marker_rect.clone(), marker_rect.clone());
+        let (op_move, op_leave) = (marker_op.clone(), marker_op.clone());
+        let probe = el()
+            .key(format!("{}-hover", self.key))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .on_pointer_move_any(move |p, tx| {
+                tx.live_only();
+                let pw = (p.w - 20.0).max(1.0);
+                let ph = (p.h - 20.0).max(1.0);
+                let threshold = (r + 7.0).max(11.0);
+                let mut best: Option<(usize, f32, f32, f32)> = None;
+                for (i, (x, y)) in hover_pts.iter().enumerate() {
+                    if !x.is_finite() || !y.is_finite() {
+                        continue;
+                    }
+                    let px = 10.0 + ((x - x0) / (x1 - x0)).clamp(0.0, 1.0) as f32 * pw;
+                    let py = 10.0 + (1.0 - ((y - y0) / (y1 - y0)).clamp(0.0, 1.0) as f32) * ph;
+                    let d = ((p.x - px).powi(2) + (p.y - py).powi(2)).sqrt();
+                    if d <= threshold && best.is_none_or(|b| d < b.3) {
+                        best = Some((i, px, py, d));
+                    }
+                }
+                if let Some((i, px, py, _)) = best {
+                    rect_move.set([px - 6.0, py - 6.0, 12.0, 12.0]);
+                    op_move.set(1.0);
+                    tips_move.show(i, p.x, p.w);
+                } else {
+                    op_move.set(0.0);
+                    tips_move.hide();
+                }
+            })
+            .on_hover_change_any(move |inside, tx| {
+                tx.live_only();
+                if !inside {
+                    rect_leave.set([0.0, 0.0, 12.0, 12.0]);
+                    op_leave.set(0.0);
+                    tips_leave.hide();
+                }
+            });
+        plot = plot.child(probe);
+        let mut root = col().key(self.key.clone()).w_full().gap(4.0).child(plot);
         if self.x_label.is_some() || self.y_label.is_some() {
             let mut labels = row().w_full().justify_between();
             labels = labels.child(text(self.y_label.clone().unwrap_or_default()).font(t.typography.caption).color(c.text_subtle));
@@ -250,8 +377,22 @@ impl RadarChart {
         let axes = self.axes.len().max(3);
         let max = self.max.unwrap_or_else(|| self.series.iter().flat_map(|s| s.values.iter()).cloned().fold(0.0, f64::max).max(1.0));
         let series = self.series.clone();
+        let hover_series = series.clone();
         let grid = c.border_subtle;
         let size = self.size;
+        let axis_names: Vec<String> = (0..axes).map(|i| self.axes.get(i).cloned().unwrap_or_else(|| format!("#{}", i + 1))).collect();
+        let mut vertex_labels = Vec::new();
+        let mut vertex_values = Vec::new();
+        for s in &hover_series {
+            for (ai, axis) in axis_names.iter().enumerate() {
+                vertex_labels.push(format!("{} · {}", axis, s.name));
+                vertex_values.push(s.values.get(ai).copied().unwrap_or(0.0));
+            }
+        }
+        let tips = ChartTips::new(vertex_labels.len(), 1);
+        let tip_rows = vec![("Value".to_owned(), c.accent, vertex_values)];
+        let marker_rect = Live::new([0.0, 0.0, 10.0, 10.0]);
+        let marker_op = Live::new(0.0);
         let chart = el()
             .key(format!("{}-radar", self.key))
             .size(size, size)
@@ -283,7 +424,66 @@ impl RadarChart {
                 }
                 shape
             });
-        let mut root = col().key(self.key.clone()).gap(6.0).items_center().child(chart);
+        let mut plot = el()
+            .key(format!("{}-plot", self.key))
+            .size(size, size)
+            .child(chart)
+            .child(
+                el().key(format!("{}-marker", self.key))
+                    .absolute(0.0, 0.0)
+                    .live_rect(&marker_rect)
+                    .live_opacity(&marker_op)
+                    .radius(Radius::FULL)
+                    .fill(c.surface)
+                    .border(2.0, c.accent)
+                    .a11y_hidden(),
+            );
+        for card in tips.cards(t, &self.key, &vertex_labels, &tip_rows) {
+            plot = plot.child(card);
+        }
+        let (tips_move, tips_leave) = (tips.clone(), tips.clone());
+        let (rect_move, rect_leave) = (marker_rect.clone(), marker_rect.clone());
+        let (op_move, op_leave) = (marker_op.clone(), marker_op.clone());
+        let probe = el()
+            .key(format!("{}-hover", self.key))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .on_pointer_move_any(move |p, tx| {
+                tx.live_only();
+                let (w, h) = (p.w.max(1.0), p.h.max(1.0));
+                let (cx, cy) = (w * 0.5, h * 0.5);
+                let r = w.min(h) * 0.5 - 14.0;
+                let mut best: Option<(usize, f32, f32, f32)> = None;
+                for (si, s) in hover_series.iter().enumerate() {
+                    for ai in 0..axes {
+                        let frac = (s.values.get(ai).copied().unwrap_or(0.0) / max).clamp(0.0, 1.0) as f32;
+                        let a = -PI / 2.0 + std::f32::consts::TAU * ai as f32 / axes as f32;
+                        let px = cx + a.cos() * r * frac;
+                        let py = cy + a.sin() * r * frac;
+                        let d = ((p.x - px).powi(2) + (p.y - py).powi(2)).sqrt();
+                        if d <= 12.0 && best.is_none_or(|b| d < b.3) {
+                            best = Some((si * axes + ai, px, py, d));
+                        }
+                    }
+                }
+                if let Some((index, px, py, _)) = best {
+                    rect_move.set([px - 5.0, py - 5.0, 10.0, 10.0]);
+                    op_move.set(1.0);
+                    tips_move.show(index, p.x, p.w);
+                } else {
+                    op_move.set(0.0);
+                    tips_move.hide();
+                }
+            })
+            .on_hover_change_any(move |inside, tx| {
+                tx.live_only();
+                if !inside {
+                    rect_leave.set([0.0, 0.0, 10.0, 10.0]);
+                    op_leave.set(0.0);
+                    tips_leave.hide();
+                }
+            });
+        plot = plot.child(probe);
+        let mut root = col().key(self.key.clone()).gap(6.0).items_center().child(plot);
         if !self.axes.is_empty() {
             let mut labels = row().w_full().gap(12.0).justify_center().flex_wrap();
             for index in 0..axes {
@@ -357,13 +557,28 @@ impl Heatmap {
         }
         let (min, max) = if data_min.is_finite() && data_max.is_finite() { (data_min, data_max) } else { (0.0, 0.0) };
         let span = max - min;
+        let mut cell_labels = Vec::new();
+        let mut cell_values = Vec::new();
+        for (r, row_values) in self.values.iter().enumerate() {
+            for (ci, value) in row_values.iter().enumerate() {
+                let row_name = self.rows.get(r).cloned().unwrap_or_else(|| format!("#{}", r + 1));
+                let col_name = self.columns.get(ci).cloned().unwrap_or_else(|| format!("#{}", ci + 1));
+                cell_labels.push(format!("{row_name} · {col_name}"));
+                cell_values.push(*value);
+            }
+        }
+        let tips = ChartTips::new(cell_labels.len(), 1);
+        let tip_rows = vec![("Value".to_owned(), high, cell_values)];
         let mut grid = col().key(format!("{}-heatmap", self.key)).gap(3.0);
+        let mut flat_index = 0usize;
         for (r, row_values) in self.values.iter().enumerate() {
             let mut row_el = row().gap(3.0).items_center();
             if let Some(label) = self.rows.get(r) {
                 row_el = row_el.child(text(label.clone()).font(t.typography.caption).color(c.text_muted).w(64.0).truncate());
             }
             for (ci, value) in row_values.iter().enumerate() {
+                let cell_idx = flat_index;
+                flat_index += 1;
                 let frac = if !value.is_finite() {
                     0.0
                 } else if span > 0.0 {
@@ -373,6 +588,7 @@ impl Heatmap {
                 };
                 let fill = low.mix(high, frac);
                 let ink = if c.text.contrast(fill) >= c.text_on_accent.contrast(fill) { c.text } else { c.text_on_accent };
+                let cell_tips = tips.clone();
                 row_el = row_el.child(
                     el()
                         .key(format!("{}-cell-{r}-{ci}", self.key))
@@ -380,8 +596,17 @@ impl Heatmap {
                         .center()
                         .radius(t.radius.xs)
                         .fill(fill)
+                        .hover_scale(1.06)
                         .label(format!("{}: {value}", self.columns.get(ci).cloned().unwrap_or_default()))
-                        .child(text(format!("{value:.0}")).font(t.typography.caption).color(ink)),
+                        .child(text(format!("{value:.0}")).font(t.typography.caption).color(ink))
+                        .on_hover_change_any(move |inside, tx| {
+                            tx.live_only();
+                            if inside {
+                                cell_tips.show_at(cell_idx, 72.0, 4.0);
+                            } else {
+                                cell_tips.hide();
+                            }
+                        }),
                 );
             }
             grid = grid.child(row_el);
@@ -396,169 +621,10 @@ impl Heatmap {
                     .child(text(column.clone()).font(t.typography.caption).color(c.text_subtle)),
             );
         }
-        col().key(self.key.clone()).gap(4.0).child(header).child(grid)
-    }
-}
-
-// ============================================================================================
-// Gauge / Sparkline
-// ============================================================================================
-
-/// Circular gauge (0..=1) with a centre value and caption.
-pub struct Gauge {
-    pub(super) key: String,
-    pub(super) value: f32,
-    pub(super) size: f32,
-    pub(super) thickness: f32,
-    pub(super) label: Option<String>,
-    pub(super) value_text: Option<String>,
-    pub(super) tone: Option<Tone>,
-}
-
-impl Gauge {
-    /// `value` is clamped to `0.0..=1.0`.
-    pub fn new(key: impl Into<String>, value: f32) -> Self {
-        Self { key: key.into(), value: if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }, size: 140.0, thickness: 10.0, label: None, value_text: None, tone: None }
-    }
-
-    pub fn size(mut self, size: f32) -> Self {
-        self.size = size.clamp(64.0, 480.0);
-        self
-    }
-
-    pub fn thickness(mut self, thickness: f32) -> Self {
-        self.thickness = thickness.clamp(2.0, 40.0);
-        self
-    }
-
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
-    /// Text shown instead of the percentage (e.g. `"82 GB"`).
-    pub fn value_text(mut self, text: impl Into<String>) -> Self {
-        self.value_text = Some(text.into());
-        self
-    }
-
-    pub fn tone(mut self, tone: Tone) -> Self {
-        self.tone = Some(tone);
-        self
-    }
-
-    pub fn build(self, t: &Theme) -> El {
-        let c = &t.colors;
-        let value = self.value;
-        let arc_color = match self.tone {
-            Some(tone) => t.tone(tone).solid,
-            None => c.accent,
-        };
-        let track = c.surface_sunken;
-        let thickness = self.thickness;
-        let chart = el().key(format!("{}-arc", self.key)).absolute(0.0, 0.0).w_full().h_full().shape_with(move |[w, h], _| {
-            let (cx, cy) = (w * 0.5, h * 0.5);
-            let r = (w.min(h) * 0.5 - thickness * 0.5 - 1.0).max(1.0);
-            let arc = |fraction: f32| -> Vec<[f32; 2]> {
-                let sweep = std::f32::consts::PI * 1.5 * fraction;
-                let start = PI * 0.75;
-                let steps = ((sweep / 0.06).ceil() as usize).max(1);
-                (0..=steps).map(|s| {
-                    let a = start + sweep * s as f32 / steps as f32;
-                    [cx + a.cos() * r, cy + a.sin() * r]
-                }).collect()
-            };
-            let mut shape = Shape::new();
-            shape = shape.stroke(arc(1.0), thickness, track);
-            if value > 0.0 {
-                shape = shape.stroke(arc(value), thickness, arc_color);
-            }
-            shape
-        });
-        let caption = self.value_text.clone().unwrap_or_else(|| format!("{:.0}%", value * 100.0));
-        let caption_style = if self.size >= 140.0 { t.typography.title } else { t.typography.heading };
-        let mut labels = col().items_center().gap(0.0).child(text(caption).font(caption_style).color(c.text));
-        if let Some(label) = &self.label {
-            labels = labels.child(text(label.clone()).font(t.typography.caption).color(c.text_subtle));
+        let mut root = col().key(self.key.clone()).gap(4.0).child(header).child(grid);
+        for card in tips.cards(t, &self.key, &cell_labels, &tip_rows) {
+            root = root.child(card);
         }
-        el().key(self.key.clone())
-            .size(self.size, self.size)
-            .child(chart)
-            .child(el().absolute(0.0, 0.0).w_full().h_full().center().pt(self.size * 0.12).child(labels))
-            .role("meter")
-            .label(self.label.clone().unwrap_or_else(|| t.labels.gauge.clone()))
+        root
     }
 }
-
-/// Compact inline trend line without axes.
-pub struct Sparkline {
-    pub(super) values: Vec<f64>,
-    pub(super) width: f32,
-    pub(super) height: f32,
-    pub(super) color: Option<Color>,
-    pub(super) fill: bool,
-    pub(super) key: Option<String>,
-}
-
-impl Sparkline {
-    pub fn new(values: impl IntoIterator<Item = f64>) -> Self {
-        Self { values: values.into_iter().collect(), width: 96.0, height: 28.0, color: None, fill: true, key: None }
-    }
-
-    pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.key = Some(key.into());
-        self
-    }
-
-    pub fn size(mut self, width: f32, height: f32) -> Self {
-        self.width = width.max(24.0);
-        self.height = height.max(12.0);
-        self
-    }
-
-    pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
-        self
-    }
-
-    pub fn fill(mut self, fill: bool) -> Self {
-        self.fill = fill;
-        self
-    }
-
-    pub fn build(self, t: &Theme) -> El {
-        let color = self.color.unwrap_or(t.colors.accent);
-        let values = self.values.clone();
-        let fill = self.fill;
-        let key = self.key.unwrap_or_else(|| "sparkline".to_owned());
-        el().key(key).size(self.width, self.height).shape_with(move |[w, h], _| {
-            let mut shape = Shape::new();
-            let indexed: Vec<(usize, f64)> =
-                values.iter().enumerate().filter(|(_, v)| v.is_finite()).map(|(i, v)| (i, *v)).collect();
-            if indexed.len() < 2 {
-                return shape;
-            }
-            let (lo, hi) = indexed
-                .iter()
-                .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), (_, v)| (l.min(*v), h.max(*v)));
-            let span = if hi > lo { hi - lo } else { 1.0 };
-            let denom = values.len().saturating_sub(1).max(1) as f32;
-            let pts: Vec<[f32; 2]> = indexed
-                .iter()
-                .map(|(i, v)| {
-                    let x = w * *i as f32 / denom;
-                    let y = 2.0 + (1.0 - ((*v - lo) / span) as f32) * (h - 4.0);
-                    [x, y]
-                })
-                .collect();
-            if fill {
-                let mut poly = pts.clone();
-                poly.push([pts.last().map_or(w, |p| p[0]), h]);
-                poly.push([pts.first().map_or(0.0, |p| p[0]), h]);
-                shape = shape.fill(poly, color.alpha(0.14));
-            }
-            shape.stroke(pts, 1.75, color)
-        })
-    }
-}
-

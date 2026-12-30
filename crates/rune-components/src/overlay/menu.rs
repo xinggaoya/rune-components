@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{Align, El, HasPopup, Icon, Side, Transition, Tx, TxHandler, col, el, row, text};
+use rune::{Align, El, HasPopup, Icon, Key, KeyEvent, KeyHandler, Side, StateAccess, Transition, Tx, TxHandler, col, el, row, text};
 use rune_headless::{Acts, Button as HeadlessButton, Dismiss, Placement, Popover as HeadlessPopover, format_shortcut};
 use rune_tokens::{ElevationLevel, Theme};
 
@@ -106,6 +106,13 @@ impl From<MenuItem> for MenuEntry {
 type SelectFn = Rc<dyn Fn(&str, &mut Acts)>;
 type SubmenuFactory = Rc<dyn Fn(Option<String>) -> TxHandler>;
 
+fn first_enabled_item_key(entries: &[MenuEntry]) -> Option<String> {
+    entries.iter().find_map(|entry| match entry {
+        MenuEntry::Item(item) if !item.disabled => Some(format!("item-{}", key_slug(&item.id))),
+        _ => None,
+    })
+}
+
 fn submenu_handler<S: 'static>(f: impl Fn(&mut S, Option<&str>, &mut Tx) + 'static) -> SubmenuFactory {
     let f = Rc::new(f);
     Rc::new(move |value: Option<String>| {
@@ -134,8 +141,10 @@ fn push_item(
     after: Option<&TxHandler>,
     sub_open: Option<&str>,
     on_submenu: Option<&SubmenuFactory>,
+    parent: Option<(String, String)>,
 ) -> El {
     let c = &t.colors;
+    let panel_key = format!("{key}-menu");
     let row_key = format!("item-{}", key_slug(&item.id));
     let is_submenu = item.submenu.is_some();
     let submenu_open = is_submenu && sub_open == Some(item.id.as_str());
@@ -219,12 +228,55 @@ fn push_item(
         let id = if is_submenu { Some(item.id.clone()) } else { None };
         row_el = row_el.on_hover_change_handler(hover_submenu(id, factory));
     }
+    if !item.disabled && (is_submenu || parent.is_some()) {
+        let first_child = item.submenu.as_deref().and_then(first_enabled_item_key);
+        let child_panel_key = format!("{key}-sub-{}-menu", key_slug(&item.id));
+        let factory = on_submenu.cloned();
+        let item_id = item.id.clone();
+        let handler = KeyHandler::from_erased(move |state: StateAccess<'_>, ev: &KeyEvent, tx: &mut Tx| match ev.key {
+            Key::Right if is_submenu => {
+                let Some(first) = first_child.clone() else { return false };
+                if submenu_open {
+                    tx.focus_in(child_panel_key.clone(), first, tx.by_keys());
+                    true
+                } else if let Some(factory) = &factory {
+                    factory(Some(item_id.clone())).call(state, tx);
+                    tx.focus_in(child_panel_key.clone(), first, tx.by_keys());
+                    true
+                } else {
+                    false
+                }
+            }
+            Key::Left => {
+                let Some((parent_panel, parent_item)) = parent.clone() else { return false };
+                if let Some(factory) = &factory {
+                    factory(None).call(state, tx);
+                }
+                tx.focus_in(parent_panel, parent_item, tx.by_keys());
+                true
+            }
+            _ => false,
+        });
+        row_el = row_el.on_key_handler(handler);
+    }
     row_el = t.focus(row_el);
     let _ = index;
     match (&item.submenu, submenu_open) {
         (Some(entries), true) => {
             let sub_key = format!("{key}-sub-{}", key_slug(&item.id));
-            let sub_panel = render_menu_panel(t, &sub_key, entries.clone(), select, after, None, None, sub_open, on_submenu);
+            let child_parent = Some((panel_key, row_key.clone()));
+            let sub_panel = render_menu_panel(
+                t,
+                &sub_key,
+                entries.clone(),
+                select,
+                after,
+                None,
+                None,
+                sub_open,
+                on_submenu,
+                child_parent,
+            );
             let anchored = sub_panel.anchored(row_key, Side::Right, Align::Start, 4.0);
             el().key(format!("{key}-subwrap-{}", key_slug(&item.id))).child(row_el).child(anchored)
         }
@@ -243,6 +295,7 @@ fn render_menu_panel(
     label: Option<&str>,
     sub_open: Option<&str>,
     on_submenu: Option<&SubmenuFactory>,
+    parent: Option<(String, String)>,
 ) -> El {
     let c = &t.colors;
     let mut panel = col()
@@ -278,7 +331,7 @@ fn render_menu_panel(
                 );
             }
             MenuEntry::Item(item) => {
-                panel = panel.child(push_item(t, key, i, item, select, after, sub_open, on_submenu));
+                panel = panel.child(push_item(t, key, i, item, select, after, sub_open, on_submenu, parent.clone()));
             }
         }
     }
@@ -407,6 +460,7 @@ impl Menu {
             self.label.as_deref(),
             self.submenu_open.as_deref(),
             self.on_submenu.as_ref(),
+            None,
         )
     }
 }
@@ -558,6 +612,7 @@ impl Dropdown {
             self.label.as_deref(),
             self.submenu_open.as_deref(),
             self.on_submenu.as_ref(),
+            None,
         );
         let mut pop = HeadlessPopover::new(&self.key)
             .role("menu")
@@ -579,130 +634,57 @@ impl Dropdown {
     }
 }
 
-/// Right-click menu anchored at a window position held in application state.
-///
-/// Attach the opening gesture to a target with [`context_menu_target`]; while `at` is `Some`,
-/// the menu opens at that window point, clamped to the window edges.
-///
-/// ```ignore
-/// let target = context_menu_target(area, |s: &mut App, x, y, _: &mut Tx| s.context_at = Some((x, y)));
-/// ContextMenu::new("canvas-menu", s.context_at)
-///     .on_close(|s: &mut App| s.context_at = None)
-///     .item(MenuItem::new("copy", "Copy").shortcut("cmd+c"))
-///     .on_select(|s: &mut App, id, _: &mut Tx| s.run(id))
-///     .build(&theme, &mut layer);
-/// ```
-pub struct ContextMenu {
-    key: String,
-    entries: Vec<MenuEntry>,
-    at: Option<(f32, f32)>,
-    width: Option<f32>,
-    label: Option<String>,
-    on_close: Option<Rc<dyn Fn() -> TxHandler>>,
-    on_select: Option<SelectFn>,
-    submenu_open: Option<String>,
-    on_submenu: Option<SubmenuFactory>,
-}
+mod context;
+pub use context::{ContextMenu, context_menu_target};
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Key, KeyEvent, Mods, Runtime};
 
-impl ContextMenu {
-    /// `at` is the window point of the right-click, or `None` while closed.
-    pub fn new(key: impl Into<String>, at: Option<(f32, f32)>) -> Self {
-        Self {
-            key: key.into(),
-            entries: Vec::new(),
-            at,
-            width: None,
-            label: None,
-            on_close: None,
-            on_select: None,
-            submenu_open: None,
-            on_submenu: None,
+    struct MenuState {
+        submenu: Option<String>,
+        picked: Option<String>,
+    }
+
+    fn menu_view(s: &MenuState, _: &mut Cx<MenuState>) -> El {
+        let t = Theme::dark();
+        let menu = Menu::new()
+            .item(MenuItem::new("share", "Share").submenu([
+                MenuItem::new("link", "Copy link"),
+                MenuItem::new("email", "Email"),
+            ]))
+            .item(MenuItem::new("more", "More"))
+            .on_select(|s: &mut MenuState, id, _| s.picked = Some(id.to_owned()))
+            .submenu_open(s.submenu.clone())
+            .on_submenu(|s: &mut MenuState, id, _| s.submenu = id.map(str::to_owned))
+            .build(&t);
+        col().key("root").size(360.0, 240.0).padding(12.0).child(menu)
+    }
+
+    fn press(rt: &mut Runtime<MenuState>, time: &mut f64, key: Key) {
+        rt.key(KeyEvent { key, mods: Mods::NONE });
+        for _ in 0..2 {
+            *time += 1.0 / 60.0;
+            rt.frame(*time);
         }
     }
 
-    pub fn item(mut self, item: impl Into<MenuEntry>) -> Self {
-        self.entries.push(item.into());
-        self
+    #[test]
+    fn submenu_keyboard_right_enters_and_left_returns() {
+        let mut rt = Runtime::new(MenuState { submenu: None, picked: None }, menu_view, (380.0, 260.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let mut time = 2.0 / 60.0;
+        press(&mut rt, &mut time, Key::Tab);
+        press(&mut rt, &mut time, Key::Right);
+        assert_eq!(rt.state.submenu.as_deref(), Some("share"), "Right opens the submenu");
+        assert_eq!(rt.presented_focus_key(), Some("item-link"), "focus moves into the first submenu item");
+        press(&mut rt, &mut time, Key::Enter);
+        assert_eq!(rt.state.picked.as_deref(), Some("link"));
+        press(&mut rt, &mut time, Key::Left);
+        assert_eq!(rt.state.submenu, None, "Left closes the submenu");
+        assert_eq!(rt.presented_focus_key(), Some("item-share"), "Left returns focus to the parent item");
+        press(&mut rt, &mut time, Key::Right);
+        assert_eq!(rt.state.submenu.as_deref(), Some("share"), "the parent can reopen its submenu");
     }
-
-    pub fn items(mut self, items: impl IntoIterator<Item = impl Into<MenuEntry>>) -> Self {
-        self.entries.extend(items.into_iter().map(Into::into));
-        self
-    }
-
-    pub fn separator(mut self) -> Self {
-        self.entries.push(MenuEntry::Separator);
-        self
-    }
-
-    pub fn group(mut self, title: impl Into<String>) -> Self {
-        self.entries.push(MenuEntry::Group(title.into()));
-        self
-    }
-
-    pub fn width(mut self, width: f32) -> Self {
-        self.width = Some(width);
-        self
-    }
-
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
-    pub fn on_close<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
-        self.on_close = Some(close_handler(f));
-        self
-    }
-
-    pub fn on_select<S: 'static>(mut self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
-        self.on_select = Some(select_handler(f));
-        self
-    }
-
-    /// Id of the submenu item whose submenu is open (controlled by the application).
-    pub fn submenu_open(mut self, id: Option<impl Into<String>>) -> Self {
-        self.submenu_open = id.map(Into::into);
-        self
-    }
-
-    /// Called with the item id when the pointer enters a submenu parent (or another item, closing it).
-    pub fn on_submenu<S: 'static>(mut self, f: impl Fn(&mut S, Option<&str>, &mut Tx) + 'static) -> Self {
-        self.on_submenu = Some(submenu_handler(f));
-        self
-    }
-
-    pub fn build(self, t: &Theme, layer: &mut Vec<El>) -> El {
-        let Some((x, y)) = self.at else {
-            return el().key(format!("{}-slot", self.key)).hidden(true);
-        };
-        let close = self.on_close.as_ref().map(|f| f());
-        let panel = render_menu_panel(
-            t,
-            &self.key,
-            self.entries,
-            self.on_select.as_ref(),
-            close.as_ref(),
-            self.width,
-            self.label.as_deref(),
-            self.submenu_open.as_deref(),
-            self.on_submenu.as_ref(),
-        );
-        let mut surface = panel;
-        if let Some(close) = close {
-            let dismiss = Dismiss::non_modal_handler(format!("{}-scrim", self.key), close);
-            surface = dismiss.mount(surface, layer);
-        }
-        let positioned = surface.anchored_rect_fit([x, y, 0.0, 0.0], Side::Bottom, Align::Start, 2.0);
-        layer.push(positioned);
-        el().key(format!("{}-slot", self.key)).hidden(true)
-    }
-}
-
-/// Attaches a right-click handler that reports the click position in window points.
-pub fn context_menu_target<S: 'static>(
-    target: El,
-    f: impl Fn(&mut S, f32, f32, &mut Tx) + 'static,
-) -> El {
-    target.on_secondary_press(move |s: &mut S, press, tx| f(s, press.x, press.y, tx))
 }

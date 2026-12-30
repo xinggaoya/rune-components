@@ -118,4 +118,174 @@ mod hover_tests {
         let (_, gone) = rt.presented("revenue-band").expect("band");
         assert!(gone < 0.05, "band hides when the pointer leaves: {gone}");
     }
+
+    fn pie_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(240.0, 220.0).padding(12.0).child(
+            PieChart::new("pie", [Slice::new("A", 50.0), Slice::new("B", 50.0)]).size(160.0).legend(false).build(&t),
+        )
+    }
+
+    fn scatter_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(320.0, 240.0).padding(12.0).child(
+            ScatterChart::new("sc", [(0.0, 0.0), (10.0, 10.0)]).height(180.0).build(&t),
+        )
+    }
+
+    fn radar_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(240.0, 280.0).padding(12.0).child(
+            RadarChart::new("rd", ["A", "B", "C"], [Series::new("S", [1.0, 0.5, 0.25])]).max(1.0).size(180.0).legend(false).build(&t),
+        )
+    }
+
+    fn heatmap_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(280.0, 200.0).padding(12.0).child(
+            Heatmap::new("hm", ["R1", "R2"], ["C1", "C2"], vec![vec![1.0, 2.0], vec![3.0, 4.0]]).cell(36.0).build(&t),
+        )
+    }
+
+    fn spark_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(180.0, 80.0).padding(12.0).child(
+            Sparkline::new([1.0, 3.0, 2.0, 4.0]).size(120.0, 32.0).key("sp").build(&t),
+        )
+    }
+
+    fn zoom_line_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(360.0, 260.0).padding(12.0).child(
+            LineChart::new("zl", ["M", "T", "W", "Th"], [Series::new("s", [1.0, 2.0, 3.0, 4.0])])
+                .zoom(2.0)
+                .pan(1.0)
+                .height(200.0)
+                .legend(false)
+                .build(&t),
+        )
+    }
+
+    fn zoom_bar_view(_: &(), _: &mut Cx<()>) -> El {
+        let t = Theme::dark();
+        el().key("root").size(360.0, 260.0).padding(12.0).child(
+            BarChart::new("zb", ["M", "T", "W", "Th"], [Series::new("s", [1.0, 2.0, 3.0, 4.0])])
+                .zoom(2.0)
+                .pan(0.0)
+                .height(200.0)
+                .legend(false)
+                .build(&t),
+        )
+    }
+
+    #[test]
+    fn pie_scatter_radar_and_heatmap_show_hover_tips() {
+        let mut rt = Runtime::new((), pie_view, (240.0, 220.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let pie = rt.presented("pie-pie").expect("pie").0;
+        rt.pointer_move(pie[0] + pie[2] * 0.75, pie[1] + pie[3] * 0.5);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("pie-tip-0").expect("pie tip 0").1 > 0.9, "right half hovers the first slice");
+        rt.pointer_move(pie[0] + pie[2] * 0.25, pie[1] + pie[3] * 0.5);
+        step(&mut rt, &mut t, 3);
+        assert!(rt.presented("pie-tip-1").expect("pie tip 1").1 > 0.9, "left half hovers the second slice");
+        assert!(rt.presented("pie-tip-0").expect("pie tip 0").1 < 0.05, "previous slice tip hides");
+        rt.pointer_move(235.0, 210.0);
+        step(&mut rt, &mut t, 2);
+        assert!(rt.presented("pie-tip-1").expect("pie tip 1").1 < 0.05, "pie tip hides on leave");
+
+        let mut rt = Runtime::new((), scatter_view, (320.0, 240.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let canvas = rt.presented("sc-canvas").expect("scatter canvas").0;
+        rt.pointer_move(canvas[0] + 10.0, canvas[1] + canvas[3] - 10.0);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("sc-tip-0").expect("scatter tip").1 > 0.9, "nearest point tip shows");
+        assert!(rt.presented("sc-marker").expect("scatter marker").1 > 0.9, "nearest point marker shows");
+        rt.pointer_move(canvas[0] + canvas[2] * 0.5, canvas[1] + canvas[3] * 0.5);
+        step(&mut rt, &mut t, 3);
+        assert!(rt.presented("sc-marker").expect("scatter marker").1 < 0.05, "marker hides away from points");
+
+        let mut rt = Runtime::new((), radar_view, (240.0, 280.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let radar = rt.presented("rd-radar").expect("radar").0;
+        rt.pointer_move(radar[0] + radar[2] * 0.5, radar[1] + 14.0);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("rd-tip-0").expect("radar tip").1 > 0.9, "first radar vertex tip shows");
+        assert!(rt.presented("rd-marker").expect("radar marker").1 > 0.9, "radar vertex marker shows");
+        rt.pointer_move(radar[0] + radar[2] * 0.5, radar[1] + radar[3] * 0.5);
+        step(&mut rt, &mut t, 3);
+        assert!(rt.presented("rd-marker").expect("radar marker").1 < 0.05, "radar marker hides at centre");
+
+        let mut rt = Runtime::new((), heatmap_view, (280.0, 200.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let cell = rt.presented("hm-cell-1-1").expect("heatmap cell").0;
+        rt.pointer_move(cell[0] + cell[2] * 0.5, cell[1] + cell[3] * 0.5);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("hm-tip-3").expect("heatmap tip").1 > 0.9, "hovered cell tip shows");
+        rt.pointer_move(275.0, 195.0);
+        step(&mut rt, &mut t, 2);
+        assert!(rt.presented("hm-tip-3").expect("heatmap tip").1 < 0.05, "heatmap tip hides on leave");
+    }
+
+    #[test]
+    fn sparkline_hover_shows_marker_and_value_tip() {
+        let mut rt = Runtime::new((), spark_view, (180.0, 80.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let sp = rt.presented("sp").expect("sparkline").0;
+        rt.pointer_move(sp[0] + sp[2] * (2.0 / 3.0), sp[1] + sp[3] * 0.5);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("sp-tip-2").expect("spark tip").1 > 0.9, "nearest index tip shows");
+        assert!(rt.presented("sp-dot").expect("spark dot").1 > 0.9, "sparkline dot shows");
+        rt.pointer_move(175.0, 75.0);
+        step(&mut rt, &mut t, 2);
+        assert!(rt.presented("sp-dot").expect("spark dot").1 < 0.05, "sparkline dot hides on leave");
+        assert!(rt.presented("sp-tip-2").expect("spark tip").1 < 0.05, "sparkline tip hides on leave");
+    }
+
+    #[test]
+    fn zoom_and_pan_window_line_and_bar_categories() {
+        assert_eq!(data_window(4, 2.0, 1.0), (2, 2));
+        assert_eq!(data_window(5, 2.0, 0.0), (0, 3));
+        assert_eq!(data_window(4, 99.0, 1.0), (3, 1));
+        assert_eq!(data_window(4, f32::NAN, 2.0), (0, 4));
+        assert_eq!(data_window(1, 2.0, 0.5), (0, 1));
+
+        let mut rt = Runtime::new((), zoom_line_view, (360.0, 260.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let canvas = rt.presented("zl-canvas").expect("line canvas").0;
+        rt.pointer_move(canvas[0] + canvas[2] - 12.0, canvas[1] + canvas[3] * 0.5);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("zl-tip-1").expect("zoomed line tip").1 > 0.9, "last windowed category is tip 1");
+        assert!(rt.presented("zl-tip-2").is_none(), "hidden categories do not render tooltip cards");
+
+        let mut rt = Runtime::new((), zoom_bar_view, (360.0, 260.0), Env::new(true, 1.0));
+        rt.check_live_only(false);
+        rt.frame(0.0);
+        let mut t = 0.0;
+        step(&mut rt, &mut t, 1);
+        let canvas = rt.presented("zb-canvas").expect("bar canvas").0;
+        let band = (canvas[2] - 20.0) / 2.0;
+        rt.pointer_move(canvas[0] + 10.0 + band * 0.5, canvas[1] + canvas[3] * 0.5);
+        step(&mut rt, &mut t, 6);
+        assert!(rt.presented("zb-tip-0").expect("zoomed bar tip").1 > 0.9, "first windowed bar is tip 0");
+        assert!(rt.presented("zb-tip-2").is_none(), "hidden bar categories do not render tooltip cards");
+    }
 }
