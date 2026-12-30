@@ -30,11 +30,20 @@ pub struct Badge {
     dot: bool,
     icon: Option<&'static Icon>,
     key: Option<String>,
+    acts: Acts,
 }
 
 impl Badge {
     pub fn new(label: impl Into<String>) -> Self {
-        Self { label: label.into(), tone: Tone::Neutral, variant: BadgeVariant::Soft, dot: false, icon: None, key: None }
+        Self {
+            label: label.into(),
+            tone: Tone::Neutral,
+            variant: BadgeVariant::Soft,
+            dot: false,
+            icon: None,
+            key: None,
+            acts: Acts::new(),
+        }
     }
 
     pub fn tone(mut self, tone: Tone) -> Self {
@@ -64,6 +73,18 @@ impl Badge {
         self
     }
 
+    /// Makes the badge pressable (focusable button with hover/press feedback).
+    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.acts.press(f);
+        self
+    }
+
+    /// Press handler that also receives [`Tx`].
+    pub fn on_press_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        self.acts.press_tx(f);
+        self
+    }
+
     pub fn build(self, t: &Theme) -> El {
         let tc = t.tone(self.tone);
         let (fill, ink, border) = match self.variant {
@@ -71,6 +92,8 @@ impl Badge {
             BadgeVariant::Solid => (tc.solid, tc.on_solid, None),
             BadgeVariant::Outline => (Color::TRANSPARENT, tc.fg, Some(tc.border)),
         };
+        let interactive = !self.acts.is_empty();
+        let label = self.label.clone();
         let mut badge = row()
             .h(t.metrics.badge_height)
             .px(t.metrics.badge_padding_x)
@@ -78,6 +101,9 @@ impl Badge {
             .items_center()
             .radius(Radius::FULL)
             .fill(fill);
+        if interactive {
+            badge = badge.hover_fill(t.colors.surface_hover).press_fill(t.colors.surface_active);
+        }
         if let Some(border) = border {
             badge = badge.border(1.0, border);
         }
@@ -88,10 +114,16 @@ impl Badge {
             badge = badge.child(glyph(icon, 11.0, ink));
         }
         badge = badge.child(text(self.label).font(t.typography.caption).color(ink));
+        let mut el = if interactive {
+            let button = HeadlessButton::new(badge).label(label).with_acts(self.acts).build().role("button");
+            t.focus(button)
+        } else {
+            badge
+        };
         if let Some(key) = self.key {
-            badge = badge.key(key);
+            el = el.key(key);
         }
-        badge
+        el
     }
 }
 
@@ -218,5 +250,37 @@ impl Tag {
             tag = tag.key(key);
         }
         tag
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime, col};
+
+    struct BadgeState {
+        clicks: usize,
+    }
+
+    fn badge_view(_s: &BadgeState, _: &mut Cx<BadgeState>) -> El {
+        let t = Theme::dark();
+        col().key("root").padding(20.0).child(
+            Badge::new("Active")
+                .tone(Tone::Success)
+                .on_press(|s: &mut BadgeState| s.clicks += 1)
+                .build(&t)
+                .key("badge-button"),
+        )
+    }
+
+    #[test]
+    fn clickable_badge_is_focusable_and_fires_on_press() {
+        let mut rt = Runtime::new(BadgeState { clicks: 0 }, badge_view, (240.0, 80.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("badge-button");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.clicks, 1);
+        let el = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("badge-button")).expect("badge element");
+        assert!(el.focusable, "clickable badge participates in keyboard focus");
     }
 }

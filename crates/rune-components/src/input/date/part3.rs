@@ -12,11 +12,13 @@ pub struct DateRangePicker<'a> {
     pub(super) width: Option<f32>,
     pub(super) placement: Placement,
     pub(super) disabled: bool,
+    pub(super) size: ControlSize,
     pub(super) disabled_dates: Option<Rc<dyn Fn(Date) -> bool>>,
     pub(super) actions: Option<CalendarActions>,
     pub(super) on_toggle: Option<ActionFn>,
     pub(super) on_close: Option<CloseFactory>,
     pub(super) on_select: Option<DateFactory>,
+    pub(super) on_clear: Option<CloseFactory>,
 }
 
 impl<'a> DateRangePicker<'a> {
@@ -31,11 +33,13 @@ impl<'a> DateRangePicker<'a> {
             width: None,
             placement: Placement::BottomStart,
             disabled: false,
+            size: ControlSize::Regular,
             disabled_dates: None,
             actions: None,
             on_toggle: None,
             on_close: None,
             on_select: None,
+            on_clear: None,
         }
     }
 
@@ -61,6 +65,12 @@ impl<'a> DateRangePicker<'a> {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding and corner radius (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -109,6 +119,17 @@ impl<'a> DateRangePicker<'a> {
         self
     }
 
+    /// Shows a clear button (`{key}-clear`) in the trigger while a range is selected. Pressing it
+    /// clears both ends of the bound [`CalendarState`] first, then calls this callback.
+    pub fn on_clear<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        let f = Rc::new(f);
+        self.on_clear = Some(Rc::new(move || {
+            let f = f.clone();
+            TxHandler::new(move |s: &mut S, _: &mut Tx| f(s))
+        }));
+        self
+    }
+
     pub fn build(self, t: &Theme, layer: &mut Vec<El>) -> El {
         let c = &t.colors;
         let summary = match (self.state.range_start(), self.state.range_end()) {
@@ -116,13 +137,34 @@ impl<'a> DateRangePicker<'a> {
             (Some(s), None) => format!("{} – …", s.label_with(&t.labels)),
             _ => self.placeholder.clone().unwrap_or_else(|| t.labels.select_date.clone()),
         };
-        let ink = if self.state.range_start().is_some() && !self.disabled { c.text } else if self.disabled { c.text_disabled } else { c.text_subtle };
-        let mut visual = trigger_box(t, "trigger-box", self.disabled);
+        let has_range = self.state.range_start().is_some();
+        let ink = if has_range && !self.disabled { c.text } else if self.disabled { c.text_disabled } else { c.text_subtle };
+        let mut visual = trigger_box(t, "trigger-box", self.disabled, self.size);
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
         visual = visual
-            .child(text(summary).key("value").font(t.typography.ui).color(ink).grow(1.0).truncate())
+            .child(text(summary).key("value").font(trigger_font(t, self.size)).color(ink).grow(1.0).truncate());
+        if has_range && self.on_clear.is_some() && !self.disabled {
+            let x = row()
+                .key(format!("{}-clear", self.key))
+                .role("button")
+                .label(t.labels.clear.clone())
+                .size(20.0, 20.0)
+                .center()
+                .radius(t.radius.sm)
+                .hover_fill(c.surface_hover)
+                .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let mut clear_btn = x.focusable(true).press_on_return();
+            if let Some(actions) = &self.actions {
+                clear_btn = clear_btn.chain_on_press(actions.clear.clone());
+            }
+            if let Some(clear) = &self.on_clear {
+                clear_btn = clear_btn.chain_on_press(clear());
+            }
+            visual = visual.child(clear_btn);
+        }
+        visual = visual
             .child(glyph(&rune_icons::CALENDAR, 14.0, if self.disabled { c.text_disabled } else { c.text_subtle }));
         let mut toggle_acts = Acts::new();
         if let Some(toggle) = &self.on_toggle {
@@ -173,6 +215,48 @@ impl<'a> DateRangePicker<'a> {
             pop = pop.on_close_handler(close);
         }
         pop.transition(rune::Transition::scale(0.97)).build(layer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+    use crate::primitives::OverlayHost;
+
+    struct RangeState {
+        cal: CalendarState,
+        cleared: usize,
+    }
+
+    fn range_view(s: &RangeState, _: &mut Cx<RangeState>) -> El {
+        let t = Theme::dark();
+        let mut layer = Vec::new();
+        let picker = DateRangePicker::new("range", &s.cal, Date { year: 2026, month: 12, day: 28 })
+            .size(ControlSize::Small)
+            .label("Range")
+            .on_state(|s: &mut RangeState| &mut s.cal)
+            .on_clear(|s: &mut RangeState| s.cleared += 1)
+            .build(&t, &mut layer);
+        let root = col().key("root").w_full().h_full().padding(20.0).child(picker);
+        OverlayHost::new(root).overlays(layer).build()
+    }
+
+    #[test]
+    fn date_range_clear_resets_both_ends_and_uses_requested_size() {
+        let mut cal = CalendarState::at(2026, 12);
+        cal.pick_range(Date { year: 2026, month: 12, day: 1 });
+        let range = cal.pick_range(Date { year: 2026, month: 12, day: 10 }).expect("completed range");
+        assert_eq!((range.start.day, range.end.day), (1, 10));
+        let mut rt = Runtime::new(RangeState { cal, cleared: 0 }, range_view, (360.0, 200.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let trigger = rt.presented("range-trigger").expect("range trigger");
+        assert!((trigger.0[3] - Theme::dark().field_height(ControlSize::Small)).abs() < 0.6, "trigger height follows size: {trigger:?}");
+        rt.click("range-clear");
+        rt.frame(2.0 / 60.0);
+        assert!(rt.state.cal.range().is_none() && rt.state.cal.range_start().is_none(), "both ends are cleared");
+        assert_eq!(rt.state.cleared, 1);
     }
 }
 

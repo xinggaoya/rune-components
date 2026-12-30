@@ -1,7 +1,7 @@
 // Component catalog shown on website/components.html.
 // Status: "stable" = behaviour complete; "partial" = shipped with documented refinements.
 // Keep in sync with README.md (checked by website/check.mjs).
-window.RC_META = { version: '0.3.0', total: 127, categories: 10, icons: 101 };
+window.RC_META = { version: '0.3.0', total: 128, categories: 10, icons: 101 };
 window.RC_COMPONENTS = [
   {
     id: 'foundation',
@@ -79,7 +79,8 @@ window.RC_COMPONENTS = [
       { name: 'DateRangePicker', status: 'stable', summary: '弹出式区间选择：起点 → 终点两端点选。', api: 'DateRangePicker::new("range", &s.cal, today).open(…).on_state(…)' },
       { name: 'TimePicker', status: 'stable', summary: '时分选择：12 / 24 小时制（1–12 + AM/PM 三列）与分钟步进。', api: 'TimePicker::new("time", s.time).minute_step(5).on_toggle(…).on_select(…)' },
       { name: 'DateTimePicker', status: 'stable', summary: '日期 + 时间组合弹层：月历与时分列共用一次确认。', api: 'DateTimePicker::new("dt", &s.cal, today).time(…).on_select(…).on_time(…)' },
-      { name: 'MonthPicker', status: 'stable', summary: '12 个月网格与年份翻页。', api: 'MonthPicker::new("month", &s.state, selected).on_state(…).on_select(…)' },
+      { name: 'MonthPicker', status: 'stable', summary: '12 个月网格与年份翻页（裸网格）。', api: 'MonthPicker::new("month", &s.state, selected).on_state(…).on_select(…)' },
+      { name: 'MonthField', status: 'stable', summary: '表单式月份选择：触发器 + 弹层 + 月份网格，打开同步年份、选月自动关闭、清空与尺寸。', api: 'MonthField::new("month", &s.state, selected).open(…).on_state(…).on_select(…).on_clear(…).build(&theme, &mut layer)' },
       { name: 'YearPicker', status: 'stable', summary: '12 年网格、范围限制与翻页。', api: 'YearPicker::new("year", &s.state, selected).range(1990, 2035).on_state(…)' },
     ],
   },
@@ -90,15 +91,15 @@ window.RC_COMPONENTS = [
     items: [
       { name: 'Card', status: 'stable', summary: '标题、描述、图标、强调条、操作与页脚。', api: 'Card::new("Plan").title("Pro").description(…).build(&theme)' },
       { name: 'Alert / Callout', status: 'stable', summary: '语义横幅（可关闭 / 带操作）与行内提示，进出场偏移过渡。', api: 'Alert::new("Saved").tone(Tone::Success).closable().on_close(…)' },
-      { name: 'Badge / Tag', status: 'stable', summary: '状态徽章（soft / solid / outline、圆点、图标）与可移除标签。', api: 'Badge::new("Active").tone(Tone::Success) · Tag::new("Rust").removable()' },
+      { name: 'Badge / Tag', status: 'stable', summary: '状态徽章（soft / solid / outline、圆点、图标、可点击 on_press）与可移除标签。', api: 'Badge::new("Active").tone(Tone::Success).on_press(…) · Tag::new("Rust").removable()' },
       { name: 'Divider', status: 'stable', summary: '水平 / 垂直分割线，可带文字。', api: 'Divider::new().label("or").build(&theme)' },
-      { name: 'List / ListRow', status: 'stable', summary: '列表：选中、前置 / 尾部、禁用、分隔线、空态。', api: 'List::new().item(ListRow::new("Design").selected(true))' },
+      { name: 'List / ListRow', status: 'stable', summary: '列表：选中、前置 / 尾部、禁用、分隔线、空态，ListItem 支持 on_press。', api: 'List::new().item(ListItem::new("design", "Design").on_press(…))' },
       { name: 'Empty', status: 'stable', summary: '空状态：图标、标题、描述与操作。', api: 'Empty::new().title("No members").action(button)' },
       { name: 'Progress / ProgressCircle', status: 'stable', summary: '线性 / 环形进度，确定与不确定（不确定态滑动段）。', api: 'Progress::new(Some(0.6)).show_value() · ProgressCircle::new(0.72)' },
       { name: 'Spinner', status: 'stable', summary: '加载指示器（尺寸、色调、持续旋转）。', api: 'Spinner::new().size(20.0).build(&theme)' },
       { name: 'Skeleton / SkeletonGroup', status: 'stable', summary: '骨架屏：文本行、圆形、矩形与组合块，柔光扫过动效。', api: 'SkeletonGroup::new().lines(3).avatar(true).build(&theme)' },
       { name: 'Accordion', status: 'stable', summary: '折叠面板：单选 / 多选模式、禁用与分隔符。', api: 'Accordion::new("faq", items, &open).on_toggle(…)' },
-      { name: 'Table', status: 'stable', summary: '声明式表格：排序、筛选行、分组折叠、分页、页脚聚合、密度与行选择。', api: 'Table::new("members", columns, rows).filters([…]).group_by("team").pagination(true).footer(true)' },
+      { name: 'Table', status: 'stable', summary: '声明式表格：排序、筛选行、分组折叠、分页、页脚聚合、密度、行选择与内置横向滚动（固定列宽自动计算最小宽度）。', api: 'Table::new("members", columns, rows).horizontal_scroll(true).min_width(1200.0)…' },
       { name: 'Avatar / AvatarGroup', status: 'stable', summary: '首字母 / 图标头像与重叠头像组（+N 折叠）。', api: 'Avatar::new("Maya Chen").size(36.0) · AvatarGroup::new().names([…]).max(4)' },
       { name: 'Statistic', status: 'stable', summary: '统计数值：前后缀、趋势箭头与语义色调。', api: 'Statistic::new("Revenue", "$48,290").trend(Trend::Up, "+12.4%")' },
       { name: 'Result', status: 'stable', summary: '结果页：成功 / 警告 / 错误 / 404 / 403 与操作区。', api: 'Result::new(ResultStatus::Success, "Done").extra(button)' },

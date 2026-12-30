@@ -13,12 +13,14 @@ pub struct DateTimePicker<'a> {
     pub(super) label: Option<String>,
     pub(super) width: Option<f32>,
     pub(super) disabled: bool,
+    pub(super) size: ControlSize,
     pub(super) disabled_dates: Option<Rc<dyn Fn(Date) -> bool>>,
     pub(super) actions: Option<CalendarActions>,
     pub(super) on_toggle: Option<ActionFn>,
     pub(super) on_close: Option<CloseFactory>,
     pub(super) on_select: Option<DateFactory>,
     pub(super) on_time: Option<TimeFactory>,
+    pub(super) on_clear: Option<CloseFactory>,
 }
 
 impl<'a> DateTimePicker<'a> {
@@ -34,12 +36,14 @@ impl<'a> DateTimePicker<'a> {
             label: None,
             width: None,
             disabled: false,
+            size: ControlSize::Regular,
             disabled_dates: None,
             actions: None,
             on_toggle: None,
             on_close: None,
             on_select: None,
             on_time: None,
+            on_clear: None,
         }
     }
 
@@ -60,6 +64,12 @@ impl<'a> DateTimePicker<'a> {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding and corner radius (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -126,6 +136,17 @@ impl<'a> DateTimePicker<'a> {
         self
     }
 
+    /// Shows a clear button (`{key}-clear`) while a date or time is selected. Pressing it clears
+    /// the bound [`CalendarState`] first, then calls this callback (clear your own time value here).
+    pub fn on_clear<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        let f = Rc::new(f);
+        self.on_clear = Some(Rc::new(move || {
+            let f = f.clone();
+            TxHandler::new(move |s: &mut S, _: &mut Tx| f(s))
+        }));
+        self
+    }
+
     pub fn build(self, t: &Theme, layer: &mut Vec<El>) -> El {
         let c = &t.colors;
         let label_text = match (self.state.selected(), self.time) {
@@ -135,13 +156,39 @@ impl<'a> DateTimePicker<'a> {
             (None, None) => "—".to_owned(),
         };
         let empty = self.state.selected().is_none() && self.time.is_none();
-        let mut visual = trigger_box(t, "trigger-box", self.disabled);
+        let mut visual = trigger_box(t, "trigger-box", self.disabled, self.size);
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
         visual = visual
-            .child(text(label_text).key("value").font(t.typography.ui).color(if empty { c.text_subtle } else { c.text }).grow(1.0).truncate())
-            .child(glyph(&rune_icons::CALENDAR, 14.0, c.text_subtle));
+            .child(
+                text(label_text)
+                    .key("value")
+                    .font(trigger_font(t, self.size))
+                    .color(if empty { c.text_subtle } else { c.text })
+                    .grow(1.0)
+                    .truncate(),
+            );
+        if !empty && self.on_clear.is_some() && !self.disabled {
+            let x = row()
+                .key(format!("{}-clear", self.key))
+                .role("button")
+                .label(t.labels.clear.clone())
+                .size(20.0, 20.0)
+                .center()
+                .radius(t.radius.sm)
+                .hover_fill(c.surface_hover)
+                .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            let mut clear_btn = x.focusable(true).press_on_return();
+            if let Some(actions) = &self.actions {
+                clear_btn = clear_btn.chain_on_press(actions.clear.clone());
+            }
+            if let Some(clear) = &self.on_clear {
+                clear_btn = clear_btn.chain_on_press(clear());
+            }
+            visual = visual.child(clear_btn);
+        }
+        visual = visual.child(glyph(&rune_icons::CALENDAR, 14.0, c.text_subtle));
         let mut toggle_acts = Acts::new();
         if let Some(toggle) = &self.on_toggle {
             toggle(&mut toggle_acts);
@@ -197,5 +244,57 @@ impl<'a> DateTimePicker<'a> {
             pop = pop.on_close_handler(close);
         }
         pop.transition(rune::Transition::scale(0.97)).build(layer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+    use crate::primitives::OverlayHost;
+
+    struct DateTimeState {
+        cal: CalendarState,
+        time: Option<TimeValue>,
+        cleared: usize,
+    }
+
+    fn datetime_view(s: &DateTimeState, _: &mut Cx<DateTimeState>) -> El {
+        let t = Theme::dark();
+        let mut layer = Vec::new();
+        let picker = DateTimePicker::new("dt", &s.cal, Date { year: 2026, month: 12, day: 28 })
+            .size(ControlSize::Small)
+            .label("Starts at")
+            .time(s.time)
+            .on_state(|s: &mut DateTimeState| &mut s.cal)
+            .on_clear(|s: &mut DateTimeState| {
+                s.time = None;
+                s.cleared += 1;
+            })
+            .build(&t, &mut layer);
+        let root = col().key("root").w_full().h_full().padding(20.0).child(picker);
+        OverlayHost::new(root).overlays(layer).build()
+    }
+
+    #[test]
+    fn datetime_clear_clears_calendar_state_and_time_callback() {
+        let today = Date { year: 2026, month: 12, day: 28 };
+        let mut cal = CalendarState::new(today);
+        cal.select(today);
+        let mut rt = Runtime::new(
+            DateTimeState { cal, time: Some(TimeValue::new(9, 0)), cleared: 0 },
+            datetime_view,
+            (360.0, 200.0),
+            Env::new(true, 1.0),
+        );
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let trigger = rt.presented("dt-trigger").expect("datetime trigger");
+        assert!((trigger.0[3] - Theme::dark().field_height(ControlSize::Small)).abs() < 0.6, "trigger height follows size: {trigger:?}");
+        rt.click("dt-clear");
+        rt.frame(2.0 / 60.0);
+        assert!(rt.state.cal.selected().is_none(), "date selection is cleared");
+        assert!(rt.state.time.is_none(), "app on_clear clears time");
+        assert_eq!(rt.state.cleared, 1);
     }
 }

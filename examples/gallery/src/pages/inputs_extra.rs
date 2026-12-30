@@ -1,12 +1,12 @@
 //! Inputs+ page: transfer, rating, colour picker, tags, OTP, date/time pickers, cascader,
 //! tree select, mentions, upload, shortcut recorder and find bar.
 
-use rune::{Color, El, row};
+use rune::{Color, El, col, el, row, text};
 use rune_components::{
     Calendar, Cascader, CascaderOption, ColorPicker, Date, DatePicker, DateRangePicker, DateTimePicker, FindBar,
-    MaskedInput, MentionItem, Mentions, MonthPicker, OTPInput, PasswordInput, Rating, SearchInput, ShortcutRecorder,
-    TagsInput, Theme, TimePicker, Transfer, TransferItem, TreeSelect, Upload, UploadFile, UploadStatus, YearPicker,
-    mention_query, TreeNode,
+    MaskedInput, MentionItem, Mentions, MonthField, MonthPicker, OTPInput, PasswordInput, Rating, SearchInput,
+    ShortcutRecorder, TagsInput, Theme, TimePicker, Transfer, TransferItem, TreeSelect, Upload, UploadFile,
+    UploadStatus, YearPicker, mention_query, TreeNode,
 };
 
 use crate::state::State;
@@ -93,6 +93,35 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
             columns(
                 panel(t, "Month & year pickers", vec![
                     row().gap(16.0).items_start().child(
+                        col().gap(8.0).child(
+                            text("Month field").font(t.typography.small_strong).color(t.colors.text),
+                        ).child(
+                            el().w(220.0).child(
+                                MonthField::new("month-field", &x.month_field_state, x.month_field_picked)
+                                    .label("Month field")
+                                    .placeholder("Select month")
+                                    .open(x.month_field_open)
+                                    .on_state(|s: &mut State| &mut s.extra.month_field_state)
+                                    .on_toggle(|s: &mut State| s.extra.month_field_open = !s.extra.month_field_open)
+                                    .on_close(|s: &mut State| s.extra.month_field_open = false)
+                                    .on_select(|s: &mut State, y, m, _| {
+                                        s.extra.month_field_picked = Some((y, m));
+                                        s.extra.month_field_open = false;
+                                    })
+                                    .on_clear(|s: &mut State| s.extra.month_field_picked = None)
+                                    .build(t, layer),
+                            ),
+                        ).child(
+                            text(format!(
+                                "Selected: {}",
+                                x.month_field_picked
+                                    .map(|(y, m)| format!("{y:04}-{m:02}"))
+                                    .unwrap_or_else(|| "none".to_owned())
+                            ))
+                            .font(t.typography.small)
+                            .color(t.colors.text_muted),
+                        ),
+                    ).child(
                         MonthPicker::new("month", &x.month_state, x.month_picked).on_state(|s: &mut State| &mut s.extra.month_state).on_select(|s: &mut State, y, m, _| s.extra.month_picked = Some((y, m))).build(t),
                     ).child(
                         YearPicker::new("year", &x.year_state, x.year_picked).on_state(|s: &mut State| &mut s.extra.year_state).on_select(|s: &mut State, y, _| s.extra.year_picked = Some(y)).build(t),

@@ -1,0 +1,8 @@
+{
+  "events": [
+    {"t": 0.2, "type": "wheel", "x": 800, "y": 500, "dx": 0, "dy": -400},
+    {"t": 0.4, "type": "wheel", "x": 800, "y": 500, "dx": 0, "dy": -400},
+    {"t": 0.9, "type": "tap", "key": "month-field-trigger"},
+    {"t": 1.3, "type": "tap", "key": "month-field-cal-month-6"}
+  ]
+}

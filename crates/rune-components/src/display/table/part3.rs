@@ -129,4 +129,54 @@ mod tests {
         assert_eq!(TableAggregate::Max.compute(&values).as_deref(), Some("max 40"));
         assert_eq!(TableAggregate::Sum.compute(&["n/a"]).as_deref(), Some("–"));
     }
+
+    #[test]
+    fn wide_tables_scroll_horizontally_inside_their_card() {
+        use rune::{Cx, Env, Runtime};
+
+        struct TableCase {
+            columns: usize,
+            width: f32,
+            scroll: bool,
+        }
+
+        fn table_view(case: &TableCase, _: &mut Cx<TableCase>) -> El {
+            let t = Theme::dark();
+            let columns: Vec<TableColumn> = (0..case.columns)
+                .map(|i| TableColumn::new(format!("c{i}"), format!("Column {i}")).width(case.width))
+                .collect();
+            let cells: Vec<String> = (0..case.columns).map(|i| format!("r1c{i}")).collect();
+            let table = Table::new("wide", columns, [TableRow::new("r1", cells)])
+                .horizontal_scroll(case.scroll)
+                .build(&t);
+            col().key("root").w_full().h_full().padding(16.0).child(table)
+        }
+
+        // Wide fixed-column table inside a 600 pt viewport: content keeps its min width and scrolls.
+        let mut rt = Runtime::new(TableCase { columns: 10, width: 120.0, scroll: true }, table_view, (600.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let grid = rt.presented("wide-grid").expect("grid content").0;
+        let viewport = rt.presented("wide-scroll").expect("scroll viewport").0;
+        assert!(grid[2] >= 1300.0, "grid keeps computed min width: {grid:?}");
+        assert!(viewport[2] <= 600.0, "viewport stays within the window: {viewport:?}");
+        assert!(grid[2] > viewport[2], "content overflows the viewport: {grid:?} vs {viewport:?}");
+        let (_, opacity) = rt.presented("wide-scroll-scrollbar-x").expect("horizontal scrollbar track");
+        assert!(opacity > 0.9, "horizontal scrollbar shows on overflow: {opacity}");
+        assert!(rt.presented("wide-row-r1").is_some(), "rows render inside the scroll wrapper");
+
+        // Narrow fixed-column table fits: the scrollbar stays hidden.
+        let mut rt = Runtime::new(TableCase { columns: 2, width: 80.0, scroll: true }, table_view, (600.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let (_, hidden) = rt.presented("wide-scroll-scrollbar-x").expect("horizontal scrollbar track");
+        assert!(hidden < 0.01, "no bar while the table fits: {hidden}");
+
+        // Opting out keeps the legacy clipped table without a scroll viewport.
+        let mut rt = Runtime::new(TableCase { columns: 10, width: 120.0, scroll: false }, table_view, (600.0, 300.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.presented("wide-scroll").is_none(), "horizontal_scroll(false) renders the plain table");
+        assert!(rt.presented("wide-grid").is_some());
+    }
 }

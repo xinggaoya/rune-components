@@ -45,10 +45,12 @@ pub struct TimePicker {
     pub(super) placeholder: Option<String>,
     pub(super) width: Option<f32>,
     pub(super) disabled: bool,
+    pub(super) size: ControlSize,
     pub(super) placement: Placement,
     pub(super) on_toggle: Option<ActionFn>,
     pub(super) on_close: Option<CloseFactory>,
     pub(super) on_select: Option<TimeFactory>,
+    pub(super) on_clear: Option<ActionFn>,
 }
 
 impl TimePicker {
@@ -63,10 +65,12 @@ impl TimePicker {
             placeholder: None,
             width: None,
             disabled: false,
+            size: ControlSize::Regular,
             placement: Placement::BottomStart,
             on_toggle: None,
             on_close: None,
             on_select: None,
+            on_clear: None,
         }
     }
 
@@ -92,6 +96,12 @@ impl TimePicker {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding and corner radius (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -139,6 +149,16 @@ impl TimePicker {
         self
     }
 
+    /// Shows a clear button (`{key}-clear`) in the trigger while a time is selected.
+    pub fn on_clear<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        let f = Rc::new(f);
+        self.on_clear = Some(Rc::new(move |acts: &mut Acts| {
+            let f = f.clone();
+            acts.press(move |s: &mut S| f(s));
+        }));
+        self
+    }
+
     pub fn build(self, t: &Theme, layer: &mut Vec<El>) -> El {
         let c = &t.colors;
         let placeholder = self.placeholder.clone().unwrap_or_else(|| t.labels.select_time.clone());
@@ -146,12 +166,29 @@ impl TimePicker {
             Some(v) => (v.label_with(&t.labels, self.use_24h), if self.disabled { c.text_disabled } else { c.text }),
             None => (placeholder, if self.disabled { c.text_disabled } else { c.text_subtle }),
         };
-        let mut visual = trigger_box(t, "trigger-box", self.disabled);
+        let mut visual = trigger_box(t, "trigger-box", self.disabled, self.size);
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
         visual = visual
-            .child(text(label_text).key("value").font(t.typography.ui).color(ink).grow(1.0).truncate())
+            .child(text(label_text).key("value").font(trigger_font(t, self.size)).color(ink).grow(1.0).truncate());
+        if self.value.is_some() && self.on_clear.is_some() && !self.disabled {
+            let mut acts = Acts::new();
+            if let Some(clear) = &self.on_clear {
+                clear(&mut acts);
+            }
+            let x = row()
+                .key(format!("{}-clear", self.key))
+                .role("button")
+                .label(t.labels.clear.clone())
+                .size(20.0, 20.0)
+                .center()
+                .radius(t.radius.sm)
+                .hover_fill(c.surface_hover)
+                .child(glyph(&rune_icons::X, 11.0, c.text_muted));
+            visual = visual.child(acts.apply(x.focusable(true).press_on_return(), true));
+        }
+        visual = visual
             .child(glyph(&rune_icons::CLOCK, 14.0, if self.disabled { c.text_disabled } else { c.text_subtle }));
         let mut toggle_acts = Acts::new();
         if let Some(toggle) = &self.on_toggle {
@@ -281,5 +318,50 @@ mod tests {
         assert_eq!(TimeValue::new(0, 5).label_with(&labels, false), "12:05 上午");
         assert_eq!(TimeValue::new(13, 30).label_with(&labels, false), "1:30 下午");
         assert_eq!(TimeValue::new(13, 30).label_with(&labels, true), "13:30");
+    }
+
+    #[test]
+    fn time_picker_clear_button_calls_callback_and_trigger_size_applies() {
+        use rune::{Cx, Env, Runtime};
+        use crate::primitives::OverlayHost;
+
+        struct TimeState {
+            value: Option<TimeValue>,
+            open: bool,
+            cleared: usize,
+        }
+
+        fn time_view(s: &TimeState, _: &mut Cx<TimeState>) -> El {
+            let t = Theme::dark();
+            let mut layer = Vec::new();
+            let picker = TimePicker::new("time", s.value)
+                .size(ControlSize::Small)
+                .label("Time")
+                .open(s.open)
+                .on_toggle(|s: &mut TimeState| s.open = !s.open)
+                .on_close(|s: &mut TimeState| s.open = false)
+                .on_clear(|s: &mut TimeState| {
+                    s.value = None;
+                    s.cleared += 1;
+                })
+                .build(&t, &mut layer);
+            let root = col().key("root").w_full().h_full().padding(20.0).child(picker);
+            OverlayHost::new(root).overlays(layer).build()
+        }
+
+        let mut rt = Runtime::new(
+            TimeState { value: Some(TimeValue::new(14, 30)), open: false, cleared: 0 },
+            time_view,
+            (360.0, 200.0),
+            Env::new(true, 1.0),
+        );
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let trigger = rt.presented("time-trigger").expect("time trigger");
+        assert!((trigger.0[3] - Theme::dark().field_height(ControlSize::Small)).abs() < 0.6, "trigger height follows size: {trigger:?}");
+        rt.click("time-clear");
+        rt.frame(2.0 / 60.0);
+        assert!(rt.state.value.is_none(), "on_clear callback runs");
+        assert_eq!(rt.state.cleared, 1);
     }
 }

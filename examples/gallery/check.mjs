@@ -151,6 +151,14 @@ const cases = [
     },
   },
   {
+    scene: 'inputs-extra',
+    script: 'month-field.json',
+    check(tree) {
+      expect(texts(tree, /Selected: 2026-06/).length === 1, 'month field opens, picks June and updates the summary');
+      expect(!hasKey(tree, 'month-field-cal-month-picker'), 'month field popover closes after picking');
+    },
+  },
+  {
     scene: 'feedback',
     script: 'palette.json',
     check(tree) {

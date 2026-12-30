@@ -32,6 +32,8 @@ pub struct Table<'a> {
     pub(super) group_by: Option<String>,
     pub(super) footer: bool,
     pub(super) density: TableDensity,
+    pub(super) horizontal_scroll: bool,
+    pub(super) min_width: Option<f32>,
     pub(super) on_sort: Option<SortFn>,
     pub(super) on_select: Option<RowFn>,
     pub(super) on_select_all: Option<AllFn>,
@@ -55,6 +57,8 @@ impl<'a> Table<'a> {
             group_by: None,
             footer: false,
             density: TableDensity::Default,
+            horizontal_scroll: true,
+            min_width: None,
             on_sort: None,
             on_select: None,
             on_select_all: None,
@@ -132,6 +136,21 @@ impl<'a> Table<'a> {
         self
     }
 
+    /// Enables built-in horizontal scrolling for wide tables (default `true`). When any column has
+    /// a fixed [`TableColumn::width`], the table content keeps at least the computed minimum
+    /// width and scrolls inside `{key}-scroll`; the scrollbar track is `{key}-scroll-scrollbar-x`.
+    pub fn horizontal_scroll(mut self, enabled: bool) -> Self {
+        self.horizontal_scroll = enabled;
+        self
+    }
+
+    /// Explicit minimum content width for horizontal scrolling. Overrides the width derived from
+    /// fixed column widths.
+    pub fn min_width(mut self, width: f32) -> Self {
+        self.min_width = Some(width.max(0.0));
+        self
+    }
+
     /// Called when a sortable header is activated, with the newly requested direction
     /// (`None` clears sorting). Defaults to mutating nothing — wire [`TableState::toggle_sort`].
     pub fn on_sort<S: 'static>(mut self, f: impl Fn(&mut S, &str, Option<SortDirection>, &mut Tx) + 'static) -> Self {
@@ -195,6 +214,22 @@ impl<'a> Table<'a> {
         let c = &t.colors;
         let state = self.state;
         let row_h = self.density.row_height();
+        let scroll_min_width = if self.horizontal_scroll {
+            self.min_width.or_else(|| {
+                let fixed: f32 = self.columns.iter().filter_map(|col| col.width).sum();
+                let fixed_count = self.columns.iter().filter(|col| col.width.is_some()).count();
+                if fixed_count == 0 {
+                    return None;
+                }
+                let auto_count = self.columns.len() - fixed_count;
+                let columns_total = self.columns.len() + usize::from(self.selectable);
+                let gaps = 12.0 * columns_total.saturating_sub(1) as f32;
+                let leading = if self.selectable { 18.0 } else { 0.0 };
+                Some(fixed + auto_count as f32 * 120.0 + leading + 24.0 + gaps)
+            })
+        } else {
+            None
+        };
         let selected = |key: &str| state.is_some_and(|s| s.is_selected(key));
 
         // ---- filter ----
@@ -512,21 +547,12 @@ impl<'a> Table<'a> {
             }
         }
 
-        // ---- footer ----
-        let mut table_col = col()
-            .key(self.key)
-            .role("grid")
-            .focus_group()
-            .w_full()
-            .radius(t.radius.lg)
-            .fill(c.surface)
-            .border(1.0, c.border_subtle)
-            .clip_rounded(t.radius.lg)
-            .child(header);
+        // ---- table grid (header, filter row, body, footer) ----
+        let mut grid = col().key(format!("{}-grid", self.key)).w_full().child(header);
         if let Some(fr) = filter_row {
-            table_col = table_col.child(fr);
+            grid = grid.child(fr);
         }
-        table_col = table_col.child(body);
+        grid = grid.child(body);
 
         if show_footer {
             let mut foot = row()
@@ -552,8 +578,28 @@ impl<'a> Table<'a> {
                 }
                 foot = foot.child(align_cell(cell, column.align));
             }
-            table_col = table_col.child(foot);
+            grid = grid.child(foot);
         }
+
+        let mut table_col = col()
+            .key(self.key)
+            .role("grid")
+            .focus_group()
+            .w_full()
+            .radius(t.radius.lg)
+            .fill(c.surface)
+            .border(1.0, c.border_subtle)
+            .clip_rounded(t.radius.lg);
+        table_col = match scroll_min_width {
+            Some(min_w) => table_col.child(
+                crate::primitives::ScrollArea::horizontal()
+                    .key(format!("{}-scroll", self.key))
+                    .child(col().w_full().min_w(min_w).child(grid))
+                    .build(t)
+                    .w_full(),
+            ),
+            None => table_col.child(grid),
+        };
 
         if self.pagination {
             let start = if filtered_total == 0 { 0 } else { page * page_size + 1 };

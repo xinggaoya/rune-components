@@ -333,6 +333,7 @@ pub(super) struct CalendarActions {
     pub(super) pick: DateActionFn,
     pub(super) toggle_view: ActionFn,
     pub(super) pick_view: ViewPickFn,
+    pub(super) clear: TxHandler,
 }
 
 impl CalendarActions {
@@ -378,7 +379,7 @@ impl CalendarActions {
                 tx.instant();
             });
         });
-        let v = lens;
+        let v = lens.clone();
         let pick_view = Rc::new(move |value: i32, acts: &mut Acts| {
             let v = v.clone();
             acts.press_tx(move |s: &mut S, tx: &mut Tx| {
@@ -386,7 +387,12 @@ impl CalendarActions {
                 tx.instant();
             });
         });
-        CalendarActions { prev, next, pick, toggle_view, pick_view }
+        let c = lens;
+        let clear = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            c(s).clear();
+            tx.instant();
+        });
+        CalendarActions { prev, next, pick, toggle_view, pick_view, clear }
     }
 }
 

@@ -21,9 +21,9 @@
 - `crates/rune-tokens/` — `Theme`（Palette / Typography / Radius / Spacing / Elevation / Motion / Metrics / Labels），内置 Aurora Light / Dark、`from_palette`、`from_kit`（feature = "kit"）
 - `crates/rune-icons/` — 101 个 16px 描边图标（`ALL` / `by_name` / `IconRegistry`）
 - `crates/rune-components/` — 原语与全部组件，按域拆模块：`input/`、`choice/`、`form/`、`display/`、`navigation/`、`overlay/`、`primitives/` 及顶层 `button`、`layout`、`charts`、`heavy` 等
-- `examples/gallery/` — 组件画廊（14 页面 × 明暗主题、40 个无头场景）；`scripts/*.json` 为 15 条交互回归脚本
+- `examples/gallery/` — 组件画廊（14 页面 × 明暗主题、40 个无头场景）；`scripts/*.json` 为 16 条交互回归脚本
 - `examples/web-preview/` — Web 端启动预览示例（`rune-web-preview`，`cdylib` + `wasm-bindgen(start)` 入口；`web/index.html` 加载页）
-- `website/` — 零依赖静态官网，无构建步骤；`data/components.js` 组件清单（127 项 / 10 分类），`assets/` 为 Gallery 快照白名单副本
+- `website/` — 零依赖静态官网，无构建步骤；`data/components.js` 组件清单（128 项 / 10 分类），`assets/` 为 Gallery 快照白名单副本
 - `scripts/check.sh` — 统一质量门禁；`scripts/web-preview.mjs` — 构建 wasm 预览并本地静态服务
 - `docs/` — `component-library-design.md`（设计规范）、`maintenance-plan.md`（维护流程、DoD、发布与 Rune 升级 SOP）
 - `.github/workflows/ci.yml` — Windows + Git Bash 上运行 `scripts/check.sh`

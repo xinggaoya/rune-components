@@ -3,17 +3,25 @@ use super::*;
 
 pub(super) type CloseFactory = Rc<dyn Fn() -> TxHandler>;
 
-pub(super) fn trigger_box(t: &Theme, key: &str, disabled: bool) -> El {
+pub(super) fn trigger_box(t: &Theme, key: &str, disabled: bool, size: ControlSize) -> El {
     row()
         .key(key)
         .w_full()
-        .h(t.field_height(ControlSize::Regular))
-        .px(t.field_padding_x(ControlSize::Regular))
+        .h(t.field_height(size))
+        .px(t.field_padding_x(size))
         .gap(8.0)
         .items_center()
-        .radius(t.control_radius(ControlSize::Regular))
+        .radius(t.control_radius(size))
         .fill(t.colors.surface)
         .border(1.0, if disabled { t.colors.border_disabled } else { t.colors.border })
+}
+
+pub(super) fn trigger_font(t: &Theme, size: ControlSize) -> rune::TextStyle {
+    match size {
+        ControlSize::Mini | ControlSize::Small => t.typography.small,
+        ControlSize::Regular => t.typography.ui,
+        ControlSize::Large | ControlSize::ExtraLarge => t.typography.body,
+    }
 }
 
 /// Popup date picker built on [`Calendar`].
@@ -38,12 +46,13 @@ pub struct DatePicker<'a> {
     pub(super) width: Option<f32>,
     pub(super) placement: Placement,
     pub(super) disabled: bool,
+    pub(super) size: ControlSize,
     pub(super) disabled_dates: Option<Rc<dyn Fn(Date) -> bool>>,
     pub(super) actions: Option<CalendarActions>,
     pub(super) on_toggle: Option<ActionFn>,
     pub(super) on_close: Option<CloseFactory>,
     pub(super) on_select: Option<DateFactory>,
-    pub(super) on_clear: Option<ActionFn>,
+    pub(super) on_clear: Option<CloseFactory>,
 }
 
 impl<'a> DatePicker<'a> {
@@ -58,6 +67,7 @@ impl<'a> DatePicker<'a> {
             width: None,
             placement: Placement::BottomStart,
             disabled: false,
+            size: ControlSize::Regular,
             disabled_dates: None,
             actions: None,
             on_toggle: None,
@@ -89,6 +99,12 @@ impl<'a> DatePicker<'a> {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Trigger height, padding and corner radius (default [`ControlSize::Regular`]).
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -139,12 +155,13 @@ impl<'a> DatePicker<'a> {
         self
     }
 
-    /// Shows a clear button in the trigger while a date is selected.
+    /// Shows a clear button (`{key}-clear`) in the trigger while a date is selected. Pressing it
+    /// clears the bound [`CalendarState`] first, then calls this callback.
     pub fn on_clear<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
         let f = Rc::new(f);
-        self.on_clear = Some(Rc::new(move |acts: &mut Acts| {
+        self.on_clear = Some(Rc::new(move || {
             let f = f.clone();
-            acts.press(move |s: &mut S| f(s));
+            TxHandler::new(move |s: &mut S, _: &mut Tx| f(s))
         }));
         self
     }
@@ -157,19 +174,15 @@ impl<'a> DatePicker<'a> {
             Some(date) => (date.label_with(&t.labels), if self.disabled { c.text_disabled } else { c.text }),
             None => (placeholder, if self.disabled { c.text_disabled } else { c.text_subtle }),
         };
-        let mut visual = trigger_box(t, "trigger-box", self.disabled);
+        let mut visual = trigger_box(t, "trigger-box", self.disabled, self.size);
         if !self.disabled {
             visual = visual.hover_border(c.border_strong);
         }
         visual = visual
-            .child(text(label_text).key("value").font(t.typography.ui).color(ink).grow(1.0).truncate());
+            .child(text(label_text).key("value").font(trigger_font(t, self.size)).color(ink).grow(1.0).truncate());
         if selected.is_some() && self.on_clear.is_some() && !self.disabled {
-            let mut acts = Acts::new();
-            if let Some(clear) = &self.on_clear {
-                clear(&mut acts);
-            }
             let x = row()
-                .key("clear")
+                .key(format!("{}-clear", self.key))
                 .role("button")
                 .label(t.labels.clear.clone())
                 .size(20.0, 20.0)
@@ -177,7 +190,14 @@ impl<'a> DatePicker<'a> {
                 .radius(t.radius.sm)
                 .hover_fill(c.surface_hover)
                 .child(glyph(&rune_icons::X, 11.0, c.text_muted));
-            visual = visual.child(acts.apply(x.focusable(true).press_on_return(), true));
+            let mut clear_btn = x.focusable(true).press_on_return();
+            if let Some(actions) = &self.actions {
+                clear_btn = clear_btn.chain_on_press(actions.clear.clone());
+            }
+            if let Some(clear) = &self.on_clear {
+                clear_btn = clear_btn.chain_on_press(clear());
+            }
+            visual = visual.child(clear_btn);
         }
         visual = visual.child(glyph(&rune_icons::CALENDAR, 14.0, if self.disabled { c.text_disabled } else { c.text_subtle }));
 
@@ -230,5 +250,50 @@ impl<'a> DatePicker<'a> {
             pop = pop.on_close_handler(close);
         }
         pop.transition(rune::Transition::scale(0.97)).build(layer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+    use crate::primitives::OverlayHost;
+
+    struct PickerState {
+        cal: CalendarState,
+        open: bool,
+        cleared: usize,
+    }
+
+    fn picker_view(s: &PickerState, _: &mut Cx<PickerState>) -> El {
+        let t = Theme::dark();
+        let mut layer = Vec::new();
+        let picker = DatePicker::new("due", &s.cal, Date { year: 2026, month: 12, day: 28 })
+            .size(ControlSize::Small)
+            .label("Due date")
+            .open(s.open)
+            .on_state(|s: &mut PickerState| &mut s.cal)
+            .on_toggle(|s: &mut PickerState| s.open = !s.open)
+            .on_close(|s: &mut PickerState| s.open = false)
+            .on_clear(|s: &mut PickerState| s.cleared += 1)
+            .build(&t, &mut layer);
+        let root = col().key("root").w_full().h_full().padding(20.0).child(picker);
+        OverlayHost::new(root).overlays(layer).build()
+    }
+
+    #[test]
+    fn date_picker_clear_clears_calendar_state_and_uses_requested_size() {
+        let today = Date { year: 2026, month: 12, day: 28 };
+        let mut cal = CalendarState::new(today);
+        cal.select(today);
+        let mut rt = Runtime::new(PickerState { cal, open: false, cleared: 0 }, picker_view, (360.0, 200.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let trigger = rt.presented("due-trigger").expect("date trigger");
+        assert!((trigger.0[3] - Theme::dark().field_height(ControlSize::Small)).abs() < 0.6, "trigger height follows size: {trigger:?}");
+        rt.click("due-clear");
+        rt.frame(2.0 / 60.0);
+        assert!(rt.state.cal.selected().is_none(), "clear button also clears CalendarState");
+        assert_eq!(rt.state.cleared, 1, "app on_clear callback still runs");
     }
 }

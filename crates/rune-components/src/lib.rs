@@ -167,6 +167,7 @@ pub use input::FindBar;
 pub use input::MaskedInput;
 pub use input::MentionItem;
 pub use input::Mentions;
+pub use input::MonthField;
 pub use input::MonthPicker;
 pub use input::MonthPickerState;
 pub use input::NumberInput;

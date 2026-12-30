@@ -185,6 +185,24 @@ impl ListItem {
         self.row = self.row.disabled(disabled);
         self
     }
+
+    /// Makes the row pressable (same as [`ListRow::on_press`]).
+    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.row = self.row.on_press(f);
+        self
+    }
+
+    /// Press handler that also receives [`Tx`] (same as [`ListRow::on_press_tx`]).
+    pub fn on_press_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        self.row = self.row.on_press_tx(f);
+        self
+    }
+
+    /// Static display row that is not focusable or pressable.
+    pub fn interactive(mut self, interactive: bool) -> Self {
+        self.row = self.row.interactive(interactive);
+        self
+    }
 }
 
 /// Keyed selectable list with an empty state.
@@ -301,5 +319,35 @@ impl List {
             list = list.key(key);
         }
         list
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    struct ListState {
+        picked: Option<String>,
+    }
+
+    fn list_view(_s: &ListState, _: &mut Cx<ListState>) -> El {
+        let t = Theme::dark();
+        List::new([
+            ListItem::new("design", "Design")
+                .description("8 files")
+                .on_press(|s: &mut ListState| s.picked = Some("design".to_owned())),
+            ListItem::new("eng", "Engineering").on_press(|s: &mut ListState| s.picked = Some("eng".to_owned())),
+        ])
+        .build(&t)
+    }
+
+    #[test]
+    fn list_item_on_press_fires_without_list_on_select() {
+        let mut rt = Runtime::new(ListState { picked: None }, list_view, (320.0, 160.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("eng");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.picked.as_deref(), Some("eng"));
     }
 }

@@ -8,6 +8,11 @@
 
 ### Added
 
+- **Table 横向滚动**：`Table` 默认启用内置横向滚动（`.horizontal_scroll(bool)` / `.min_width(f32)`）；固定列宽总和 + 未设宽列的最小宽度会自动换算为内容最小宽度，外层用 `ScrollArea::horizontal` 包裹 `{key}-grid`（视口 `{key}-scroll`、滚动条 `{key}-scrollbar-x`），宽表不再被 `clip_rounded` 裁掉右侧列，分页保持在卡片内不随内容横向滚走。
+- **MonthField**：新增表单式月份选择组件（触发器 + Popover + `MonthPicker`），支持 `.label` / `.placeholder` / `.width` / `.size(ControlSize)` / `.disabled` / `.placement` / `.on_state` / `.on_toggle` / `.on_close` / `.on_select` / `.on_clear`，打开时自动把 `MonthPickerState.year` 同步为已选年份，选月后自动关闭（`.close_on_select(bool)`），清除按钮 key 为 `{key}-clear`。
+- **Labels 中文本地化**：`Labels::zh_cn()` 一键提供全部内置简体中文文案（含月份 / 星期 / 日期模板、时间上午下午、表单校验与无障碍名称）；新增 `select_month` 文案字段。
+- **日期/时间选择器增强**：`DatePicker` / `DateRangePicker` / `DateTimePicker` / `TimePicker` 新增 `.size(ControlSize)`（触发器高度、内边距、圆角、字号随尺寸变化）；`DateRangePicker` / `DateTimePicker` / `TimePicker` 新增 `.on_clear(...)` 与清除按钮。
+- **Badge / ListItem 可点击**：`Badge` 新增 `.on_press(...)` / `.on_press_tx(...)`（可聚焦按钮语义与悬停 / 按压反馈）；`ListItem` 新增 `.on_press(...)` / `.on_press_tx(...)` / `.interactive(bool)`。
 - **Progress / Spinner / Skeleton**：`Spinner` 与 `Button` 等组件的加载图标改为持续旋转（`LoopSpec::rotation(0.85)`，Reduce Motion 下保持旋转）；不确定态 `Progress` 改为 36% 宽的亮色滑块在轨道内往复滑动（`LoopSpec::slide(1.35)`，裁切在圆角轨道内）；`Skeleton` / `SkeletonGroup` 增加 42% 宽的柔光扫过动效（`LoopSpec::slide(1.5)`），`SkeletonGroup` 文本行复用 `Skeleton` 组件。
 - **Slider**：悬停或拖动时在滑块上方显示当前数值气泡（`Live` 0.1s ease-out 淡入），拖动过程中跨重建保持显示；禁用时不显示。
 - **TimelineEditor**：标尺支持点击或拖动 seek（`on_seek` 接收秒数，实时更新播放头并显示圆点手柄）。
@@ -46,6 +51,9 @@
 
 ### Fixed
 
+- **DatePicker / DateRangePicker / DateTimePicker 清除**：`on_clear` 现在会同步清空绑定的 `CalendarState`（选中日期与区间两端），再执行应用回调；清除按钮 key 统一为 `{key}-clear`（不再使用裸 `clear`）。
+- **MonthPicker**：上一年 / 下一年按钮的无障碍名称改用 `labels.prev_year` / `labels.next_year`（此前误用月份文案）。
+- **Gallery / 文档**：`inputs-extra` 页新增 `MonthField` story 与 `month-field.json` 交互脚本；组件目录增至 128 项、脚本 16 条；README 补充 `Labels::zh_cn()` 与 wasm32 release 构建提示。
 - **交互与无障碍缺陷**：HoverCard 补全关闭延迟与悬停桥接；DataGrid 搜索变化重置分页并修复隐藏列导出判定；Table 筛选提示、EventCalendar 事件日期 key 与 `+N more` 本地化；List / Tree / TreeTable 选中与键盘焦点状态；Calendar 不可用日期保留语义；Select / Combobox 无结果与激活项无障碍描述；QRCode 补齐字节流终止符与字节对齐（修复静区/容量边界）；Switch / Avatar / QRCode 对比度；CodeEditor 折叠后行号隐藏；TagsInput 粘贴拆分与重复校验；Sheet 拖拽释放后按档位回调。
 
 - **图标**：`rune-icons` 的 `ALL` 补全缺失的 35 个图标（共 101 个），`by_name` / `IconRegistry` 现可查找全部图标。
