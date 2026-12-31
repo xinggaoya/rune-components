@@ -79,6 +79,7 @@
 - **Gallery Inputs+ 页面横向溢出**：`columns` 布局助手术改为可换行，Month & year pickers 改为整行布局、Calendar 与 Date & time pickers 并排、Cascader / Tree select / Mentions 改为三列自动换行，窄窗口下面板不再超出窗口被裁切。
 - **Select 下拉滚动条遮挡**：Select / MultiSelect / Combobox 选项列表右侧预留滚动条槽位，overlay 滚动条不再覆盖选中行高亮与勾选标记。
 - **Select 清除按钮常显**：仅在有值且触发器悬停或键盘聚焦时显示清除按钮（替换箭头），空闲状态只显示箭头。
+- **表格文字可选复制**：`Table` 的表头、文本单元格与页脚聚合文字接入 Rune 文本选择；网格根节点为同一 `selection_group`，拖拽可跨单元格、跨行选择，`Ctrl/Cmd+C` 按单元格制表符、行换行复制。`Badge` / `Tag` 的只读标签文字同样可选，因此表格里 `TableCell::el` 传入的徽章也能复制。
 - **ScatterChart 宽度塌陷**：根容器补上 `.w_full()`，修复默认列布局下散点图绘制宽度退化。
 - **Combobox 交互**：修复点击输入框被遮罩拦截 / 关闭并吞掉外部点击的问题。
 - **重复 key 与过时状态**：移除 `Button` / `IconButton` / `Link` 根节点固定的 `surface` key 与 `Kbd` 固定的 `kbd` key，未显式指定 key 的相邻按钮 / 键帽不再触发重复 key 警告；`LoadingOverlay` 的 `delay_ms` 延迟显示已在实现中存在，README 边界说明同步修正、组件说明移除 partial 标注；MultiSelect 不再硬编码英文摘要。

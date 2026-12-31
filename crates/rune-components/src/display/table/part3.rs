@@ -131,6 +131,52 @@ mod tests {
     }
 
     #[test]
+    fn table_text_is_selectable_and_copies_as_rows_and_cells() {
+        use crate::Badge;
+        use rune::{Cx, Env, Runtime};
+
+        struct TableCase;
+
+        fn table_view(_: &TableCase, _: &mut Cx<TableCase>) -> El {
+            let t = Theme::dark();
+            let columns = vec![
+                TableColumn::new("name", "姓名").width(110.0),
+                TableColumn::new("id", "身份证号码").width(190.0),
+                TableColumn::new("kind", "险种").width(90.0),
+            ];
+            let rows = vec![
+                TableRow::new(
+                    "a",
+                    vec![
+                        TableCell::text("张三"),
+                        TableCell::text("45042319961108062X"),
+                        TableCell::el(Badge::new("养老").build(&t)),
+                    ],
+                ),
+                TableRow::new(
+                    "b",
+                    vec![
+                        TableCell::text("李四"),
+                        TableCell::text("450423199503124418"),
+                        TableCell::el(Badge::new("失业").build(&t)),
+                    ],
+                ),
+            ];
+            col().key("root").w_full().h_full().padding(16.0).child(Table::new("sel", columns, rows).build(&t))
+        }
+
+        let mut rt = Runtime::new(TableCase, table_view, (800.0, 400.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.update(|_, tx| tx.select_all_text("sel-grid"));
+        rt.frame(1.0 / 60.0);
+        assert_eq!(
+            rt.selected_text().as_deref(),
+            Some("姓名\t身份证号码\t险种\n张三\t45042319961108062X\t养老\n李四\t450423199503124418\t失业"),
+            "表头、文本单元与徽章文字应可整体选中，并按单元格制表符 / 行换行复制"
+        );
+    }
+
+    #[test]
     fn wide_tables_scroll_horizontally_inside_their_card() {
         use rune::{Cx, Env, Runtime};
 
