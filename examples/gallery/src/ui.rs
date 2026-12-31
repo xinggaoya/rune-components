@@ -37,9 +37,10 @@ pub fn sample(t: &Theme, label: &str, child: El) -> El {
     col().gap(6.0).items_start().child(text(label.to_owned()).font(t.typography.caption).color(t.colors.text_subtle)).child(child)
 }
 
-/// Two equal-width columns.
+/// Two equal-width columns that stack onto separate rows when their content no longer fits the
+/// available width side by side.
 pub fn columns(left: El, right: El) -> El {
-    row().w_full().gap(16.0).items_start().child(left.grow(1.0)).child(right.grow(1.0))
+    row().w_full().gap(16.0).items_start().flex_wrap().child(left.grow(1.0)).child(right.grow(1.0))
 }
 
 pub fn slug(s: &str) -> String {

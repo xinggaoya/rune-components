@@ -4,4 +4,4 @@ mod misc;
 mod tabs;
 
 pub use misc::{Breadcrumb, Pagination, Sidebar, SidebarItem, Sidenav, StepItem, Steps};
-pub use tabs::{TabItem, TabStrip, Tabs};
+pub use tabs::{TabItem, TabJustify, TabPlacement, TabStrip, TabTrigger, TabVariant, Tabs};

@@ -3,7 +3,7 @@
 //!
 //! Components only read `&Theme`. Build a custom theme from three seed colours with
 //! [`Theme::from_palette`], start from [`Theme::light`] / [`Theme::dark`], or import an existing
-//! `rune-kit` look with [`Theme::from_kit`] (feature `kit`).
+//! `rune-kit` look with `Theme::from_kit` (feature `kit`).
 
 mod color;
 mod labels;

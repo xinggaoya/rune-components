@@ -95,11 +95,16 @@ impl SegmentedControl {
             .fill(c.surface_sunken)
             .border(1.0, c.border_subtle);
 
+        let key_prefix = self.key.clone();
         for (i, option) in self.options.iter().enumerate() {
             let selected = self.selected == Some(i);
             let selected_fill = if t.dark { c.surface_active } else { c.surface_raised };
+            let item_key = match &key_prefix {
+                Some(key) => format!("{key}-segment-{i}"),
+                None => format!("segment-{i}"),
+            };
             let mut segment = row()
-                .key(format!("segment-{i}"))
+                .key(item_key)
                 .h(height - 4.0)
                 .px(if stretch { 6.0 } else { 12.0 })
                 .center()

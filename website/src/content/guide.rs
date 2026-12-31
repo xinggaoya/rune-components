@@ -60,9 +60,9 @@ use rune_components::tokens::{PaletteSeed, Radius};
 use rune_components::Theme;
 
 let mut t = Theme::from_palette(PaletteSeed {
-    bg: rune::hex("#0e1017").unwrap(),
-    fg: rune::hex("#edeff8").unwrap(),
-    accent: rune::hex("#6d5ef0").unwrap(),
+    bg: rune::hex("#080a10").unwrap(),
+    fg: rune::hex("#edeff7").unwrap(),
+    accent: rune::hex("#5662ee").unwrap(),
 });
 t.radius = Radius { xs: 4.0, sm: 6.0, md: 8.0, lg: 12.0, xl: 16.0 };
 t.labels.close = "关闭".into();          // 内建文案全部可覆盖

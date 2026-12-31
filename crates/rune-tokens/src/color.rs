@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn dark_palette_keeps_text_readable() {
-        let p = Palette::derive(seed("#0e1017", "#edeff8", "#6d5ef0"));
+        let p = Palette::derive(seed("#080a10", "#edeff7", "#5662ee"));
         // Elevated surfaces get lighter on dark backgrounds.
         assert!(p.canvas.luminance() < p.surface.luminance());
         assert!(p.surface.luminance() < p.surface_raised.luminance());
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn light_palette_keeps_text_readable() {
-        let p = Palette::derive(seed("#f3f4f9", "#161925", "#5b53e8"));
+        let p = Palette::derive(seed("#f8f9fd", "#101221", "#4f5bf0"));
         // Surfaces are lighter than the page on light backgrounds.
         assert!(p.canvas.luminance() < p.surface.luminance());
         assert!(p.text.contrast(p.surface) >= 7.0);

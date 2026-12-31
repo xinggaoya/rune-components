@@ -147,9 +147,9 @@ use rune_components::tokens::PaletteSeed;
 let t = Theme::dark(); // 或 Theme::light()
 
 let mut t = Theme::from_palette(PaletteSeed {
-    bg: rune::hex("#0e1017").unwrap(),
-    fg: rune::hex("#edeff8").unwrap(),
-    accent: rune::hex("#6d5ef0").unwrap(),
+    bg: rune::hex("#080a10").unwrap(),
+    fg: rune::hex("#edeff7").unwrap(),
+    accent: rune::hex("#5662ee").unwrap(),
 });
 t.radius.lg = 12.0;
 t.labels.close = "关闭".into(); // 所有内建文案都可通过 Labels 覆盖
@@ -216,21 +216,21 @@ node scripts/website.mjs       # 构建官网 wasm 并在 http://127.0.0.1:4173/
 
 ## 全部组件
 
-以下清单与官网组件目录 `website/src/catalog/`（128 项 / 10 分类）一致，由 `cargo test -p rune-website` 校验。
+以下清单与官网组件目录 `website/src/catalog/`（143 项 / 10 分类）一致，由 `cargo test -p rune-website` 校验。
 
-**Foundation（基础与主题）**：`Theme`、`Icon / IconRegistry`（101 个图标）、`AspectRatio`、`VisuallyHidden`（`visually_hidden` / `sr_only`）、`FocusScope`、`OverlayHost`（`overlay_root`）、`Presence`、`ScrollArea`（内置 overlay 滚动条、`key`、`on_scroll` 滚动观察）、`Collapse`、`Stack / Cluster / Center`。
+**Foundation（基础与主题）**：`Theme`、`Icon / IconRegistry`（101 个图标）、`AspectRatio`、`VisuallyHidden`（`visually_hidden` / `sr_only`）、`FocusScope`、`OverlayHost`（`overlay_root`）、`Presence`、`ScrollArea`（内置 overlay 滚动条、`key`、`on_scroll` 滚动观察）、`Collapse`、`Stack / Cluster / Center`、`Space`（横 / 纵向等距）、`Flex`（方向 / 换行 / 主交轴对齐）、`ConfigProvider`（语言包 / 圆角 / 字号 / 尺寸覆盖预设）。
 
-**Actions（操作）**：`Button`（Primary/Secondary/Soft/Outline/Ghost/Danger/Link × 5 尺寸，icon、loading、disabled、shortcut、按压缩放）、`IconButton`、`Link`、`SegmentedControl`、`ToggleGroup`、`ButtonGroup`、`SplitButton`、`CopyButton`（复制后图标交叉淡入为对勾）。
+**Actions（操作）**：`Button`（Primary/Secondary/Soft/Outline/Ghost/Danger/Link × 5 尺寸，icon、loading、disabled、shortcut、按压缩放）、`IconButton`、`Link`、`SegmentedControl`、`ToggleGroup`、`ButtonGroup`、`SplitButton`、`CopyButton`（复制后图标交叉淡入为对勾）、`FloatButton`（四角停靠浮动按钮，圆形 / 胶囊、`scroll_to` 回顶）。
 
 **Forms & Inputs（表单与输入）**：`Form / FormItem / FormList`、`FormState / Rule`（required / min_len / max_len / email / url / min / max / same_as / pattern / custom + `.message()`）、`FieldError`、`FieldValue`、`FormActions`、`ValidateOn`；`TextInput`（leading / trailing / clearable / copyable 复制反馈 / show_count / max_len / invalid / read_only / secure）、`TextArea`（rows / max_rows / show_count / copyable）、`NumberInput`（min / max / step / precision / 步进按钮 / 拖拽 scrub）、`PasswordInput`（显隐切换 + 四段强度条）、`SearchInput`（清除 + 快捷键键帽）、`MaskedInput`（模板掩码 + `apply_mask`）、`OTPInput`（分段取码 + 完成回调）、`TagsInput`（回车 / 逗号提交、粘贴拆分、去重、退格删除末项、上限）、`Checkbox / CheckboxGroup`（indeterminate、select_all、勾选标记缩放过渡）、`RadioGroup`（选中圆点过渡）、`Switch`（滑块弹簧位移）、`Slider / RangeSlider`（show_ticks 刻度、marks 标注、min_gap；Slider 悬停 / 拖动数值气泡）、`Rating`（半星、清除）、`ColorPicker`（HSV 区域、色相 / 透明度滑条、Hex、预设）、`Transfer`（双栏搜索、全选半选、批量移动、禁用项）、`ShortcutRecorder`（快捷键录制与冲突校验）、`FindBar`（查找条，Esc 关闭 / Enter 下一项 / Shift+Enter 上一项）、`Upload`（拖拽区 + 文件列表进度 / 重试 / 删除 + `.pick()` 系统文件选择器 + 数量 / 大小校验）、`Mentions`（@ 提及 + `mention_query`）。
 
-**Selectors & Date/Time（选择器与日期时间）**：`Select` / `MultiSelect` / `Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动；统一支持 `.size(ControlSize)` 与 `.loading(bool)`，`Select` 支持 `.clearable(true)` + `.on_clear(…)` 清除按钮，`MultiSelect` 多选摘要走 `Labels::multi_selected_summary` / `Labels::zh_cn()`）、`Cascader`（`.searchable(&TextEdit)` + `.on_search_edit(…)` 路径搜索、`ArrowDown` 进入结果与 Enter 选中、`.size`、清空触发 `on_change`）、`TreeSelect`、`Calendar`（日 / 月 / 年三视图；方向键 / Home / End / PageUp / PageDown 跨月键盘导航、禁用日期自动跳过、单一 Tab 停靠点）、`DatePicker` / `DateRangePicker` / `DateTimePicker`（禁用日期、月 / 年切换、`size(ControlSize)`、`on_clear` 同时清空 `CalendarState` 与清除按钮 key `{key}-clear`，共享日历键盘导航）、`TimePicker`（12 小时制 1–12 + AM/PM 三列、`size` / `on_clear`、列内方向键聚焦组）、`MonthPicker`、`MonthField`（表单式月份选择：触发器 + Popover + 月份网格，打开同步选中值年份、选月自动关闭、清空与 `size`）、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
+**Selectors & Date/Time（选择器与日期时间）**：`Popselect`（弹出单选列表）、`Select` / `MultiSelect` / `Combobox`（选项分组 `SelectOption::group`、长列表虚拟滚动、方向键 / Home / End / Enter 高亮与滚动；统一支持 `.size(ControlSize)` 与 `.loading(bool)`，`Select` 支持 `.clearable(true)` + `.on_clear(…)` 清除按钮，`MultiSelect` 多选摘要走 `Labels::multi_selected_summary` / `Labels::zh_cn()`）、`Cascader`（`.searchable(&TextEdit)` + `.on_search_edit(…)` 路径搜索、`ArrowDown` 进入结果与 Enter 选中、`.size`、清空触发 `on_change`）、`TreeSelect`、`Calendar`（日 / 月 / 年三视图；方向键 / Home / End / PageUp / PageDown 跨月键盘导航、禁用日期自动跳过、单一 Tab 停靠点）、`DatePicker` / `DateRangePicker` / `DateTimePicker`（禁用日期、月 / 年切换、`size(ControlSize)`、`on_clear` 同时清空 `CalendarState` 与清除按钮 key `{key}-clear`，共享日历键盘导航）、`TimePicker`（12 小时制 1–12 + AM/PM 三列、`size` / `on_clear`、列内方向键聚焦组）、`MonthPicker`、`MonthField`（表单式月份选择：触发器 + Popover + 月份网格，打开同步选中值年份、选月自动关闭、清空与 `size`）、`YearPicker`（含 `Date` / `DateRange` / `TimeValue` / `apply_mask` 等纯函数）。
 
-**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`（`Badge::on_press` / `on_press_tx` 可点击徽章）、`Divider`、`List / ListRow`（`ListItem::on_press` / `on_press_tx` / `interactive`）、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择、内置横向滚动 `horizontal_scroll` / `min_width`，固定列宽自动计算最小内容宽度与 `{key}-scroll` / `{key}-scrollbar-x`）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`（`.cover()` / `.stretch()` / `.fit(SurfaceFit)`、固定宽高比 `.aspect_ratio(f32)`、`.caption(…)` 说明文字、加载骨架与失败重试）、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组；Tree 支持 Right 展开 / 进入首个子节点、Left 折叠 / 回到父节点）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`（字节模式、ECC L/M/Q/H、版本 1–40 自动选版与 mask 评分）、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`（标题、列表 / GFM 任务列表、引用、表格、代码块、行内样式、独立图片 figure 与行内图片、删除线、自动链接、脚注；不渲染原始 HTML）、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）。
+**Display（展示）**：`Card`、`Alert / Callout`（进出场过渡）、`Badge / Tag`（`Badge::on_press` / `on_press_tx` 可点击徽章）、`Divider`、`List / ListRow`（`ListItem::on_press` / `on_press_tx` / `interactive`）、`Empty`、`Progress / ProgressCircle`（不确定态滑动段）、`Spinner`（旋转）、`Skeleton / SkeletonGroup`（柔光扫过）、`Accordion`、`Table`（排序、筛选行 `TableFilter`、分组折叠 `group_by`、分页、页脚聚合 `TableAggregate`、密度、行选择、内置横向滚动 `horizontal_scroll` / `min_width`，固定列宽自动计算最小内容宽度与 `{key}-scroll` / `{key}-scrollbar-x`）、`Avatar / AvatarGroup`、`Statistic`、`Result`、`Descriptions`、`Timeline`、`Kbd / Keybind`、`Image`（`.cover()` / `.stretch()` / `.fit(SurfaceFit)`、固定宽高比 `.aspect_ratio(f32)`、`.caption(…)` 说明文字、加载骨架与失败重试）、`VirtualList / VirtualGrid`（变高列表、稳定 key）、`Tree / TreeTable`（树语义、层级、方向键焦点组；Tree 支持 Right 展开 / 进入首个子节点、Left 折叠 / 回到父节点）、`Carousel`（指示点宽度过渡、键盘切换、`CarouselAutoplay` 自动播放助手）、`QRCode`（字节模式、ECC L/M/Q/H、版本 1–40 自动选版与 mask 评分）、`Watermark`（可配置平铺）、`CodeBlock`（行号同步滚动）、`Markdown`（标题、列表 / GFM 任务列表、引用、表格、代码块、行内样式、独立图片 figure 与行内图片、删除线、自动链接、脚注；不渲染原始 HTML）、`DataGrid`（类型化列、快速搜索、单列 / 多列排序、聚合、分页 / 服务端分页、多选、列宽拖拽、列设置、列重排、左右冻结列、TSV/CSV 导出、内联编辑）、`Ellipsis`（单行 / 多行省略与提示、外部展开）、`Typography`（`Title` H1–H6 / `Text` / `Paragraph` / `Blockquote`）、`GradientText`、`NumberAnimation`（数值变化纵向滚动）、`Marquee`（无缝循环跑马灯）、`Time`（日期 / 时间 / 相对日展示与模式格式化）、`Countdown / CountdownState`（AppSpec::poll 驱动的实时倒计时）、`Equation`（分式 / 根号 / 上下标 / 希腊字母的 TeX 子集原生排版）、`InfiniteScroll`（触底加载滚动视口）。
 
-**Navigation（导航）**：`Tabs / TabStrip`（图标、计数、可关闭、拖拽重排、溢出横向滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单，`ArrowRight` 进入子菜单 / `ArrowLeft` 返回父项）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
+**Navigation（导航）**：`Tabs / TabStrip`（Line / Bar / Card / Segment 四形态、Top / Bottom / Left / Right 位置、ControlSize 尺寸、图标、计数、可关闭、可新增、悬停切换、对齐分布、拖拽重排、溢出滚动）、`Menu / MenuItem`（分组、分隔、复选、危险项、快捷键、子菜单，`ArrowRight` 进入子菜单 / `ArrowLeft` 返回父项）、`Dropdown`、`ContextMenu`、`Breadcrumb`、`Pagination`、`Steps`、`Sidebar / Sidenav`（折叠宽度弹簧）、`CommandPalette`（搜索、分组、方向键、回车执行）、`Menubar`、`Anchor / TOC`。
 
-**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`（拖拽手柄与档位吸附）、`Popconfirm`、`HoverCard`（打开 / 关闭延迟与悬停桥接）、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`（`.delay_ms(ms)` 延迟显示，避免短暂加载闪烁）、`Tooltip`、`Popover`。
+**Feedback & Overlays（反馈与浮层）**：`Dialog`（modal / 焦点圈闭 / focus_return / 缩放过渡）、`ConfirmDialog`、`Drawer`（四边滑入）、`Sheet`（拖拽手柄与档位吸附）、`Popconfirm`、`HoverCard`（打开 / 关闭延迟与悬停桥接）、`Toast / ToastRegion`（进度条 + `Timeout` 自动消失助手）、`Notification / NotificationRegion`、`Tour`、`LoadingOverlay`（`.delay_ms(ms)` 延迟显示，避免短暂加载闪烁）、`Tooltip`、`Popover`、`LoadingBar`（顶部细加载条，确定 / 不确定）。
 
 **Layout（应用布局）**：`AppShell`、`Titlebar`、`Toolbar`、`Page`、`SplitView`（可拖拽分栏）、`Sticky`、`BackTop`（`scroll_to(key)` 平滑回顶，配合 `ScrollArea::on_scroll` 观察显隐）、`NavigationStack / MasterDetail`。
 
@@ -294,6 +294,9 @@ cargo run -p rune-gallery -- --scene navigation \
 | `form-errors.json` / `form-fill.json` | forms | 空提交校验（3 项必填 + 错误汇总）、填写后提交成功 + Toast |
 | `form-widgets.json` | forms | FormList 增删行、表单内 Select、Reset |
 | `navigation.json` | navigation | Tabs 切换 / 关闭 / 恢复、Accordion 展开、Table 排序与行选择 |
+| `tabs-variants.json` | navigation | Tabs Bar / Card 形态切换、Left 位置切换与新增标签 |
+| `popselect.json` | selects | Popselect 打开面板、选择选项并关闭 |
+| `display-additions.json` | display | NumberAnimation 数值变化、Countdown 重启、排版 / 公式 / 无限滚动面板渲染 |
 | `overlay-dialog.json` / `overlay-popover.json` / `overlay-dropdown.json` | overlays | Dialog 输入确认、Popover 应用、Dropdown 选菜单项 |
 | `transfer.json` | inputs-extra | Transfer 勾选并移动到右栏、计数更新 |
 | `month-field.json` | inputs-extra | MonthField 打开弹层、选择月份并自动关闭 |

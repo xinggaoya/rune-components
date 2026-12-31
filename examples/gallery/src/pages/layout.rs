@@ -3,8 +3,9 @@
 
 use rune::{El, col, el, row, text};
 use rune_components::{
-    Anchor, AnchorItem, Breadcrumb, MasterDetail, Menubar, MenubarMenu, MenuItem, NavigationStack, Pagination, SplitView, StepItem, Steps, Table,
-    TableAggregate, TableAlign, TableColumn, TableFilter, TableRow, TabItem, Tabs, Theme,
+    Anchor, AnchorItem, Breadcrumb, FloatButton, MasterDetail, Menubar, MenubarMenu, MenuItem, NavigationStack,
+    Pagination, SplitView, StepItem, Steps, Table, TableAggregate, TableAlign, TableColumn, TableFilter, TableRow,
+    TabItem, Tabs, Theme,
 };
 
 use crate::state::{MEMBERS, State};
@@ -34,6 +35,13 @@ fn toc() -> Vec<AnchorItem> {
 
 pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
     let x = &s.extra;
+
+    // ---- floating action button ----
+    FloatButton::new("layout-fab", &rune_icons::PLUS)
+        .label("New")
+        .tooltip("Create item")
+        .on_press(|s: &mut State, _| s.last_action = "Floating action".to_owned())
+        .build(t, layer);
 
     // ---- menubar overlay ----
     let menubar = Menubar::new("app-menu", menus())

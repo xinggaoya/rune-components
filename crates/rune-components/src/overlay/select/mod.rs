@@ -60,6 +60,15 @@ impl SelectOption {
     pub fn label(&self) -> &str {
         &self.label
     }
+
+    /// Secondary description text, if any.
+    pub fn desc(&self) -> Option<&str> {
+        self.description.as_deref()
+    }
+
+    pub fn is_disabled(&self) -> bool {
+        self.disabled
+    }
 }
 
 impl From<&str> for SelectOption {
@@ -164,6 +173,10 @@ fn panel(t: &Theme, width: Option<f32>) -> El {
 }
 
 const VIRTUAL_THRESHOLD: usize = 48;
+
+/// Right padding that keeps option rows clear of the overlay scrollbar (8 pt track + 2 pt inset)
+/// so the thumb never covers row highlights or the selected checkmark.
+const LIST_SCROLL_GUTTER: f32 = 10.0;
 
 /// Options matching `query`, keeping a group heading only when at least one option below it matches.
 fn visible_options(options: &[SelectOption], query: &str) -> Vec<SelectOption> {
@@ -302,7 +315,7 @@ fn options_panel(
             .font(t.typography.small)
             .color(c.text_subtle)
             .padding(10.0);
-        let list = col().key("options").role("listbox").w_full().padding(2.0).child(empty);
+        let list = col().key("options").role("listbox").w_full().padding(2.0).pr(LIST_SCROLL_GUTTER).child(empty);
         return ScrollArea::vertical().key(format!("{key}-list")).child(list).build(t).w_full().max_h(max_height);
     }
     let active_key = active.map(|value| format!("option-{}", key_slug(value)));
@@ -319,6 +332,7 @@ fn options_panel(
             .key("options")
             .role("listbox")
             .w_full()
+            .pr(LIST_SCROLL_GUTTER)
             .virtual_rows_erased(
                 rows_build.len(),
                 row_height,
@@ -341,7 +355,8 @@ fn options_panel(
             .focus_group_wrap(true)
             .gap(2.0)
             .w_full()
-            .padding(2.0);
+            .padding(2.0)
+            .pr(LIST_SCROLL_GUTTER);
         if let Some(active_key) = &active_key {
             list = list.active_descendant(active_key.clone());
         }

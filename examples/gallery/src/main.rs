@@ -15,7 +15,7 @@ mod state;
 mod ui;
 mod view;
 
-use rune::AppSpec;
+use rune::{AppSpec, Tx};
 use state::{Page, State};
 
 fn scene(page: Page, dark: bool) -> impl Fn(&mut State) {
@@ -109,8 +109,18 @@ fn main() {
             ("advanced-light", |s| scene(Page::Advanced, false)(s)),
         ],
         min_size: Some((960.0, 640.0)),
+        poll: Some(poll),
         ..AppSpec::new("Rune Components", (1280.0, 860.0), State::default, view::view)
     });
+}
+
+fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
+    s.extra.now = now;
+    if !s.extra.countdown_armed {
+        s.extra.countdown.start(now, std::time::Duration::from_secs(90));
+        s.extra.countdown_armed = true;
+    }
+    s.extra.countdown.poll(now, tx)
 }
 
 #[cfg(test)]

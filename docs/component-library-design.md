@@ -211,7 +211,7 @@ Dialog::new("invite", "Invite teammate")
 
 ```rust
 let mut t = Theme::from_palette(PaletteSeed {
-    bg: hex("#0e1017"), fg: hex("#edeff8"), accent: hex("#6d5ef0"),
+    bg: hex("#080a10"), fg: hex("#edeff7"), accent: hex("#5662ee"),
 });
 t.radius = Radius { xs: 4.0, sm: 6.0, md: 10.0, lg: 12.0, xl: 16.0 };
 t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
@@ -259,6 +259,9 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 | `ScrollArea` | 统一滚动条样式与边缘渐隐 | 滚动条样式 token | P0 |
 | `Collapse` | 高度过渡容器 | spring token | P0 |
 | `Stack` / `Cluster` / `Center` | 常用 Flex 布局助手 | 轻封装 `row/col` | P0 |
+| `Space` / `Flex` | 等距布局与声明式单轴弹性容器（方向、换行、间距、主 / 交轴对齐） | 轻封装 `row/col` | P1 |
+| `InfiniteScroll` | 触底加载滚动视口（阈值触发 `on_load`、加载页脚与结束文案） | 滚动观察 | P2 |
+| `ConfigProvider` | 应用级配置预设：语言包、圆角、字号与尺寸覆盖合并为主题 | 纯配置 | P1 |
 | `AspectRatio` | 固定宽高比容器 | — | P1 |
 | `Affix` / `Sticky` | 吸顶/吸底 | 滚动观察 | P2 |
 
@@ -272,6 +275,7 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 | `ToggleGroup` / `SegmentedControl` | 分段选择 / 开关组（单选、多选、图标） | 受控选中索引 | P0 |
 | `ButtonGroup` / `SplitButton` | 按钮组 / 带下拉的主按钮 | 受控 open | P1 |
 | `CopyButton` | 复制并短暂确认 | `CopyButtonState` | P1 |
+| `FloatButton` | 四角浮动操作按钮（圆形 / 胶囊、按压回调或 `scroll_to` 回顶） | 可见性开关 | P2 |
 | `BackTop` | 回到顶部 | 滚动阈值 | P2 |
 
 ### 5.3 表单与输入（Forms & Inputs）
@@ -292,6 +296,7 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 | `Slider` / `RangeSlider` | 单值/区间滑块，刻度、标记 | 受控数值 | P0 |
 | `Rating` | 星级评分，支持半星、清除 | 受控数值 | P1 |
 | `Select` / `MultiSelect` | 下拉选择：搜索、分组、清空、禁用项、虚拟化 | `SelectState` | P0 |
+| `Popselect` | 弹出单选面板（Popover 承载选项列表：选中标记、说明、分组） | 受控 open | P1 |
 | `Combobox` / `Autocomplete` | 可输入筛选、异步选项、自由输入 | `ComboboxState` | P0 |
 | `TagsInput` | 多值标签输入（回车/粘贴拆分、校验） | 标签集合 | P1 |
 | `ColorPicker` | HSV/Hex/RGB 编辑、预设色板、吸管 | `ColorPickerState` | P1 |
@@ -336,6 +341,14 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 | `Watermark` | 水印覆盖层 | — | P2 |
 | `CodeBlock` | 语法高亮代码块（可复制、行号） | 高亮服务 | P2 |
 | `Markdown` | Markdown 渲染（GFM 表格、代码高亮、可选 Mermaid/数学） | 渲染缓存 | P2 |
+| `Ellipsis` | 单行 / 多行省略文本、悬停提示与外部展开 | 受控 `expanded` | P1 |
+| `Typography` | 排印组件：`Title` H1–H6、`Text`、`Paragraph`、`Blockquote` | 纯展示 | P1 |
+| `GradientText` | 线性渐变文字（角度与色标可配） | 纯展示 | P2 |
+| `NumberAnimation` | 数值展示与变化纵向滚动（千分位、精度、前后缀） | 纯展示 | P2 |
+| `Marquee` | 无缝循环跑马灯（方向、时长、间距） | 共享时钟循环 | P2 |
+| `Time` | 日期 / 时间 / 相对日展示与模式格式化 | 纯展示 | P1 |
+| `Countdown` / `CountdownState` | 实时倒计时（`AppSpec::poll` 驱动、暂停 / 继续 / 重启） | `CountdownState` | P2 |
+| `Equation` | 原生数学排版（TeX 子集：分式、根号、上下标、希腊字母） | 纯展示 | P2 |
 | `DataGrid` | 声明式数据表格 v2（见第 7 节） | `DataGridState` | P2 |
 | `DiffView` | 文本差异视图（unified/split） | `DiffState` | P3 |
 | `AnsiLog` | 终端日志（ANSI、过滤、搜索） | `AnsiLogState` | P3 |
@@ -344,7 +357,7 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 
 | 组件 | 职责 | 状态 / 关键点 | 阶段 |
 |---|---|---|---|
-| `Tabs` / `TabStrip` | 标签页：关闭、拖拽重排、溢出、图标 | 受控激活值 | P0 |
+| `Tabs` / `TabStrip` | 标签页：Line / Bar / Card / Segment 四形态、四向位置、尺寸、增删、悬停切换、拖拽重排、溢出、图标 | 受控激活值 | P0 |
 | `Menu` | 垂直/水平/内嵌/折叠菜单、子菜单、复选与单选项 | `MenuState` | P0 |
 | `Dropdown` | 下拉菜单触发器（对齐、定位、点外关闭） | 受控 open | P0 |
 | `ContextMenu` | 右键菜单（坐标锚定、子菜单） | 请求状态 | P0 |
@@ -367,6 +380,7 @@ t.metrics.button.regular = ButtonMetrics { height: 32.0, padding_x: 14.0, .. };
 | `Toast` / `ToastStack` | 轻提示：队列、计时进度、hover/focus 暂停、动作按钮 | `ToastStackState` | P0 |
 | `Tooltip` | 悬停/聚焦提示（12 向定位、延迟、快捷键展示） | 悬停状态 | P0 |
 | `Popover` | 锚定浮层（12 向、点击外部关闭、Esc、受控） | 受控 open | P0 |
+| `LoadingBar` | 顶部细加载条（确定进度 / 不确定循环） | 进度值 | P2 |
 | `HoverCard` | 悬停卡片（延迟、富内容） | 悬停状态 | P1 |
 | `AlertDialog` / `ConfirmDialog` | 确认对话框（危险操作、无取消） | 受控 open | P1 |
 | `Drawer` | 抽屉（左/右/上/下、尺寸、遮罩） | 受控 open | P1 |

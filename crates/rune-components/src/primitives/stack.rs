@@ -3,7 +3,7 @@
 use rune::{El, col};
 use rune_tokens::Spacing;
 
-/// Cross-axis alignment of a [`Stack`] or [`Cluster`].
+/// Cross-axis alignment of a [`Stack`] or [`Cluster`](crate::Cluster).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ItemsAlign {
     #[default]

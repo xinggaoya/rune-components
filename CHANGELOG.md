@@ -10,6 +10,8 @@
 
 ### Added
 
+- **Naive UI 对齐补充**：新增 `Ellipsis`（单行 / 多行省略、提示、外部展开）、`Typography`（`Title` H1–H6 / `Text` / `Paragraph` / `Blockquote`）、`GradientText`（线性渐变文字）、`NumberAnimation`（数值变化纵向滚动与千分位格式化）、`Marquee`（无缝循环跑马灯）、`LoadingBar`（顶部细加载条）、`FloatButton`（四角浮动操作按钮）、`Popselect`（弹出单选面板）、`Space` / `Flex`（声明式布局容器）与 `ConfigProvider`（语言包 / 圆角 / 字号 / 尺寸覆盖预设）。
+- **Naive UI 对齐补充（续）**：新增 `Time`（本地化日期 / 时间、相对日与自定义模式）、`Countdown / CountdownState`（`AppSpec::poll` 驱动的实时倒计时、暂停 / 继续 / 重启）、`Equation`（TeX 子集原生数学排版：分式、根号、上下标、希腊字母与常用运算符）与 `InfiniteScroll`（距底阈值触发 `on_load`、加载页脚与结束文案）；`Labels` 新增 `yesterday / tomorrow / days_ago / in_days`。
 - **Menu 子菜单键盘导航**：`Menu` 子菜单支持 `ArrowRight` 打开并聚焦首个子项、`ArrowLeft` 关闭并回焦父项，与鼠标悬停展开共存；子菜单面板记录父项关联以正确归还焦点。
 - **Charts 全类型悬停与缩放平移**：`PieChart / DonutChart`（按角度与半径命中扇区）、`ScatterChart`（最近数据点标记）、`RadarChart`（顶点标记）、`Heatmap`（单元格高亮）、`Gauge`（中心读数提示）与 `Sparkline`（悬停圆点与数值提示）接管悬停高亮与浮层 tooltip（`Live` 同帧更新不触发重建）；`LineChart / AreaChart / BarChart` 新增 `.zoom(f32)` / `.pan(f32)` 类别窗口切片并与悬停索引同步。
 - **Markdown 扩展**：`MarkdownOptions` 新增 `tasks / images / strikethrough / footnotes`（默认开启）；支持 GFM 任务列表 `- [ ]` / `- [x]`（checkbox 语义）、独立图片行渲染为 `figure` 与行内图片、`~~删除线~~`、`<https://…>` 自动链接，以及 `[^id]` 脚注定义 / 引用区块。
@@ -45,6 +47,8 @@
 
 ### Changed
 
+- **Tabs 重构**：按 Naive UI Tabs 重做为多形态标签条 —— 新增 `TabVariant`（`Line` 默认下划线 / `Bar` 粗指示条 / `Card` 卡片 / `Segment` 分段器）、`TabPlacement`（`Top / Bottom / Left / Right`）、`TabTrigger`（`Click / Hover`）、`TabJustify` 与 `.size(ControlSize)` / `.closable(bool)` / `.addable(bool)` / `.on_add(...)`；纵向位置使用纵向方向键并与纵向拖拽重排配合，关闭与新增按钮纳入独立 Tab 焦点顺序；`SegmentedControl` 设置 key 后子项键带前缀。原 `on_select` / `on_close` / `on_reorder` / `stretch` / `reorderable` / `scrollable` 用法兼容。
+- **默认主题配色**：内置 Aurora Light / Dark 更新为更现代的 Iris 鸢尾靛蓝方案（Light 主色 `#4f5bf0`、Dark 主色 `#5662ee`），表面层级改为带冷调的近白与深墨底色，正文 / 弱文本 / 强调文字 / 实心按钮文字对比度均达阈值；补充内置主题对比度单测。
 - **悬停反馈提速**：`hover_motion` / `hover_motion_within` 的进入改为即时（`Anim::INSTANT`），移出淡出从 100ms 缩短到 50ms；列表、表格、菜单、选择器等连续划过多个选项时选中/悬停样式立即出现，不再拖尾。
 - **Dialog 视口适配**：面板宽高受窗口约束（`.max_w_full()` / `.max_h_full()`），内容超出时仅滚动 body（`{key}-body` 滚动区与滚动条），标题栏与底部操作区始终留在窗口内；内容较短时仍按内容高度自适应。
 - **Combobox 非阻塞外部点击**：弹层移除默认全屏遮罩，改用 `on_any_press_handler` 判定面板外点击并关闭；点击输入框保持展开并聚焦，面板外点击事件仍穿透到下层控件。
@@ -72,6 +76,9 @@
 
 ### Fixed
 
+- **Gallery Inputs+ 页面横向溢出**：`columns` 布局助手术改为可换行，Month & year pickers 改为整行布局、Calendar 与 Date & time pickers 并排、Cascader / Tree select / Mentions 改为三列自动换行，窄窗口下面板不再超出窗口被裁切。
+- **Select 下拉滚动条遮挡**：Select / MultiSelect / Combobox 选项列表右侧预留滚动条槽位，overlay 滚动条不再覆盖选中行高亮与勾选标记。
+- **Select 清除按钮常显**：仅在有值且触发器悬停或键盘聚焦时显示清除按钮（替换箭头），空闲状态只显示箭头。
 - **ScatterChart 宽度塌陷**：根容器补上 `.w_full()`，修复默认列布局下散点图绘制宽度退化。
 - **Combobox 交互**：修复点击输入框被遮罩拦截 / 关闭并吞掉外部点击的问题。
 - **重复 key 与过时状态**：移除 `Button` / `IconButton` / `Link` 根节点固定的 `surface` key 与 `Kbd` 固定的 `kbd` key，未显式指定 key 的相邻按钮 / 键帽不再触发重复 key 警告；`LoadingOverlay` 的 `delay_ms` 延迟显示已在实现中存在，README 边界说明同步修正、组件说明移除 partial 标注；MultiSelect 不再硬编码英文摘要。

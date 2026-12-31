@@ -36,7 +36,7 @@ impl Default for MarkdownOptions {
 
 /// Renders a practical Markdown subset: ATX headings, paragraphs, bullet/ordered lists,
 /// blockquotes, horizontal rules, fenced code blocks, GFM tables and inline `code`, **bold**,
-/// *italic* and [links](url).
+/// *italic* and `[links](url)`.
 ///
 /// ```ignore
 /// Markdown::new(s.readme.clone()).build(&theme)

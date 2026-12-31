@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "t": 0.2,
+      "type": "tap",
+      "key": "popselect-trigger"
+    },
+    {
+      "t": 0.4,
+      "type": "tap",
+      "key": "sort-popselect-option-popular"
+    }
+  ]
+}

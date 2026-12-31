@@ -1,5 +1,8 @@
 //! Single-select dropdown.
 
+use std::cell::Cell;
+use std::collections::HashMap;
+
 use super::*;
 
 /// Single-select dropdown with optional search, disabled options and keyboard support.
@@ -14,6 +17,31 @@ use super::*;
 ///     .on_choose(|s: &mut App, value, _: &mut Tx| { s.priority = value.to_owned(); s.priority_open = false; })
 ///     .build(&theme, &mut layer);
 /// ```
+#[derive(Default)]
+struct ClearVisibility {
+    entries: HashMap<String, Rc<ClearState>>,
+}
+
+/// Per-select hover / focus flags so the clear button only shows while the trigger is hovered or
+/// focused (instead of occupying the trigger permanently).
+#[derive(Default)]
+struct ClearState {
+    hovered: Cell<bool>,
+    focused: Cell<bool>,
+}
+
+impl ClearState {
+    fn visible(&self) -> bool {
+        self.hovered.get() || self.focused.get()
+    }
+}
+
+fn clear_state(key: &str) -> Rc<ClearState> {
+    let slot = rune::runtime_slot(ClearVisibility::default, None);
+    let mut store = slot.borrow_mut();
+    store.entries.entry(key.to_owned()).or_insert_with(|| Rc::new(ClearState::default())).clone()
+}
+
 pub struct Select<'a> {
     key: String,
     options: Vec<SelectOption>,
@@ -204,7 +232,29 @@ impl<'a> Select<'a> {
         }
         trigger_visual = trigger_visual
             .child(el().grow(1.0).min_w(0.0).child(text(label_text).font(trigger_font(t, self.size)).color(label_ink).truncate()));
-        if self.clearable && selected_label.is_some() && !blocked {
+        let can_clear = self.clearable && selected_label.is_some() && !blocked;
+        let clear_visible = if can_clear {
+            let state = clear_state(&self.key);
+            let hover_flag = state.clone();
+            let focus_flag = state.clone();
+            trigger_visual = trigger_visual
+                .on_hover_change_any(move |inside, tx| {
+                    if hover_flag.hovered.replace(inside) == inside {
+                        tx.live_only();
+                    }
+                })
+                .on_focus_change_any(move |focused, tx| {
+                    if focus_flag.focused.replace(focused) == focused {
+                        tx.live_only();
+                    }
+                });
+            state.visible()
+        } else {
+            false
+        };
+        if self.loading {
+            trigger_visual = trigger_visual.child(crate::style::spinner(icon_side, c.text_subtle));
+        } else if clear_visible {
             let mut clear_acts = Acts::new();
             if let Some(clear) = &self.clear_act {
                 clear(&mut clear_acts);
@@ -221,9 +271,6 @@ impl<'a> Select<'a> {
                 .child(glyph(&rune_icons::X, 11.0, c.text_muted));
             let x = hover_motion(x);
             trigger_visual = trigger_visual.child(clear_acts.apply(x.focusable(true).press_on_return(), true));
-        }
-        if self.loading {
-            trigger_visual = trigger_visual.child(crate::style::spinner(icon_side, c.text_subtle));
         } else {
             trigger_visual = trigger_visual.child(chevron(t, self.open, self.disabled, self.size));
         }
@@ -334,11 +381,30 @@ mod tests {
             (trigger.0[3] - Theme::dark().field_height(ControlSize::Small)).abs() < 0.6,
             "trigger height follows size: {trigger:?}"
         );
-        rt.click("pick-clear");
+        assert!(
+            !rt.elements().into_iter().any(|e| e.key.as_deref() == Some("pick-clear")),
+            "clear button stays hidden while the trigger is idle"
+        );
+        let cx = trigger.0[0] + trigger.0[2] * 0.5;
+        let cy = trigger.0[1] + trigger.0[3] * 0.5;
+        rt.pointer_move(cx, cy);
         rt.frame(2.0 / 60.0);
+        rt.frame(3.0 / 60.0);
+        assert!(
+            rt.elements().into_iter().any(|e| e.key.as_deref() == Some("pick-clear")),
+            "hovering the trigger reveals the clear button"
+        );
+        rt.click("pick-clear");
+        for i in 4..=12 {
+            rt.frame(i as f64 / 60.0);
+        }
         assert_eq!(rt.state.selected, None);
         assert_eq!(rt.state.cleared, 1);
         assert!(!rt.state.open, "clearing does not toggle the dropdown");
+        assert!(
+            !rt.elements().into_iter().any(|e| e.key.as_deref() == Some("pick-clear")),
+            "clear button hides again once the value is cleared"
+        );
 
         let mut loading = Runtime::new(
             PickState { selected: Some("a".to_owned()), cleared: 0, open: false, loading: true },

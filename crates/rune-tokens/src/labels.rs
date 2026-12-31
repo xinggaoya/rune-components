@@ -62,6 +62,12 @@ pub struct Labels {
     pub search_placeholder: String,
     pub filter_placeholder: String,
     pub today: String,
+    pub yesterday: String,
+    pub tomorrow: String,
+    /// Template for past relative dates; `{n}` is replaced with the day count.
+    pub days_ago: String,
+    /// Template for future relative dates; `{n}` is replaced with the day count.
+    pub in_days: String,
     pub back_to_top: String,
     /// Accessible name of a split-view divider.
     pub resize_panes: String,
@@ -292,6 +298,10 @@ impl Labels {
         l.search_placeholder = s("搜索…");
         l.filter_placeholder = s("筛选…");
         l.today = s("今天");
+        l.yesterday = s("昨天");
+        l.tomorrow = s("明天");
+        l.days_ago = s("{n} 天前");
+        l.in_days = s("{n} 天后");
         l.back_to_top = s("回到顶部");
         l.resize_panes = s("调整分栏宽度");
         l.drop_files = s("将文件拖到此处");
@@ -491,6 +501,10 @@ impl Default for Labels {
             search_placeholder: s("Search…"),
             filter_placeholder: s("Filter…"),
             today: s("Today"),
+            yesterday: s("Yesterday"),
+            tomorrow: s("Tomorrow"),
+            days_ago: s("{n} days ago"),
+            in_days: s("In {n} days"),
             back_to_top: s("Back to top"),
             resize_panes: s("Resize panes"),
             drop_files: s("Drop files here"),

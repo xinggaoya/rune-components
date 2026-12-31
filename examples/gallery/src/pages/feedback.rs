@@ -4,7 +4,7 @@
 use rune::{El, col, row, text};
 use rune_components::{
     Button, ButtonVariant, CommandItem, CommandPalette, ConfirmDialog, Drawer, DrawerSide, HoverCard, IconButton,
-    LoadingOverlay, Notification, NotificationRegion, Popconfirm, Sheet, Theme, ToastRegion, Tour,
+    LoadingBar, LoadingOverlay, Notification, NotificationRegion, Popconfirm, Sheet, Theme, ToastRegion, Tour,
 };
 use rune_icons as ic;
 use rune_tokens::Tone;
@@ -16,6 +16,8 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
     let x = &s.extra;
 
     // ---- overlay mounts ----
+    LoadingBar::new("feedback-loading").progress(0.62).visible(x.loading_bar).build(t, layer);
+
     ConfirmDialog::new("remove-member", "Remove member?")
         .description("Maya will lose access to this workspace and its projects.")
         .confirm_label("Remove")
@@ -115,6 +117,7 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
                     Button::new("Tour").variant(ButtonVariant::Secondary).on_press(|s: &mut State| { s.extra.tour_open = true; s.extra.tour_step = 0; }).build(t).key("btn-tour"),
                     Button::new("Command palette").variant(ButtonVariant::Soft).on_press(|s: &mut State| { s.extra.palette_open = true; s.extra.palette_query.clear(); s.extra.palette_active = None; }).build(t).key("btn-palette"),
                     Button::new(if x.loading { "Stop loading" } else { "Loading overlay" }).variant(ButtonVariant::Secondary).on_press(|s: &mut State| s.extra.loading = !s.extra.loading).build(t).key("btn-loading"),
+                    Button::new(if x.loading_bar { "Hide loading bar" } else { "Show loading bar" }).variant(ButtonVariant::Secondary).on_press(|s: &mut State| s.extra.loading_bar = !s.extra.loading_bar).build(t).key("btn-loading-bar"),
                     Button::new(if x.notify_on { "Hide notification" } else { "Show notification" }).variant(ButtonVariant::Secondary).on_press(|s: &mut State| s.extra.notify_on = !s.extra.notify_on).build(t).key("btn-notify"),
                 ]),
                 text(format!("Last action: {}", s.last_action)).font(t.typography.small).color(t.colors.text_muted).key("feedback-last"),

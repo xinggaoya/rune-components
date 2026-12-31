@@ -2,8 +2,8 @@
 
 use rune::{El, col, el, row, text};
 use rune_components::{
-    Accordion, AccordionItem, Badge, Button, ButtonVariant, Empty, SortDirection, TabItem, Table, TableAlign,
-    TableCell, TableColumn, TableRow, Tabs, Theme,
+    Accordion, AccordionItem, Badge, Button, ButtonVariant, Empty, SegmentedControl, SortDirection, TabItem,
+    TabPlacement, TabVariant, Table, TableAlign, TableCell, TableColumn, TableRow, Tabs, Theme,
 };
 use rune_icons as ic;
 use rune_tokens::{ControlSize, Tone};
@@ -30,44 +30,74 @@ pub fn view(s: &State, t: &Theme) -> El {
 }
 
 fn tabs(s: &State, t: &Theme) -> El {
+    let variant = match s.tab_variant {
+        1 => TabVariant::Bar,
+        2 => TabVariant::Card,
+        3 => TabVariant::Segment,
+        _ => TabVariant::Line,
+    };
+    let placement = if variant == TabVariant::Segment {
+        TabPlacement::Top
+    } else {
+        match s.tab_placement {
+            1 => TabPlacement::Bottom,
+            2 => TabPlacement::Left,
+            3 => TabPlacement::Right,
+            _ => TabPlacement::Top,
+        }
+    };
+
     let items: Vec<TabItem> = s
         .tabs
         .iter()
         .map(|(id, label)| {
-            let mut item = TabItem::new(*id, *label);
-            match *id {
+            let mut item = TabItem::new(id.clone(), label.clone());
+            match id.as_str() {
                 "overview" => item = item.icon(&ic::LAYOUT_GRID),
                 "members" => item = item.count(MEMBERS.len().to_string()),
-                "settings" => item = item.closable(true),
-                _ => {}
+                _ => item = item.closable(true),
             }
             item
         })
         .collect();
     let strip = Tabs::new("workspace", items, Some(s.tab.as_str()))
+        .variant(variant)
+        .placement(placement)
+        .addable(true)
         .on_select(|s: &mut State, id, _| s.tab = id.to_owned())
         .on_close(|s: &mut State, id, _| {
-            s.tabs.retain(|(tid, _)| *tid != id);
+            s.tabs.retain(|(tid, _)| tid != id);
             if s.tab == id {
-                s.tab = s.tabs.first().map(|(tid, _)| (*tid).to_owned()).unwrap_or_default();
+                s.tab = s.tabs.first().map(|(tid, _)| tid.clone()).unwrap_or_default();
             }
+        })
+        .on_add(|s: &mut State, _| {
+            s.tab_seq += 1;
+            let id = format!("notes-{}", s.tab_seq);
+            let label = format!("Notes {}", s.tab_seq);
+            s.tabs.push((id.clone(), label));
+            s.tab = id;
         })
         .build(t)
         .key("workspace-tabs");
 
     let body = match s.tab.as_str() {
-        "members" => "Members can be invited from the Forms page.",
-        "settings" => "Workspace settings apply to every project.",
-        _ => "Overview of the workspace: projects, activity and recent files.",
+        "members" => "Members can be invited from the Forms page.".to_owned(),
+        "settings" => "Workspace settings apply to every project.".to_owned(),
+        other if other.starts_with("notes-") => format!("Draft notes for {other} appear here."),
+        _ => "Overview of the workspace: projects, activity and recent files.".to_owned(),
     };
-    let mut content = col().w_full().gap(12.0).pt(12.0).child(
-        el()
-            .w_full()
-            .padding(16.0)
-            .radius(t.radius.lg)
-            .fill(t.colors.surface_sunken)
-            .child(text(body.to_owned()).font(t.typography.small).color(t.colors.text_muted).wrap()),
-    );
+    let card = variant == TabVariant::Card;
+    let mut body_el = el()
+        .w_full()
+        .padding(16.0)
+        .radius(t.radius.lg)
+        .fill(if card { t.colors.surface } else { t.colors.surface_sunken });
+    if card {
+        body_el = body_el.border(1.0, t.colors.border_subtle);
+    }
+    let body_el = body_el.child(text(body).font(t.typography.small).color(t.colors.text_muted).wrap());
+    let mut content = col().grow(1.0).gap(12.0).child(body_el);
     if s.tabs.len() < 3 {
         content = content.child(
             row().items_center().gap(8.0).child(
@@ -75,7 +105,11 @@ fn tabs(s: &State, t: &Theme) -> El {
                     .variant(ButtonVariant::Secondary)
                     .size(ControlSize::Small)
                     .on_press(|s: &mut State| {
-                        s.tabs = vec![("overview", "Overview"), ("members", "Members"), ("settings", "Settings")];
+                        s.tabs = vec![
+                            ("overview".to_owned(), "Overview".to_owned()),
+                            ("members".to_owned(), "Members".to_owned()),
+                            ("settings".to_owned(), "Settings".to_owned()),
+                        ];
                         s.tab = "overview".to_owned();
                     })
                     .build(t)
@@ -83,7 +117,41 @@ fn tabs(s: &State, t: &Theme) -> El {
             ),
         );
     }
-    col().w_full().gap(0.0).child(strip).child(content)
+
+    let mut controls = row().w_full().flex_wrap().gap(12.0).items_center().child(
+        SegmentedControl::new(["Line", "Bar", "Card", "Segment"], Some(s.tab_variant))
+            .key("tab-variant")
+            .on_pick(|s: &mut State, index, _| s.tab_variant = index)
+            .build(t),
+    );
+    if variant != TabVariant::Segment {
+        controls = controls.child(
+            SegmentedControl::new(["Top", "Bottom", "Left", "Right"], Some(s.tab_placement))
+                .key("tab-placement")
+                .on_pick(|s: &mut State, index, _| s.tab_placement = index)
+                .build(t),
+        );
+    }
+
+    let stage = if matches!(placement, TabPlacement::Left | TabPlacement::Right) {
+        let strip_col = col().w(180.0).child(strip);
+        let mut r = row().w_full().gap(16.0).items_start();
+        r = if placement == TabPlacement::Left {
+            r.child(strip_col).child(content)
+        } else {
+            r.child(content).child(strip_col)
+        };
+        r
+    } else {
+        let mut c = col().w_full().gap(8.0);
+        c = if placement == TabPlacement::Bottom {
+            c.child(content).child(strip)
+        } else {
+            c.child(strip).child(content)
+        };
+        c
+    };
+    col().w_full().gap(12.0).child(controls).child(stage)
 }
 
 fn accordion_state(s: &State, t: &Theme) -> El {

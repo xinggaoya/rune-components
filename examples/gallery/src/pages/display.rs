@@ -2,8 +2,10 @@
 
 use rune::{El, col, el, row, text};
 use rune_components::{
-    Alert, Badge, BadgeVariant, Button, ButtonVariant, Callout, Card, Collapse, Divider, Empty, IconButton,
-    IconButtonVariant, List, ListItem, Progress, ProgressCircle, Skeleton, SkeletonGroup, Spinner, Tag, Theme,
+    Alert, Badge, BadgeVariant, Blockquote, Button, ButtonVariant, Callout, Card, Collapse, Countdown, Date, Divider,
+    Ellipsis, Empty, Equation, GradientText, HeadingLevel, IconButton, IconButtonVariant, InfiniteScroll, List,
+    ListItem, Marquee, NumberAnimation, Paragraph, Progress, ProgressCircle, Skeleton, SkeletonGroup, Spinner, Tag,
+    Text, Theme, Time, TimeKind, TimeValue, Title,
 };
 use rune_icons as ic;
 use rune_tokens::{ControlSize, Tone};
@@ -21,6 +23,9 @@ pub fn view(s: &State, t: &Theme) -> El {
             panel(t, "Alerts & callouts", vec![alerts(s, t)]),
             panel(t, "Cards", vec![cards(t)]),
             columns(list(s, t), empty(t)),
+            panel(t, "Typography & motion", vec![typography_demo(s, t)]),
+            panel(t, "Time, countdown & equation", vec![time_equation_demo(s, t)]),
+            panel(t, "Infinite scroll", vec![infinite_scroll_demo(s, t)]),
             panel(t, "Progress & loading", vec![progress(t)]),
             columns(skeletons(t), dividers_and_collapse(s, t)),
         ],
@@ -241,6 +246,133 @@ fn empty(t: &Theme) -> El {
         .description("Try a different search term.")
         .build(t);
     col().grow(1.0).child(panel(t, "Empty states", vec![placeholder, rune_components::Divider::horizontal().build(t), compact]))
+}
+
+fn typography_demo(s: &State, t: &Theme) -> El {
+    let long = "Aurora design tokens keep every surface, border and accent legible across light and dark themes without hand-tuned hex values.";
+    let type_col = col()
+        .grow(1.0)
+        .min_w(260.0)
+        .gap(8.0)
+        .items_start()
+        .child(Title::new("Design with confidence").level(HeadingLevel::H2).build(t))
+        .child(Paragraph::new("Semantic tokens drive typography, spacing and colour across every component.").build(t))
+        .child(
+            row()
+                .gap(12.0)
+                .flex_wrap()
+                .items_center()
+                .child(Text::new("Strong").strong(true).build(t))
+                .child(Text::new("Inline code").code(true).build(t))
+                .child(Text::new("Accent").tone(Tone::Accent).build(t)),
+        )
+        .child(Blockquote::new("Clarity is the presence of intent, not the absence of decoration.").cite("Design principles").build(t));
+    let trunc = col()
+        .w(300.0)
+        .gap(8.0)
+        .items_start()
+        .child(Ellipsis::new(long).tooltip(long).build(t).key("ellipsis-single"))
+        .child(Ellipsis::new(long).lines(2).tooltip(long).build(t).key("ellipsis-multi"));
+    let motion = col()
+        .w(300.0)
+        .gap(10.0)
+        .items_start()
+        .child(GradientText::new("Gradient headline").font(t.typography.title).build(t))
+        .child(
+            row()
+                .gap(12.0)
+                .items_center()
+                .child(NumberAnimation::new("number-anim", s.extra.number_value).prefix("¥").build(t))
+                .child(
+                    Button::new("Add 250")
+                        .variant(ButtonVariant::Secondary)
+                        .size(ControlSize::Small)
+                        .on_press(|s: &mut State| s.extra.number_value += 250.0)
+                        .build(t)
+                        .key("number-bump"),
+                ),
+        );
+    let marquee = Marquee::new("gallery-marquee", |t| {
+        vec![
+            text("Release notes").font(t.typography.small_strong).color(t.colors.text_accent),
+            text("Design tokens").font(t.typography.small_strong).color(t.colors.text_accent),
+            text("Component gallery").font(t.typography.small_strong).color(t.colors.text_accent),
+        ]
+    })
+    .duration(18.0)
+    .gap(36.0)
+    .build(t);
+    col()
+        .w_full()
+        .gap(16.0)
+        .child(row().w_full().gap(24.0).items_start().child(type_col.min_w(260.0)).child(trunc).child(motion))
+        .child(marquee)
+}
+
+fn time_equation_demo(s: &State, t: &Theme) -> El {
+    let today = Date::new(2026, 12, 31).unwrap_or(Date { year: 2026, month: 12, day: 31 });
+    let times = row()
+        .gap(24.0)
+        .flex_wrap()
+        .items_center()
+        .child(Time::new(today).time(TimeValue::new(14, 30)).build(t).key("time-datetime"))
+        .child(Time::new(today).kind(TimeKind::Relative).relative_to(today.add_days(-3)).build(t).key("time-relative"))
+        .child(Time::new(today).format("yyyy-MM-dd").build(t).key("time-format"));
+    let countdown = row()
+        .gap(12.0)
+        .items_center()
+        .child(Countdown::new("countdown-demo", &s.extra.countdown, s.extra.now).tone(Tone::Accent).build(t))
+        .child(
+            Button::new("Restart")
+                .variant(ButtonVariant::Secondary)
+                .size(ControlSize::Small)
+                .on_press(|s: &mut State| {
+                    s.extra.countdown.start(s.extra.now, std::time::Duration::from_secs(90));
+                    s.extra.countdown_armed = true;
+                })
+                .build(t)
+                .key("countdown-restart"),
+        );
+    let equations = col()
+        .gap(8.0)
+        .items_start()
+        .child(Equation::new(r"E = mc^2").build(t).key("equation-inline"))
+        .child(
+            Equation::new(r"\frac{-b \pm \sqrt{b^2 - 4ac}}{2a} + \sum_{i=1}^{n} \alpha_i")
+                .display(true)
+                .build(t)
+                .key("equation-display"),
+        );
+    col().w_full().gap(12.0).child(times).child(countdown).child(equations)
+}
+
+fn infinite_scroll_demo(s: &State, t: &Theme) -> El {
+    let items = (0..s.extra.feed_count)
+        .map(|i| {
+            row()
+                .key(format!("feed-row-{i}"))
+                .w_full()
+                .py(8.0)
+                .px(12.0)
+                .border_sides([0.0, 0.0, 1.0, 0.0], t.colors.border_subtle)
+                .child(text(format!("Activity #{:02}", i + 1)).font(t.typography.small).color(t.colors.text))
+        })
+        .collect::<Vec<_>>();
+    let feed = InfiniteScroll::new("gallery-feed")
+        .height(220.0)
+        .has_more(s.extra.feed_count < 120)
+        .end_label("All caught up")
+        .on_load(|s: &mut State, _| {
+            s.extra.feed_count = (s.extra.feed_count + 30).min(120);
+        })
+        .children(items)
+        .build(t);
+    el()
+        .w_full()
+        .radius(t.radius.lg)
+        .border(1.0, t.colors.border_subtle)
+        .clip_rounded(t.radius.lg)
+        .child(feed)
 }
 
 fn progress(t: &Theme) -> El {

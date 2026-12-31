@@ -90,9 +90,8 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
                     FindBar::new("find", &x.find_edit).matches(x.find_total, x.find_current).on_edit(|s: &mut State| &mut s.extra.find_edit).on_next(|s: &mut State| s.extra.find_current = s.extra.find_current % s.extra.find_total.max(1) + 1).on_prev(|s: &mut State| s.extra.find_current = if s.extra.find_current > 1 { s.extra.find_current - 1 } else { s.extra.find_total }).on_close(|s: &mut State| s.extra.find_total = 0).build(t),
                 ]),
             ),
-            columns(
-                panel(t, "Month & year pickers", vec![
-                    row().gap(16.0).items_start().child(
+            panel(t, "Month & year pickers", vec![
+                row().w_full().gap(24.0).items_start().flex_wrap().child(
                         col().gap(8.0).child(
                             text("Month field").font(t.typography.small_strong).color(t.colors.text),
                         ).child(
@@ -127,8 +126,6 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
                         YearPicker::new("year", &x.year_state, x.year_picked).on_state(|s: &mut State| &mut s.extra.year_state).on_select(|s: &mut State, y, _| s.extra.year_picked = Some(y)).build(t),
                     ),
                 ]),
-                panel(t, "Calendar", vec![Calendar::new("cal", &x.date_cal, Date { year: 2026, month: 12, day: 28 }).on_state(|s: &mut State| &mut s.extra.date_cal).build(t)]),
-            ),
             columns(
                 panel(t, "Date & time pickers", vec![
                     sample(t, "Date picker", DatePicker::new("due", &x.date_cal, Date { year: 2026, month: 12, day: 28 }).label("Due date").open(x.date_open).on_state(|s: &mut State| &mut s.extra.date_cal).on_toggle(|s: &mut State| s.extra.date_open = !s.extra.date_open).on_close(|s: &mut State| s.extra.date_open = false).build(t, layer)),
@@ -136,12 +133,15 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
                     sample(t, "Time picker", TimePicker::new("time", x.time).label("Time").open(x.time_open).on_toggle(|s: &mut State| s.extra.time_open = !s.extra.time_open).on_close(|s: &mut State| s.extra.time_open = false).on_select(|s: &mut State, value, _| { s.extra.time = Some(value); s.extra.time_open = false; }).build(t, layer)),
                     sample(t, "Date & time picker", DateTimePicker::new("dt", &x.dt_cal, Date { year: 2026, month: 12, day: 28 }).label("Starts at").time(x.dt_time).open(x.dt_open).on_state(|s: &mut State| &mut s.extra.dt_cal).on_toggle(|s: &mut State| s.extra.dt_open = !s.extra.dt_open).on_close(|s: &mut State| s.extra.dt_open = false).on_time(|s: &mut State, value, _| s.extra.dt_time = Some(value)).build(t, layer)),
                 ]),
-                panel(t, "Cascader, tree select & mentions", vec![
-                    sample(t, "Cascader", Cascader::new("region", &cascader_options(), &x.cascader).label("Region").open(x.cascader_open).searchable(&x.cascader_search).on_search_edit(|s: &mut State| &mut s.extra.cascader_search).on_state(|s: &mut State| &mut s.extra.cascader).on_toggle(|s: &mut State| s.extra.cascader_open = !s.extra.cascader_open).on_close(|s: &mut State| { s.extra.cascader_open = false; s.extra.cascader_search.clear(); }).on_change(|s: &mut State, path, _| { s.extra.cascader_search.clear(); s.last_action = format!("Region: {}", path.join(" / ")); }).build(t, layer)),
-                    sample(t, "Tree select", TreeSelect::new("category", &tree_nodes(), &x.tree_select).label("Category").open(x.tree_select_open).on_state(|s: &mut State| &mut s.extra.tree_select).on_toggle(|s: &mut State| s.extra.tree_select_open = !s.extra.tree_select_open).on_close(|s: &mut State| s.extra.tree_select_open = false).on_select(|s: &mut State, id, _| { s.extra.tree_select_label = id.to_owned(); }).build(t, layer)),
-                    sample(t, "Mentions", Mentions::new("comment", &x.mention_edit, &mentions()).open(x.mention_open).active(x.mention_active).on_edit(|s: &mut State| &mut s.extra.mention_edit).on_change(|s: &mut State, _| s.extra.mention_open = mention_query(&s.extra.mention_edit.text).is_some()).on_active(|s: &mut State, index, _| s.extra.mention_active = index).on_select(|s: &mut State, _index, _| s.extra.mention_open = false).on_close(|s: &mut State| s.extra.mention_open = false).build(t, layer)),
-                ]),
+                panel(t, "Calendar", vec![Calendar::new("cal", &x.date_cal, Date { year: 2026, month: 12, day: 28 }).on_state(|s: &mut State| &mut s.extra.date_cal).build(t)]),
             ),
+            panel(t, "Cascader, tree select & mentions", vec![
+                row().w_full().gap(16.0).items_start().flex_wrap().children([
+                    sample(t, "Cascader", Cascader::new("region", &cascader_options(), &x.cascader).label("Region").open(x.cascader_open).searchable(&x.cascader_search).on_search_edit(|s: &mut State| &mut s.extra.cascader_search).on_state(|s: &mut State| &mut s.extra.cascader).on_toggle(|s: &mut State| s.extra.cascader_open = !s.extra.cascader_open).on_close(|s: &mut State| { s.extra.cascader_open = false; s.extra.cascader_search.clear(); }).on_change(|s: &mut State, path, _| { s.extra.cascader_search.clear(); s.last_action = format!("Region: {}", path.join(" / ")); }).build(t, layer)).grow(1.0).min_w(220.0),
+                    sample(t, "Tree select", TreeSelect::new("category", &tree_nodes(), &x.tree_select).label("Category").open(x.tree_select_open).on_state(|s: &mut State| &mut s.extra.tree_select).on_toggle(|s: &mut State| s.extra.tree_select_open = !s.extra.tree_select_open).on_close(|s: &mut State| s.extra.tree_select_open = false).on_select(|s: &mut State, id, _| { s.extra.tree_select_label = id.to_owned(); }).build(t, layer)).grow(1.0).min_w(220.0),
+                    sample(t, "Mentions", Mentions::new("comment", &x.mention_edit, &mentions()).open(x.mention_open).active(x.mention_active).on_edit(|s: &mut State| &mut s.extra.mention_edit).on_change(|s: &mut State, _| s.extra.mention_open = mention_query(&s.extra.mention_edit.text).is_some()).on_active(|s: &mut State, index, _| s.extra.mention_active = index).on_select(|s: &mut State, _index, _| s.extra.mention_open = false).on_close(|s: &mut State| s.extra.mention_open = false).build(t, layer)).grow(1.0).min_w(220.0),
+                ]),
+            ]),
             panel(t, "Upload", vec![Upload::new("attachments", &upload_files()).title("Drop files to upload").hint("PNG, PDF, ZIP up to 10 MB").accept(["png", "pdf", "zip", "md"]).on_drop(|s: &mut State, paths, _| { s.last_action = format!("Dropped {} file(s)", paths.len()); }).on_remove(|s: &mut State, id, _| s.last_action = format!("Remove {id}")).on_retry(|s: &mut State, id, _| s.last_action = format!("Retry {id}")).pick().build(t)]),
             caption(t, ""),
         ],

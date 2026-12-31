@@ -2,7 +2,8 @@
 
 use rune::{El, col, el, row, text};
 use rune_components::{
-    Button, ButtonVariant, Center, Cluster, Presence, ScrollArea, Stack, Theme, visually_hidden,
+    Button, ButtonVariant, Center, Cluster, Flex, FlexJustify, ItemsAlign, Presence, ScrollArea, Space, Stack, Theme,
+    visually_hidden,
 };
 use rune_tokens::ControlSize;
 
@@ -27,10 +28,50 @@ pub fn view(s: &State, t: &Theme) -> El {
                 .items_start()
                 .child(center(t).grow(1.0))
                 .child(presence(s, t).grow(1.0)),
+            panel(t, "Space", vec![space_demo(t)]),
+            panel(t, "Flex", vec![flex_demo(t)]),
             panel(t, "ScrollArea", vec![scroll_area(t)]),
             panel(t, "VisuallyHidden", vec![visually_hidden_demo(t)]),
         ],
     )
+}
+
+fn space_demo(t: &Theme) -> El {
+    row()
+        .w_full()
+        .gap(24.0)
+        .flex_wrap()
+        .items_start()
+        .child(
+            Space::horizontal(8.0)
+                .children([boxed(t, "Alpha", t.colors.accent_soft), boxed(t, "Beta", t.colors.surface_sunken), boxed(t, "Gamma", t.colors.surface_sunken)])
+                .build(),
+        )
+        .child(
+            Space::vertical(6.0)
+                .align(ItemsAlign::Start)
+                .children([
+                    text("First row").font(t.typography.small).color(t.colors.text),
+                    text("Second row").font(t.typography.small).color(t.colors.text_muted),
+                    text("Third row").font(t.typography.small).color(t.colors.text_muted),
+                ])
+                .build(),
+        )
+}
+
+fn flex_demo(t: &Theme) -> El {
+    Flex::new()
+        .gap(12.0)
+        .wrap(true)
+        .justify(FlexJustify::Between)
+        .align(ItemsAlign::Center)
+        .children([
+            boxed(t, "Flex A", t.colors.accent_soft),
+            boxed(t, "Flex B", t.colors.surface_sunken),
+            boxed(t, "Flex C", t.colors.surface_sunken),
+        ])
+        .build()
+        .w_full()
 }
 
 fn boxed(t: &Theme, label: &str, tint: rune::Color) -> El {

@@ -1,4 +1,4 @@
-//! Component catalog shown on the website: 128 items across 10 categories, plus query helpers.
+//! Component catalog shown on the website: 143 items across 10 categories, plus query helpers.
 //! Keep this list in sync with README.md — the unit tests below check both sides.
 
 mod part1;
@@ -82,10 +82,10 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn catalog_has_ten_categories_and_128_items() {
+    fn catalog_has_ten_categories_and_143_items() {
         let cats: Vec<&Category> = categories().collect();
         assert_eq!(cats.len(), 10);
-        assert_eq!(total(), 128);
+        assert_eq!(total(), 143);
         assert_eq!(VERSION, "0.3.0");
         for c in cats {
             assert!(!c.items.is_empty(), "category {} is empty", c.id);

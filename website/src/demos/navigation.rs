@@ -2,8 +2,8 @@
 
 use rune::{El, Tx, col, el, row, text};
 use rune_components::{
-    Breadcrumb, Button, ButtonVariant, Dropdown, MenuItem, Pagination, StepItem, Steps, TabItem,
-    Tabs, Theme,
+    Breadcrumb, Button, ButtonVariant, Dropdown, MenuItem, Pagination, SegmentedControl, StepItem, Steps,
+    TabItem, TabVariant, Tabs, Theme,
 };
 use rune_icons as ic;
 use rune_tokens::ControlSize;
@@ -12,6 +12,9 @@ use crate::state::SiteState;
 use crate::ui::demo_card;
 
 const TABS_CODE: &str = r#"Tabs::new("workspace", items, Some(s.tab.as_str()))
+    .variant(TabVariant::Card) // Line · Bar · Card · Segment
+    .placement(TabPlacement::Top) // Top · Bottom · Left · Right
+    .size(ControlSize::Regular)
     .on_select(|s: &mut State, id, _| s.tab = id.to_owned())
     .build(&theme)"#;
 
@@ -52,12 +55,19 @@ fn readout(t: &Theme, key: &'static str, message: String) -> El {
 }
 
 pub fn tabs(s: &SiteState, t: &Theme) -> Vec<El> {
+    let variant = match s.demo.tab_variant {
+        1 => TabVariant::Bar,
+        2 => TabVariant::Card,
+        3 => TabVariant::Segment,
+        _ => TabVariant::Line,
+    };
     let items = vec![
         TabItem::new("overview", "概览").icon(&ic::LAYOUT_GRID),
         TabItem::new("members", "成员").count("3"),
         TabItem::new("settings", "设置"),
     ];
     let strip = Tabs::new("demo-tabs", items, Some(s.demo.tab.as_str()))
+        .variant(variant)
         .on_select(|s: &mut SiteState, id, _| s.demo.tab = id.to_owned())
         .build(t)
         .key("demo-tabs");
@@ -66,23 +76,31 @@ pub fn tabs(s: &SiteState, t: &Theme) -> Vec<El> {
         "settings" => "工作区设置对所有项目生效。",
         _ => "工作区概览：项目、动态与最近文件。",
     };
+    let card = variant == TabVariant::Card;
+    let mut body_el = el()
+        .w_full()
+        .padding(14.0)
+        .radius(t.radius.lg)
+        .fill(if card { t.colors.surface } else { t.colors.surface_sunken });
+    if card {
+        body_el = body_el.border(1.0, t.colors.border_subtle);
+    }
+    let picker = SegmentedControl::new(["Line", "Bar", "Card", "Segment"], Some(s.demo.tab_variant))
+        .key("demo-tab-variant")
+        .on_pick(|s: &mut SiteState, index, _| s.demo.tab_variant = index)
+        .build(t);
     let preview = col()
         .w_full()
         .gap(10.0)
+        .child(picker)
         .child(strip)
-        .child(
-            el().w_full()
-                .padding(14.0)
-                .radius(t.radius.lg)
-                .fill(t.colors.surface_sunken)
-                .child(
-                    text(body.to_owned())
-                        .font(t.typography.small)
-                        .color(t.colors.text_muted)
-                        .wrap()
-                        .key("demo-tabs-body"),
-                ),
-        )
+        .child(body_el.child(
+            text(body.to_owned())
+                .font(t.typography.small)
+                .color(t.colors.text_muted)
+                .wrap()
+                .key("demo-tabs-body"),
+        ))
         .child(readout(
             t,
             "demo-tabs-value",
@@ -92,7 +110,7 @@ pub fn tabs(s: &SiteState, t: &Theme) -> Vec<El> {
         t,
         "tabs",
         "标签页",
-        "带图标与计数徽章的标签栏，切换时内容区同步更新。",
+        "四种形态（Line / Bar / Card / Segment）、可拖拽与可关闭的标签栏，切换时内容区同步更新。",
         preview,
         Some(TABS_CODE),
     )]

@@ -204,7 +204,10 @@ pub struct State {
 
     // Navigation page
     pub tab: String,
-    pub tabs: Vec<(&'static str, &'static str)>,
+    pub tabs: Vec<(String, String)>,
+    pub tab_variant: usize,
+    pub tab_placement: usize,
+    pub tab_seq: usize,
     pub open_sections: Vec<String>,
     pub table: TableState,
     pub table_empty: bool,
@@ -271,7 +274,14 @@ impl Default for State {
             city_edit: TextEdit::new("Lisbon"),
             city_open: false,
             tab: "overview".to_owned(),
-            tabs: vec![("overview", "Overview"), ("members", "Members"), ("settings", "Settings")],
+            tabs: vec![
+                ("overview".to_owned(), "Overview".to_owned()),
+                ("members".to_owned(), "Members".to_owned()),
+                ("settings".to_owned(), "Settings".to_owned()),
+            ],
+            tab_variant: 0,
+            tab_placement: 0,
+            tab_seq: 0,
             open_sections: vec!["shipping".to_owned()],
             table: TableState::new(),
             table_empty: false,

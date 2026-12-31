@@ -16,7 +16,7 @@ pub enum Justify {
 }
 
 impl Justify {
-    fn apply(self, el: El) -> El {
+    pub(crate) fn apply(self, el: El) -> El {
         match self {
             Justify::Start => el.justify_start(),
             Justify::Center => el.justify_center(),

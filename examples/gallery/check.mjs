@@ -142,6 +142,32 @@ const cases = [
     },
   },
   {
+    scene: 'navigation',
+    script: 'tabs-variants.json',
+    check(tree) {
+      expect(texts(tree, /Draft notes for notes-1 appear here/).length === 1, 'add creates and selects a new tab in the chosen variant and placement');
+      expect(hasKey(tree, 'workspace-tab-notes-1') && hasKey(tree, 'workspace-close-notes-1'), 'new tab keeps its tab and close keys');
+      expect(hasKey(tree, 'tab-placement-segment-2'), 'placement picker stays available for non-segment variants');
+    },
+  },
+  {
+    scene: 'display',
+    script: 'display-additions.json',
+    check(tree) {
+      expect(texts(tree, /¥12,700/).length === 1, 'number animation bumps by 250 from 12,450');
+      expect(texts(tree, /00:01:(29|30)/).length === 1, 'countdown restart arms a 90 second countdown');
+      expect(hasKey(tree, 'ellipsis-single') && hasKey(tree, 'equation-display') && hasKey(tree, 'gallery-feed-scroll'), 'typography, equation and infinite scroll panels render');
+    },
+  },
+  {
+    scene: 'selects',
+    script: 'popselect.json',
+    check(tree) {
+      expect(texts(tree, /Sort: popular/).length === 1, 'popselect chooses an option and updates the readout');
+      expect(!hasKey(tree, 'sort-popselect-option-popular'), 'popselect panel closes after choosing');
+    },
+  },
+  {
     scene: 'inputs-extra',
     script: 'transfer.json',
     check(tree) {

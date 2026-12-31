@@ -2,8 +2,8 @@
 
 use rune::{Color, TextEdit};
 use rune_components::{
-    CalendarState, CascaderState, ColorPickerState, DataGridState, Date, GraphNode, KanbanCard, KanbanColumn,
-    MonthPickerState, TableState, TimeValue, TransferState, TreeSelectState, TreeState, YearPickerState,
+    CalendarState, CascaderState, ColorPickerState, CountdownState, DataGridState, Date, GraphNode, KanbanCard,
+    KanbanColumn, MonthPickerState, TableState, TimeValue, TransferState, TreeSelectState, TreeState, YearPickerState,
 };
 
 fn date(year: i32, month: u32, day: u32) -> Date {
@@ -70,6 +70,14 @@ pub struct ExtraState {
     pub tour_open: bool,
     pub tour_step: usize,
     pub loading: bool,
+    pub loading_bar: bool,
+    pub number_value: f64,
+    pub popselect_open: bool,
+    pub popselect_value: String,
+    pub now: f64,
+    pub countdown: CountdownState,
+    pub countdown_armed: bool,
+    pub feed_count: usize,
     pub palette_open: bool,
     pub palette_query: TextEdit,
     pub palette_active: Option<String>,
@@ -159,6 +167,14 @@ impl Default for ExtraState {
             tour_open: false,
             tour_step: 0,
             loading: false,
+            loading_bar: true,
+            number_value: 12450.0,
+            popselect_open: false,
+            popselect_value: "newest".to_owned(),
+            now: 0.0,
+            countdown: CountdownState::new(),
+            countdown_armed: false,
+            feed_count: 30,
             palette_open: false,
             palette_query: TextEdit::new(""),
             palette_active: None,

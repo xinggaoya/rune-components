@@ -46,6 +46,18 @@ pub fn spec() -> AppSpec<SiteState> {
             ("component-dialog", |s| {
                 page(Route::Component("dialog".to_owned()), true)(s)
             }),
+            ("component-time", |s| {
+                page(Route::Component("time".to_owned()), true)(s)
+            }),
+            ("component-equation", |s| {
+                page(Route::Component("equation".to_owned()), true)(s)
+            }),
+            ("component-infinite-scroll", |s| {
+                page(Route::Component("infinite-scroll".to_owned()), true)(s)
+            }),
+            ("component-ellipsis", |s| {
+                page(Route::Component("ellipsis".to_owned()), true)(s)
+            }),
             ("guide", |s| page(Route::Guide, true)(s)),
             ("guide-light", |s| page(Route::Guide, false)(s)),
             ("tokens", |s| page(Route::Tokens, true)(s)),
@@ -89,6 +101,10 @@ mod tests {
             "component-table",
             "component-icon",
             "component-dialog",
+            "component-time",
+            "component-equation",
+            "component-infinite-scroll",
+            "component-ellipsis",
             "guide",
             "guide-light",
             "tokens",

@@ -37,35 +37,35 @@ pub struct Theme {
 impl Theme {
     /// Built-in light theme ("Aurora Light").
     pub fn light() -> Theme {
-        let mut t = Theme::from_palette(PaletteSeed { bg: c("#f3f4f9"), fg: c("#161925"), accent: c("#5b53e8") });
+        let mut t = Theme::from_palette(PaletteSeed { bg: c("#f8f9fd"), fg: c("#101221"), accent: c("#4f5bf0") });
         t.name = "Aurora Light".to_owned();
         t.dark = false;
-        t.colors.canvas = c("#f1f2f8");
+        t.colors.canvas = c("#f8f9fd");
         t.colors.surface = c("#ffffff");
         t.colors.surface_raised = c("#ffffff");
-        t.colors.surface_sunken = c("#f4f5fb");
-        t.colors.surface_hover = c("#f2f3fa");
-        t.colors.surface_active = c("#e9ebf5");
+        t.colors.surface_sunken = c("#eff1f8");
+        t.colors.surface_hover = c("#eef0f7");
+        t.colors.surface_active = c("#e4e7f3");
         t.colors.overlay = c("#ffffff");
-        t.colors.accent_soft = c("#ecebfd");
-        t.colors.accent_soft_hover = c("#e1dffc");
+        t.colors.accent_soft = c("#f0f0fd");
+        t.colors.accent_soft_hover = c("#e4e5fc");
         t
     }
 
     /// Built-in dark theme ("Aurora Dark").
     pub fn dark() -> Theme {
-        let mut t = Theme::from_palette(PaletteSeed { bg: c("#0e1017"), fg: c("#edeff8"), accent: c("#6d5ef0") });
+        let mut t = Theme::from_palette(PaletteSeed { bg: c("#080a10"), fg: c("#edeff7"), accent: c("#5662ee") });
         t.name = "Aurora Dark".to_owned();
         t.dark = true;
-        t.colors.canvas = c("#0b0d13");
-        t.colors.surface = c("#141826");
-        t.colors.surface_raised = c("#1a1f30");
-        t.colors.surface_sunken = c("#10131d");
-        t.colors.surface_hover = c("#1e2337");
-        t.colors.surface_active = c("#252b43");
-        t.colors.overlay = c("#1a1f30");
-        t.colors.accent_soft = c("#23264a");
-        t.colors.accent_soft_hover = c("#2d3060");
+        t.colors.canvas = c("#080a10");
+        t.colors.surface = c("#10131f");
+        t.colors.surface_raised = c("#161a2b");
+        t.colors.surface_sunken = c("#0c0f18");
+        t.colors.surface_hover = c("#1c2136");
+        t.colors.surface_active = c("#252b47");
+        t.colors.overlay = c("#161a2b");
+        t.colors.accent_soft = c("#282e71");
+        t.colors.accent_soft_hover = c("#303889");
         t.elevation = Elevation {
             raised: vec![shadow(0.0, 1.0, 2.0, Color::BLACK.alpha(0.28))],
             floating: vec![
@@ -277,6 +277,38 @@ impl Theme {
 impl Default for Theme {
     fn default() -> Self {
         Theme::light()
+    }
+}
+
+#[cfg(test)]
+mod theme_tests {
+    use super::*;
+
+    #[test]
+    fn builtin_themes_keep_text_readable() {
+        for theme in [Theme::light(), Theme::dark()] {
+            let colors = &theme.colors;
+            assert!(colors.text.contrast(colors.surface) >= 7.0);
+            assert!(colors.text_muted.contrast(colors.surface) >= 4.5);
+            assert!(colors.text_subtle.contrast(colors.surface) >= 3.5);
+            assert!(colors.text_accent.contrast(colors.surface) >= 4.5);
+            assert!(colors.text_accent.contrast(colors.accent_soft) >= 4.4);
+            assert!(colors.text_on_accent.contrast(colors.accent) >= 4.5);
+            for status in [colors.success, colors.warning, colors.danger, colors.info] {
+                assert!(status.fg.contrast(colors.surface) >= 4.5);
+                assert!(status.on_solid.contrast(status.solid) >= 4.5);
+            }
+        }
+    }
+
+    #[test]
+    fn builtin_themes_keep_surface_hierarchy() {
+        let light = Theme::light();
+        let dark = Theme::dark();
+        assert!(!light.dark && dark.dark);
+        assert!(light.colors.canvas.luminance() < light.colors.surface.luminance());
+        assert!(dark.colors.canvas.luminance() < dark.colors.surface.luminance());
+        assert!(dark.colors.surface.luminance() < dark.colors.surface_raised.luminance());
     }
 }
 

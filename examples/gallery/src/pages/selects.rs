@@ -1,7 +1,7 @@
 //! Selects page: single select, multi-select and combobox.
 
 use rune::{El, Tx, col, el, row, text};
-use rune_components::{Combobox, MultiSelect, Select, SelectOption, Theme};
+use rune_components::{Button, ButtonVariant, Combobox, MultiSelect, Popselect, Select, SelectOption, Theme};
 use rune_tokens::ControlSize;
 
 use crate::state::State;
@@ -44,8 +44,46 @@ pub fn view(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
         vec![
             columns(select_demo(s, t, layer), multi_select_demo(s, t, layer)),
             columns(state_demo(t, layer), combobox_demo(s, t, layer)),
+            panel(t, "Popselect", vec![popselect_demo(s, t, layer)]),
         ],
     )
+}
+
+fn popselect_demo(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {
+    let x = &s.extra;
+    let options = [("newest", "Newest first"), ("oldest", "Oldest first"), ("popular", "Most popular")];
+    let current = options
+        .iter()
+        .find(|(value, _)| *value == x.popselect_value.as_str())
+        .map(|(_, label)| *label)
+        .unwrap_or("Newest first");
+    let trigger = Button::new(current)
+        .variant(ButtonVariant::Secondary)
+        .on_press(|s: &mut State| s.extra.popselect_open = !s.extra.popselect_open)
+        .build(t)
+        .key("popselect-trigger");
+    let trigger = Popselect::new("sort-popselect", options.iter().map(|(value, label)| SelectOption::new(*value, *label)))
+        .selected(x.popselect_value.as_str())
+        .trigger(trigger)
+        .open(x.popselect_open)
+        .width(220.0)
+        .on_select(|s: &mut State, value, _| {
+            s.extra.popselect_value = value.to_owned();
+            s.extra.popselect_open = false;
+        })
+        .on_close(|s: &mut State| s.extra.popselect_open = false)
+        .build(t, layer);
+    col()
+        .w_full()
+        .gap(8.0)
+        .items_start()
+        .child(trigger)
+        .child(
+            text(format!("Sort: {}", x.popselect_value))
+                .font(t.typography.small)
+                .color(t.colors.text_muted)
+                .key("popselect-value"),
+        )
 }
 
 fn select_demo(s: &State, t: &Theme, layer: &mut Vec<El>) -> El {

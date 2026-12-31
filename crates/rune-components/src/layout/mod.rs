@@ -16,6 +16,7 @@ use crate::style::{glyph, key_slug};
 // ============================================================================================
 
 mod core;
+mod float_button;
 mod part1;
 mod part2;
 mod part3;
@@ -23,6 +24,7 @@ mod part4;
 mod part5;
 mod part6;
 pub use core::*;
+pub use float_button::{FloatButton, FloatButtonPlacement};
 pub use part1::*;
 pub use part2::*;
 pub use part3::*;
