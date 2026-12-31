@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rune::{Color, Curve, Easing, El, GridTrack, Icon, Live, LoopSpec, Tx, TxHandler, el, icon, row};
+use rune::{Anim, Color, Curve, Easing, El, GridTrack, Icon, Live, LoopSpec, Tx, TxHandler, el, icon, row};
 use rune_headless::Acts;
 use rune_tokens::{ControlSize, Theme};
 
@@ -16,14 +16,15 @@ pub(crate) fn spinner(size: f32, color: Color) -> El {
     glyph(&rune_icons::LOADER, size, color).looping(LoopSpec::rotation(0.85).essential(true))
 }
 
-/// Smooths hover state layers (fills, borders, brightness) with a quick ease-out in and out.
+/// Hover state layers (fills, borders, brightness) land immediately so sweeping across rows
+/// never feels laggy, then fade out quickly to avoid leaving a trail of highlighted items.
 pub(crate) fn hover_motion(el: El) -> El {
-    el.hover_motion(Curve::tween(0.12, Easing::EASE_OUT), Curve::tween(0.10, Easing::EASE_OUT))
+    el.hover_motion(Anim::INSTANT, Curve::tween(0.05, Easing::EASE_OUT))
 }
 
 /// Applies [`hover_motion`] as the default hover curves for every hover track in `el`'s subtree.
 pub(crate) fn hover_motion_within(el: El) -> El {
-    el.hover_motion_within(Curve::tween(0.12, Easing::EASE_OUT), Curve::tween(0.10, Easing::EASE_OUT))
+    el.hover_motion_within(Anim::INSTANT, Curve::tween(0.05, Easing::EASE_OUT))
 }
 
 /// Horizontal hairline divider.
@@ -139,7 +140,25 @@ pub(crate) fn key_slug(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::key_slug;
+    use super::*;
+
+    #[test]
+    fn hover_highlight_lands_immediately_and_fades_quickly() {
+        let (enter, exit) = hover_motion(el())
+            .hover_motion_curves()
+            .expect("hover curves on element");
+        assert!(enter.is_instant(), "hover highlight must appear without delay: {enter:?}");
+        assert!(
+            exit.curve.logical_duration() <= 0.06,
+            "hover exit should fade fast to avoid trailing highlights: {exit:?}"
+        );
+
+        let (enter, exit) = hover_motion_within(el())
+            .hover_within_curves()
+            .expect("subtree hover curves");
+        assert!(enter.is_instant(), "subtree hover highlight must appear without delay: {enter:?}");
+        assert!(exit.curve.logical_duration() <= 0.06);
+    }
 
     #[test]
     fn key_slug_keeps_ascii_and_distinguishes_unicode_labels() {
