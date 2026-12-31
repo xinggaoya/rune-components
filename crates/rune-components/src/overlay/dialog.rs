@@ -7,6 +7,7 @@ use rune_headless::{Acts, Dialog as HeadlessDialog};
 use rune_tokens::{ElevationLevel, Theme};
 
 use crate::button::{IconButton, IconButtonVariant};
+use crate::primitives::ScrollArea;
 
 /// ARIA role of a [`Dialog`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -211,9 +212,15 @@ impl Dialog {
             );
         }
 
+        // 面板高度受视口约束（减掉 layer 的 24pt 边距），内容超过时只滚动 body，
+        // 标题栏与底部操作区始终留在窗口内；宽度同样不超过视口。
         let mut panel = col()
             .key("panel")
             .w(self.width)
+            .max_w_full()
+            .max_h_full()
+            .min_w(0.0)
+            .min_h(0.0)
             .shrink()
             .fill(c.overlay)
             .border(1.0, c.border)
@@ -225,9 +232,16 @@ impl Dialog {
             let body = if self.body_padded {
                 col().key("body").w_full().px(20.0).pt(14.0).pb(18.0).gap(12.0).children(self.children)
             } else {
-                col().key("body").w_full().pt(14.0).gap(12.0).children(self.children)
+                col().key("body").w_full().pt(14.0).pb(18.0).gap(12.0).children(self.children)
             };
-            panel = panel.child(body);
+            let scroll = ScrollArea::vertical()
+                .key(format!("{key}-body"))
+                .child(body)
+                .build(t)
+                .w_full()
+                .min_h(0.0)
+                .shrink();
+            panel = panel.child(scroll);
         }
 
         if let Some(footer) = self.footer {
@@ -264,5 +278,70 @@ impl Dialog {
         }
         builder.build(layer);
         el().key(format!("{key}-slot")).hidden(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::primitives::OverlayHost;
+    use rune::{Cx, Env, Runtime};
+
+    struct DialogCase {
+        rows: usize,
+    }
+
+    fn dialog_view(s: &DialogCase, _: &mut Cx<DialogCase>) -> El {
+        let t = Theme::dark();
+        let mut layer = Vec::new();
+        let content = col().w_full().gap(8.0).children(
+            (0..s.rows).map(|i| el().key(format!("row-{i}")).w_full().h(32.0)),
+        );
+        let footer = row().child(el().key("footer-btn").w(80.0).h(32.0));
+        Dialog::new("case", "长内容弹窗")
+            .open(true)
+            .width(520.0)
+            .body_padded(true)
+            .child(content)
+            .footer(footer)
+            .build(&t, &mut layer);
+        OverlayHost::new(col().key("root").size(640.0, 480.0))
+            .overlays(layer)
+            .build()
+    }
+
+    #[test]
+    fn tall_dialog_stays_inside_window_and_scrolls_body() {
+        let mut rt = Runtime::new(DialogCase { rows: 40 }, dialog_view, (640.0, 480.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(2.0 / 60.0);
+        let panel = rt.presented("case-dialog").expect("panel").0;
+        assert!(panel[1] >= 0.0, "panel top must stay inside window: {panel:?}");
+        assert!(
+            panel[1] + panel[3] <= 480.0,
+            "panel bottom must stay inside window: {panel:?}"
+        );
+        assert!(panel[3] < 432.5, "tall panel should be clamped to viewport: {panel:?}");
+        let footer = rt.presented("footer").expect("footer").0;
+        assert!(
+            footer[1] + footer[3] <= 480.0,
+            "footer must remain visible inside window: {footer:?}"
+        );
+        let (_, bar_opacity) = rt.presented("case-body-scrollbar").expect("body scrollbar");
+        assert!(bar_opacity > 0.9, "body overflow must show a scrollbar: {bar_opacity}");
+        let (_, bar_x) = rt.presented("case-body-scrollbar-x").unwrap_or(([0.0; 4], 0.0));
+        assert!(bar_x < 0.1, "vertical dialog body should not need horizontal scroll: {bar_x}");
+    }
+
+    #[test]
+    fn short_dialog_still_hugs_content() {
+        let mut rt = Runtime::new(DialogCase { rows: 2 }, dialog_view, (640.0, 480.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.frame(1.0 / 60.0);
+        let panel = rt.presented("case-dialog").expect("panel").0;
+        assert!(panel[3] < 300.0, "short dialog must hug its content, not fill viewport: {panel:?}");
+        let (_, bar_opacity) = rt.presented("case-body-scrollbar").expect("body scrollbar");
+        assert!(bar_opacity < 0.01, "no scrollbar when content fits: {bar_opacity}");
     }
 }

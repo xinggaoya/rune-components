@@ -15,6 +15,7 @@
 - **Markdown 扩展**：`MarkdownOptions` 新增 `tasks / images / strikethrough / footnotes`（默认开启）；支持 GFM 任务列表 `- [ ]` / `- [x]`（checkbox 语义）、独立图片行渲染为 `figure` 与行内图片、`~~删除线~~`、`<https://…>` 自动链接，以及 `[^id]` 脚注定义 / 引用区块。
 - **Image 能力补全**：新增 `.cover()`（`SurfaceFit::Fill`）、`.stretch()`、`.fit(SurfaceFit)`、`.aspect_ratio(f32)` 与 `.caption(…)`；加载态改用 `busy` 语义。
 - **QRCode 全版本与 ECC**：新增 `QrEcc::{Low, Medium, Quartile, High}`、`QRCode::ecc(…)` 与 `encode_qr_with(text, ecc)`；支持字节模式、版本 1–40 自动选版、RS 分块交织、8 种 mask 评分与标准格式 / 版本信息；`QrMatrix` 新增 `version()` / `ecc()`。
+- **Tests（Dialog 视口约束）**：新增 `tall_dialog_stays_inside_window_and_scrolls_body` 与 `short_dialog_still_hugs_content`，断言高弹窗被视口钳制且 body 可滚动、短弹窗不被拉伸。
 - **Tests（导航 / 图表 / 展示）**：新增 `submenu_keyboard_right_enters_and_left_returns`、`pie_scatter_radar_and_heatmap_show_hover_tips`、`sparkline_hover_shows_marker_and_value_tip`、`zoom_and_pan_window_line_and_bar_categories`、`markdown_extensions_parse_tasks_images_strikethrough_and_footnotes` 与 4 项 QR 编码单测，并扩展 Combobox 外部点击断言（组件库单测 80 项通过）。
 - **选择器一致性与新增能力**：`Select` / `MultiSelect` / `Combobox` 统一新增 `.size(ControlSize)` 与 `.loading(bool)`（加载时以旋转 spinner 取代箭头并抑制展开 / 筛选，标记 `busy`）；`Select` 新增 `.clearable(bool)` + `.on_clear(...)` 清除按钮（key `{key}-clear`）；`MultiSelect` 多选摘要迁入 `Labels::multi_selected_summary` 模板并补充 `Labels::zh_cn()` 中文文案。
 - **Cascader 搜索与尺寸**：新增 `.searchable(&TextEdit)` / `.on_search_edit(...)` / `.size(ControlSize)`；按路径标签或值大小写不敏感匹配叶子路径，结果显示完整 `A / B / C` 路径，支持 `ArrowDown` 进入结果列表、`Enter` 选择首项与结果列表方向键导航；清空会触发 `on_change(Vec::new())`；组件状态转为 stable。
@@ -44,6 +45,7 @@
 
 ### Changed
 
+- **Dialog 视口适配**：面板宽高受窗口约束（`.max_w_full()` / `.max_h_full()`），内容超出时仅滚动 body（`{key}-body` 滚动区与滚动条），标题栏与底部操作区始终留在窗口内；内容较短时仍按内容高度自适应。
 - **Combobox 非阻塞外部点击**：弹层移除默认全屏遮罩，改用 `on_any_press_handler` 判定面板外点击并关闭；点击输入框保持展开并聚焦，面板外点击事件仍穿透到下层控件。
 - **组件状态**：`Image`、`QRCode`、`Markdown` 能力补齐后由部分完善转为稳定，官网目录与 README 同步更新。
 - **状态过渡与悬停反馈**：新增共享 `hover_motion` / `hover_motion_within`（0.12s ease-out 进入 / 0.10s ease-out 退出）；`OverlayHost` 根节点统一继承 hover 曲线，Button / IconButton / CopyButton、输入框与选择器 / 日期触发器、Select / Menu / Cascader 选项与搜索结果、Tabs / Accordion / List / Table / Tree / Badge / ToggleGroup / CommandPalette、Calendar 日期格、日期清除按钮与 Tag 移除按钮等接入；Checkbox / Radio / Switch 增加 `hover_group` 描边高亮；Calendar 日期格与月 / 年网格、TimePicker 选项补充 hover / press 填充。
