@@ -353,7 +353,8 @@ impl<'a> Table<'a> {
                 text(column.title.clone())
                     .font(t.typography.small_strong)
                     .color(c.text_muted)
-                    .truncate(),
+                    .truncate()
+                    .selectable(true),
             );
             let indicator = state.and_then(|s| s.sort_indicator(&column.key));
             if column.sortable {
@@ -520,9 +521,9 @@ impl<'a> Table<'a> {
                         if let Some(select) = &self.on_select {
                             select(&table_row.key, !is_selected, &mut acts);
                         }
-                        row_el = row_el.child(
-                            Checkbox::new(is_selected)
-                                .label(fill_template(&t.labels.select_row, &[("{key}", &table_row.key)]))
+                    row_el = row_el.child(
+                        Checkbox::new(is_selected)
+                            .label(fill_template(&t.labels.select_row, &[("{key}", &table_row.key)]))
                                 .hide_label()
                                 .with_acts(acts)
                                 .build(t)
@@ -538,7 +539,7 @@ impl<'a> Table<'a> {
                         cell = match cell_content {
                             TableCell::Text(value) => cell
                                 .label(value.clone())
-                                .child(text(value).font(t.typography.ui).color(c.text).truncate()),
+                                .child(text(value).font(t.typography.ui).color(c.text).truncate().selectable(true)),
                             TableCell::El(content) => cell.child(content),
                         };
                         row_el = row_el.child(align_cell(cell, column.align));
@@ -549,7 +550,12 @@ impl<'a> Table<'a> {
         }
 
         // ---- table grid (header, filter row, body, footer) ----
-        let mut grid = col().key(format!("{}-grid", self.key)).w_full().child(header);
+        // 表格里的可选中文字同属一组：拖拽可跨单元格/跨行选择，复制时按行用制表符、行间用换行拼接。
+        let mut grid = col()
+            .key(format!("{}-grid", self.key))
+            .w_full()
+            .selection_group(true)
+            .child(header);
         if let Some(fr) = filter_row {
             grid = grid.child(fr);
         }
@@ -575,7 +581,13 @@ impl<'a> Table<'a> {
                     None => cell.grow(1.0).min_w(0.0),
                 };
                 if let Some(Some(value)) = footer_cells.get(i) {
-                    cell = cell.child(text(value.clone()).font(t.typography.small_strong).color(c.text_muted).truncate());
+                    cell = cell.child(
+                        text(value.clone())
+                            .font(t.typography.small_strong)
+                            .color(c.text_muted)
+                            .truncate()
+                            .selectable(true),
+                    );
                 }
                 foot = foot.child(align_cell(cell, column.align));
             }

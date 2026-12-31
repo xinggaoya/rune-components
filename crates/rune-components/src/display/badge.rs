@@ -113,7 +113,8 @@ impl Badge {
         if let Some(icon) = self.icon {
             badge = badge.child(glyph(icon, 11.0, ink));
         }
-        badge = badge.child(text(self.label).font(t.typography.caption).color(ink));
+        // 徽章文字是只读数据（表格里的险种 / 状态等），允许选中复制。
+        badge = badge.child(text(self.label).font(t.typography.caption).color(ink).selectable(true));
         let badge = hover_motion(badge);
         let mut el = if interactive {
             let button = HeadlessButton::new(badge).label(label).with_acts(self.acts).build().role("button");
@@ -227,7 +228,12 @@ impl Tag {
         if let Some(icon) = self.icon {
             tag = tag.child(glyph(icon, 11.0, tc.fg));
         }
-        tag = tag.child(text(self.label.clone()).font(t.typography.small).color(tc.fg));
+        tag = tag.child(
+            text(self.label.clone())
+                .font(t.typography.small)
+                .color(tc.fg)
+                .selectable(true),
+        );
         if self.removable {
             let label = self.remove_label.clone().unwrap_or_else(|| t.labels.remove.clone());
             let side = t.metrics.badge_height - 2.0;
